@@ -1,0 +1,12 @@
+name = "which"
+version = "2.25"
+type = "source"
+source = "https://ftpmirror.gnu.org/which/which-{version}.tar.gz"
+# BLFS MD5: 60140cb2637634e4f4e68c2e98c6a07b
+sha256 = ""
+
+[build]
+configure = "./configure --prefix=/usr"
+
+[upstream]
+anitya_name = "which"

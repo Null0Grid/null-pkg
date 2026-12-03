@@ -1,6 +1,7 @@
 name = "openssh"
 version = "10.5p1"
 type = "source"
+base = true           # built by hand from the LFS/BLFS books
 
 [upstream]
 anitya_name = "openssh"

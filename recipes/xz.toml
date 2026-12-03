@@ -1,6 +1,7 @@
 name = "xz"
 version = "5.8.3"
 type = "source"
+base = true           # built by hand from the LFS/BLFS books
 
 [upstream]
 anitya_name = "xz"

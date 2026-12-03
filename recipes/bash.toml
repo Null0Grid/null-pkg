@@ -1,6 +1,7 @@
 name = "bash"
 version = "5.3"
 type = "source"
+base = true           # built by hand from the LFS/BLFS books
 
 [upstream]
 anitya_name = "bash"

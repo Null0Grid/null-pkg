@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""null - the Null Labs package manager (v0.1.1: init, list, info, update-check)."""
+"""null - the Null Labs package manager.
+
+v0.2: init, list, info, update (check), install / remove for system source
+recipes, and sha256 (recipe helper).
+"""
 
 import argparse
 import concurrent.futures as cf
@@ -7,26 +11,47 @@ import contextlib
 import datetime
 import fcntl
 import glob
+import grp
+import hashlib
 import json
 import os
+import pwd
 import re
 import shutil
 import sqlite3
+import stat
 import subprocess
 import sys
+import tempfile
 import tomllib
 import urllib.parse
 import urllib.request
 
-VERSION = "0.1.1"
-ROOT = os.environ.get("NULL_ROOT", "")          # testing: NULL_ROOT=/tmp/nulltest
+VERSION = "0.2.0"
+ROOT = os.environ.get("NULL_ROOT", "").rstrip("/")   # testing: NULL_ROOT=/tmp/nulltest
+TARGET = ROOT or "/"                                 # where packages get installed
 STATE_DIR = ROOT + "/var/lib/null"
 DB_PATH = STATE_DIR + "/null.db"
 RECIPE_DIR = STATE_DIR + "/recipes"
+CACHE_DIR = ROOT + "/var/cache/null"
+SRC_DIR = CACHE_DIR + "/src"
+BUILD_ROOT = CACHE_DIR + "/build"
+LOG_DIR = ROOT + "/var/log/null"
 LOCK_PATH = ROOT + "/run/null.lock"
 ANITYA = "https://release-monitoring.org/api/v2"
-CORE = {"glibc", "gcc", "binutils", "linux"}    # never upgraded automatically
-HTTP_TIMEOUT = 15                               # hard limit per request (seconds)
+CORE = {"glibc", "gcc", "binutils", "linux"}    # never installed/removed by null
+HTTP_TIMEOUT = 15                               # hard limit per API request (seconds)
+BUILD_USER = "nullbuild"
+
+# Directories null never deletes, even when a package leaves them empty.
+PROTECTED_DIRS = {
+    "/", "/bin", "/boot", "/dev", "/etc", "/home", "/lib", "/lib64", "/media",
+    "/mnt", "/opt", "/proc", "/root", "/run", "/sbin", "/srv", "/sys", "/tmp",
+    "/usr", "/usr/bin", "/usr/include", "/usr/lib", "/usr/libexec", "/usr/local",
+    "/usr/sbin", "/usr/share", "/usr/share/doc", "/usr/share/info",
+    "/usr/share/locale", "/usr/share/man", "/usr/lib/pkgconfig", "/var",
+    "/var/cache", "/var/lib", "/var/log", "/var/tmp",
+} | {f"/usr/share/man/man{n}" for n in range(1, 9)}
 
 USE_COLOR = True
 
@@ -44,6 +69,9 @@ def dim(t):    return paint("2", t)
 def die(msg, code=1):
     print(red("error: ") + msg, file=sys.stderr)
     sys.exit(code)
+
+def step(msg):
+    print(f"{cyan('::')} {msg}", flush=True)
 
 def now():
     return datetime.datetime.now().isoformat(timespec="seconds")
@@ -77,6 +105,10 @@ def open_db(readonly=False):
         CREATE TABLE IF NOT EXISTS upstream (
             name TEXT PRIMARY KEY, anitya_id INTEGER,
             latest TEXT, checked_at TEXT, error TEXT);
+        CREATE TABLE IF NOT EXISTS files (
+            pkg TEXT NOT NULL, path TEXT NOT NULL, kind TEXT NOT NULL,
+            PRIMARY KEY (pkg, path));
+        CREATE INDEX IF NOT EXISTS files_path ON files(path);
     """)
     return con
 
@@ -95,7 +127,7 @@ def load_recipes():
 
 def require_root():
     if os.geteuid() != 0:
-        die("this command changes the system database - run it with sudo")
+        die("this command changes the system - run it with sudo")
 
 @contextlib.contextmanager
 def locked():
@@ -107,7 +139,7 @@ def locked():
             die("another null command is already running")
         yield
 
-# ---------- upstream ----------
+# ---------- network ----------
 def http_json(url):
     """Fetch JSON with a HARD time limit (covers DNS and slow servers)."""
     ua = f"null/{VERSION} (Null Labs)"
@@ -125,6 +157,34 @@ def http_json(url):
     with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
         return json.load(resp)
 
+def download(url, dest):
+    """Download to dest. HTTPS only (file:// allowed for local testing).
+    Aborts if the transfer stalls below 1 KB/s for 60 seconds."""
+    scheme = urllib.parse.urlparse(url).scheme
+    if scheme not in ("https", "file"):
+        die(f"refusing non-HTTPS download: {url}")
+    part = dest + ".part"
+    cmd = ["curl", "-fL", "--proto", "=https,file", "--retry", "3",
+           "--connect-timeout", "20", "--speed-limit", "1024", "--speed-time", "60",
+           "-A", f"null/{VERSION} (Null Labs)", "-o", part, url]
+    if sys.stdout.isatty():
+        cmd.insert(1, "-#")
+    else:
+        cmd.insert(1, "-sS")
+    if subprocess.run(cmd).returncode != 0:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(part)
+        die(f"download failed: {url}")
+    os.replace(part, dest)
+
+def file_hash(path, algo="sha256"):
+    h = hashlib.new(algo)
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+# ---------- upstream ----------
 def find_latest(recipe, cached_id=None):
     up = recipe.get("upstream", {})
     pid = up.get("anitya_id") or cached_id
@@ -142,20 +202,162 @@ def find_latest(recipe, cached_id=None):
         raise LookupError("no versions published")
     return pid, latest
 
+# ---------- building ----------
+class BuildError(Exception):
+    pass
+
+def ensure_build_user():
+    """Create the unprivileged 'nullbuild' user the first time it's needed."""
+    try:
+        pwd.getpwnam(BUILD_USER)
+        return
+    except KeyError:
+        pass
+    step(f"creating unprivileged build user '{BUILD_USER}'")
+    try:
+        grp.getgrnam(BUILD_USER)
+    except KeyError:
+        subprocess.run(["groupadd", "-r", BUILD_USER], check=True)
+    subprocess.run(["useradd", "-r", "-g", BUILD_USER, "-d", BUILD_ROOT,
+                    "-s", "/bin/false", "-c", "null build user", BUILD_USER], check=True)
+
+def as_build_user(cmd, cwd, env, log):
+    """Run a shell command as the build user, output appended to the log file."""
+    with open(log, "a") as lf:
+        lf.write(f"\n$ {cmd}\n")
+        lf.flush()
+        p = subprocess.run(["bash", "-e", "-c", cmd], cwd=cwd, env=env,
+                           user=BUILD_USER, group=BUILD_USER, extra_groups=[],
+                           stdout=lf, stderr=subprocess.STDOUT)
+    return p.returncode
+
+def chown_tree(path, user):
+    pw = pwd.getpwnam(user)
+    for dirpath, dirnames, filenames in os.walk(path):
+        os.lchown(dirpath, pw.pw_uid, pw.pw_gid)
+        for n in dirnames + filenames:
+            os.lchown(os.path.join(dirpath, n), pw.pw_uid, pw.pw_gid)
+
+def build(recipe, archive, work, stage, log, run_check, jobs):
+    """Unpack, configure, make, (check), install into the stage dir - all as nullbuild."""
+    b = recipe.get("build", {})
+    env = {
+        "PATH": "/usr/bin:/usr/sbin",
+        "HOME": work,
+        "LC_ALL": "C.UTF-8",
+        "TERM": "dumb",
+        "MAKEFLAGS": f"-j{jobs}",
+        "DESTDIR": stage,
+    }
+    env.update({k: str(v) for k, v in b.get("env", {}).items()})
+
+    step("unpacking")
+    if as_build_user(f"tar -xf '{archive}'", work, env, log) != 0:
+        raise BuildError("unpack")
+    tops = [d for d in os.listdir(work) if d not in ("stage",)]
+    if len(tops) == 1 and os.path.isdir(os.path.join(work, tops[0])):
+        src = os.path.join(work, tops[0])
+    else:
+        src = work
+    srcdir = src
+    if b.get("subdir"):
+        srcdir = os.path.join(src, b["subdir"])
+        if as_build_user(f"mkdir -p '{srcdir}'", work, env, log) != 0:
+            raise BuildError("subdir")
+
+    steps = [("prepare", b.get("prepare"), src),
+             ("configure", b.get("configure"), srcdir),
+             ("make", b.get("make", "make"), srcdir)]
+    if run_check and b.get("check"):
+        steps.append(("check", b["check"], srcdir))
+    steps.append(("install", b.get("install", "make DESTDIR=$DESTDIR install"), srcdir))
+
+    for name, cmd, cwd in steps:
+        if not cmd:
+            continue
+        step(name)
+        if as_build_user(cmd, cwd, env, log) != 0:
+            raise BuildError(name)
+
+def manifest(stage):
+    """List everything in the stage dir as (relative path, kind), parents first."""
+    out = []
+    for dirpath, dirnames, filenames in os.walk(stage):
+        dirnames.sort()
+        for n in sorted(dirnames + filenames):
+            full = os.path.join(dirpath, n)
+            rel = os.path.relpath(full, stage)
+            if os.path.islink(full):
+                kind = "link"
+            elif os.path.isdir(full):
+                kind = "dir"
+            else:
+                kind = "file"
+            out.append((rel, kind))
+        # don't descend into symlinked dirs
+        dirnames[:] = [d for d in dirnames if not os.path.islink(os.path.join(dirpath, d))]
+    return out
+
+def real_dest(rel):
+    """Where 'rel' really lands on the target, resolving symlinked parents
+    (e.g. /bin -> usr/bin). Returns (absolute path, path recorded in the db)."""
+    dest = os.path.join(TARGET, rel)
+    parent = os.path.realpath(os.path.dirname(dest))
+    full = os.path.join(parent, os.path.basename(dest))
+    recorded = "/" + os.path.relpath(full, TARGET) if ROOT else full
+    return full, os.path.normpath(recorded)
+
+def copy_into_target(stage, items):
+    """Copy staged files into the target. Files and links are written to a temp
+    name and renamed into place, so running programs never see a half-written
+    file. Everything ends up owned by root."""
+    for rel, kind in items:
+        src = os.path.join(stage, rel)
+        dest, _ = real_dest(rel)
+        st = os.lstat(src)
+        if kind == "dir":
+            if not os.path.isdir(dest):
+                os.makedirs(dest, exist_ok=True)
+                os.chown(dest, 0, 0)
+                os.chmod(dest, stat.S_IMODE(st.st_mode))
+            continue
+        tmp = os.path.join(os.path.dirname(dest), f".null-tmp-{os.getpid()}-{os.path.basename(dest)}")
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(tmp)
+        if kind == "link":
+            os.symlink(os.readlink(src), tmp)
+            os.lchown(tmp, 0, 0)
+        else:
+            shutil.copy2(src, tmp, follow_symlinks=False)
+            os.chown(tmp, 0, 0)                         # chown first...
+            os.chmod(tmp, stat.S_IMODE(st.st_mode))     # ...then chmod, keeps setuid bits
+        os.replace(tmp, dest)
+
+def run_ldconfig():
+    if TARGET == "/" and shutil.which("ldconfig"):
+        subprocess.run(["ldconfig"], check=False)
+
+def tail(path, n=25):
+    with contextlib.suppress(OSError):
+        with open(path, errors="replace") as f:
+            return "".join(f.readlines()[-n:])
+    return ""
+
 # ---------- commands ----------
 def cmd_init(args):
     require_root()
     with locked():
         con = open_db()
         recipes = load_recipes()
+        base = {n: r for n, r in recipes.items() if r.get("base")}
         added = 0
-        for name, r in recipes.items():
+        for name, r in base.items():          # only recipes marked base = true
             cur = con.execute("INSERT OR IGNORE INTO packages VALUES (?,?,?,?)",
                               (name, r["version"], now(), "lfs-base"))
             added += cur.rowcount
         con.commit()
     print(f"{green('ok')}  now tracking {added} new package(s) "
-          f"({len(recipes)} recipe(s) in {RECIPE_DIR})")
+          f"({len(base)} base recipe(s) of {len(recipes)} in {RECIPE_DIR})")
 
 def status_of(row, up):
     if up is None or (up["latest"] is None and up["error"] is None):
@@ -170,6 +372,15 @@ def status_of(row, up):
 
 def cmd_list(args):
     con = open_db(readonly=True)
+    if args.available:
+        installed = {r["name"] for r in con.execute("SELECT name FROM packages")}
+        avail = [r for n, r in sorted(load_recipes().items()) if n not in installed]
+        if not avail:
+            print("no uninstalled recipes")
+        for r in avail:
+            ready = green("ready") if r.get("source") and r.get("sha256") else yellow("needs sha256")
+            print(f"{cyan(r['name'].ljust(12))}  {r['version']:<12} {ready}")
+        return
     rows = con.execute("SELECT * FROM packages ORDER BY name").fetchall()
     if not rows:
         print("nothing tracked yet - run: sudo null init")
@@ -177,24 +388,35 @@ def cmd_list(args):
     ups = {u["name"]: u for u in con.execute("SELECT * FROM upstream")}
     width = max(len(r["name"]) for r in rows)
     for r in rows:
-        print(f"{cyan(r['name'].ljust(width))}  {r['version']:<12} "
+        src = dim("base") if r["source"] == "lfs-base" else pink("null")
+        print(f"{cyan(r['name'].ljust(width))}  {r['version']:<12} {src}  "
               f"{status_of(r, ups.get(r['name']))}")
 
 def cmd_info(args):
     con = open_db(readonly=True)
     r = con.execute("SELECT * FROM packages WHERE name=?", (args.package,)).fetchone()
     if not r:
-        die(f"'{args.package}' is not tracked")
+        die(f"'{args.package}' is not installed or tracked")
     u = con.execute("SELECT * FROM upstream WHERE name=?", (args.package,)).fetchone()
+    nfiles = con.execute("SELECT COUNT(*) FROM files WHERE pkg=? AND kind!='dir'",
+                         (args.package,)).fetchone()[0] if has_files_table(con) else 0
     print(f"{cyan('name')}        {r['name']}")
     print(f"{cyan('installed')}   {r['version']}  ({r['source']}, since {r['installed_at']})")
+    print(f"{cyan('files')}       {nfiles if nfiles else 'not recorded (installed by hand)'}")
     if u:
         print(f"{cyan('latest')}      {u['latest'] or '-'}  (checked {u['checked_at']})")
         print(f"{cyan('upstream')}    release-monitoring.org project {u['anitya_id'] or '?'}")
         if u["error"]:
             print(f"{cyan('last error')}  {u['error']}")
     if r["name"] in CORE:
-        print(yellow("core toolchain package: never upgraded automatically"))
+        print(yellow("core toolchain package: never changed by null"))
+    if args.files and nfiles:
+        for f in con.execute("SELECT path FROM files WHERE pkg=? AND kind!='dir' ORDER BY path",
+                             (args.package,)):
+            print("  " + f["path"])
+
+def has_files_table(con):
+    return con.execute("SELECT 1 FROM sqlite_master WHERE name='files'").fetchone() is not None
 
 def cmd_update(args):
     require_root()
@@ -248,6 +470,188 @@ def cmd_update(args):
     if failed:
         print(yellow(f"{failed} package(s) could not be checked - see: null info <name>"))
 
+def cmd_install(args):
+    require_root()
+    name = args.package
+    if name in CORE:
+        die(f"'{name}' is a core toolchain package - rebuild it by hand, never with null")
+    recipes = load_recipes()
+    recipe = recipes.get(name)
+    if recipe is None:
+        die(f"no recipe for '{name}' in {RECIPE_DIR}")
+    if recipe.get("type", "source") != "source":
+        die(f"'{name}' is type '{recipe.get('type')}' - only 'source' recipes are supported in v0.2")
+    for field in ("source", "sha256"):
+        if not recipe.get(field):
+            die(f"recipe '{name}' has no '{field}' - it can't be installed yet")
+    version = recipe["version"]
+    url = recipe["source"].replace("{version}", version)
+
+    with locked():
+        con = open_db()
+        cur = con.execute("SELECT * FROM packages WHERE name=?", (name,)).fetchone()
+        if cur and cur["source"] == "null" and cur["version"] == version and not args.reinstall:
+            print(f"{green('ok')}  {name} {version} is already installed (use --reinstall)")
+            return
+        installed = {r["name"] for r in con.execute("SELECT name FROM packages")}
+        missing = [d for d in recipe.get("depends", []) if d not in installed]
+        if missing:
+            die(f"{name} needs: {', '.join(missing)} - install those first "
+                f"(automatic dependencies arrive in v0.3)")
+
+        print(f"{cyan(name)} {pink(version)}  <- {url}")
+        if args.dry_run:
+            b = recipe.get("build", {})
+            print(dim("dry run - would: download, verify sha256, unpack, then run as nullbuild:"))
+            for k in ("prepare", "configure", "make", "check", "install"):
+                default = {"make": "make", "install": "make DESTDIR=$DESTDIR install"}.get(k)
+                cmd = b.get(k, default)
+                if cmd and (k != "check" or args.check):
+                    print(f"  {k:<10} {cmd}")
+            print(dim("then copy the staged files into / and record them."))
+            return
+
+        # 1. download + verify
+        os.makedirs(SRC_DIR, exist_ok=True)
+        archive = os.path.join(SRC_DIR, os.path.basename(urllib.parse.urlparse(url).path))
+        if not os.path.exists(archive):
+            step("downloading")
+            download(url, archive)
+        step("verifying sha256")
+        got = file_hash(archive)
+        if got != recipe["sha256"].lower():
+            os.remove(archive)
+            die(f"SHA256 MISMATCH for {os.path.basename(archive)}\n"
+                f"  expected {recipe['sha256']}\n  got      {got}\n"
+                f"the download was deleted. Do not install this file.")
+        print(f"   {green('ok')} {dim(got)}")
+
+        # 2. build as nullbuild
+        ensure_build_user()
+        work = os.path.join(BUILD_ROOT, name)
+        shutil.rmtree(work, ignore_errors=True)
+        stage = os.path.join(work, "stage")
+        os.makedirs(stage)
+        chown_tree(work, BUILD_USER)
+        os.chmod(archive, 0o644)
+        os.makedirs(LOG_DIR, exist_ok=True)
+        log = os.path.join(LOG_DIR, f"{name}-{version}.log")
+        with open(log, "w") as lf:
+            lf.write(f"null {VERSION} build log for {name} {version} - {now()}\n")
+        try:
+            build(recipe, archive, work, stage, log, args.check, args.jobs)
+        except BuildError as e:
+            print(tail(log), file=sys.stderr)
+            die(f"build failed at '{e}' - full log: {log}\n"
+                f"       build folder kept for debugging: {work}")
+
+        # 3. check for conflicts
+        items = manifest(stage)
+        if not any(k != "dir" for _, k in items):
+            die(f"the install step put no files in the stage dir - check the recipe (log: {log})")
+        conflicts, overwrite = [], 0
+        for rel, kind in items:
+            if kind == "dir":
+                continue
+            dest, recpath = real_dest(rel)
+            owner = con.execute("SELECT pkg FROM files WHERE path=? AND pkg!=?",
+                                (recpath, name)).fetchone()
+            if owner:
+                conflicts.append(f"{recpath}  (owned by {owner['pkg']})")
+            elif os.path.isdir(dest) and not os.path.islink(dest):
+                conflicts.append(f"{recpath}  (a directory is in the way)")
+            elif os.path.lexists(dest):
+                overwrite += 1
+        if conflicts and not args.force:
+            print("\n".join("  " + c for c in conflicts[:20]), file=sys.stderr)
+            die(f"{len(conflicts)} file conflict(s) - nothing was installed (use --force to override)")
+        if overwrite:
+            print(f"   {yellow('note')} replacing {overwrite} existing file(s) not tracked by null")
+
+        # 4. install into the system and record every file
+        step(f"installing into {TARGET}")
+        copy_into_target(stage, items)
+        old = {r["path"] for r in con.execute("SELECT path FROM files WHERE pkg=? AND kind!='dir'",
+                                              (name,))}
+        con.execute("DELETE FROM files WHERE pkg=?", (name,))
+        new_paths = set()
+        for rel, kind in items:
+            _, recpath = real_dest(rel)
+            con.execute("INSERT OR REPLACE INTO files VALUES (?,?,?)", (name, recpath, kind))
+            if kind != "dir":
+                new_paths.add(recpath)
+        for gone in sorted(old - new_paths):              # files the old version had but the new doesn't
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(ROOT + gone)
+        con.execute("INSERT OR REPLACE INTO packages VALUES (?,?,?,?)",
+                    (name, version, now(), "null"))
+        con.commit()
+        run_ldconfig()
+        shutil.rmtree(work, ignore_errors=True)
+    nfiles = len(new_paths)
+    print(f"{green('ok')}  installed {cyan(name)} {pink(version)} ({nfiles} files) - log: {log}")
+
+def cmd_remove(args):
+    require_root()
+    name = args.package
+    if name in CORE:
+        die(f"'{name}' is a core toolchain package - null will never remove it")
+    with locked():
+        con = open_db()
+        row = con.execute("SELECT * FROM packages WHERE name=?", (name,)).fetchone()
+        if not row:
+            die(f"'{name}' is not installed")
+        files = con.execute("SELECT path, kind FROM files WHERE pkg=?", (name,)).fetchall()
+        if not files:
+            die(f"'{name}' was installed by hand, so null doesn't know its files.\n"
+                f"       reinstall it with null first (sudo null install {name}), then remove it.")
+        recipes = load_recipes()
+        installed = {r["name"] for r in con.execute("SELECT name FROM packages")}
+        needed_by = sorted(n for n in installed
+                           if n != name and name in recipes.get(n, {}).get("depends", []))
+        if needed_by and not args.force:
+            die(f"{', '.join(needed_by)} depend(s) on {name} - remove those first (or --force)")
+
+        regular = [f["path"] for f in files if f["kind"] != "dir"]
+        dirs = sorted((f["path"] for f in files if f["kind"] == "dir"),
+                      key=lambda p: p.count("/"), reverse=True)
+        if args.dry_run:
+            print(dim(f"dry run - would remove {len(regular)} file(s):"))
+            for p in sorted(regular):
+                print("  " + p)
+            return
+
+        def on_target(p):
+            return os.path.join(TARGET, p.lstrip("/")) if ROOT else p
+
+        removed = 0
+        for p in regular:
+            shared = con.execute("SELECT 1 FROM files WHERE path=? AND pkg!=? AND kind!='dir'",
+                                 (p, name)).fetchone()
+            if shared:
+                continue
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(on_target(p))
+                removed += 1
+        for d in dirs:
+            if d in PROTECTED_DIRS:
+                continue
+            with contextlib.suppress(OSError):          # only succeeds if empty
+                os.rmdir(on_target(d))
+        con.execute("DELETE FROM files WHERE pkg=?", (name,))
+        con.execute("DELETE FROM packages WHERE name=?", (name,))
+        con.commit()
+        run_ldconfig()
+    print(f"{green('ok')}  removed {cyan(name)} {row['version']} ({removed} files)")
+
+def cmd_sha256(args):
+    with tempfile.TemporaryDirectory() as tmp:
+        dest = os.path.join(tmp, os.path.basename(urllib.parse.urlparse(args.url).path) or "download")
+        download(args.url, dest)
+        print(f"{cyan('file')}    {os.path.basename(dest)}  ({os.path.getsize(dest)} bytes)")
+        print(f"{cyan('sha256')}  {file_hash(dest, 'sha256')}")
+        print(f"{cyan('md5')}     {file_hash(dest, 'md5')}   {dim('<- compare with the BLFS book')}")
+
 # ---------- main ----------
 def main():
     global USE_COLOR
@@ -255,16 +659,39 @@ def main():
     p.add_argument("--no-color", action="store_true", help="plain output")
     p.add_argument("--version", action="version", version=f"null {VERSION}")
     sub = p.add_subparsers(dest="cmd", required=True)
+
     sub.add_parser("init", help="start tracking the packages in the recipe folder")
-    sub.add_parser("list", help="show tracked packages and their status")
+    ls = sub.add_parser("list", help="show tracked packages and their status")
+    ls.add_argument("--available", action="store_true", help="show recipes not installed yet")
+
     up = sub.add_parser("update", help="check upstream for newer versions")
     up.add_argument("-j", "--jobs", type=int, default=6, help="checks to run at once (default 6)")
+
     info = sub.add_parser("info", help="details for one package")
     info.add_argument("package")
+    info.add_argument("--files", action="store_true", help="also list installed files")
+
+    ins = sub.add_parser("install", help="build and install a package from its recipe")
+    ins.add_argument("package")
+    ins.add_argument("--dry-run", action="store_true", help="show what would happen")
+    ins.add_argument("--check", action="store_true", help="run the recipe's test suite")
+    ins.add_argument("--reinstall", action="store_true", help="install even if this version is there")
+    ins.add_argument("--force", action="store_true", help="install despite file conflicts")
+    ins.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 2,
+                     help="parallel make jobs")
+
+    rm = sub.add_parser("remove", help="uninstall a package installed by null")
+    rm.add_argument("package")
+    rm.add_argument("--dry-run", action="store_true", help="list the files that would go")
+    rm.add_argument("--force", action="store_true", help="remove even if others depend on it")
+
+    sh = sub.add_parser("sha256", help="download a file and print its checksums (recipe helper)")
+    sh.add_argument("url")
+
     args = p.parse_args()
     USE_COLOR = sys.stdout.isatty() and not args.no_color and "NO_COLOR" not in os.environ
-    {"init": cmd_init, "list": cmd_list,
-     "update": cmd_update, "info": cmd_info}[args.cmd](args)
+    {"init": cmd_init, "list": cmd_list, "update": cmd_update, "info": cmd_info,
+     "install": cmd_install, "remove": cmd_remove, "sha256": cmd_sha256}[args.cmd](args)
 
 if __name__ == "__main__":
     try:

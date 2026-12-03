@@ -1,6 +1,7 @@
 name = "wget"
 version = "1.25.0"
 type = "source"
+base = true           # built by hand from the LFS/BLFS books
 
 [upstream]
 anitya_name = "wget"

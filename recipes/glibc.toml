@@ -1,6 +1,7 @@
 name = "glibc"
 version = "2.44"
 type = "source"
+base = true           # built by hand from the LFS/BLFS books
 
 [upstream]
 anitya_name = "glibc"
