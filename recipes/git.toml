@@ -1,0 +1,6 @@
+name = "git"
+version = "2.55.0"
+type = "source"
+
+[upstream]
+anitya_name = "git"

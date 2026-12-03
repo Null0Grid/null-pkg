@@ -1,0 +1,6 @@
+name = "bash"
+version = "5.3"
+type = "source"
+
+[upstream]
+anitya_name = "bash"

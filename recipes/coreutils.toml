@@ -1,0 +1,6 @@
+name = "coreutils"
+version = "9.11"
+type = "source"
+
+[upstream]
+anitya_name = "coreutils"

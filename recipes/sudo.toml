@@ -1,0 +1,6 @@
+name = "sudo"
+version = "1.9.17p2"
+type = "source"
+
+[upstream]
+anitya_name = "sudo"

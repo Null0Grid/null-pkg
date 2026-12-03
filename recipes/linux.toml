@@ -1,0 +1,6 @@
+name = "linux"
+version = "7.1.8"
+type = "source"
+
+[upstream]
+anitya_name = "linux"

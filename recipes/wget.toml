@@ -1,0 +1,6 @@
+name = "wget"
+version = "1.25.0"
+type = "source"
+
+[upstream]
+anitya_name = "wget"

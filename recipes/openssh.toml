@@ -1,0 +1,6 @@
+name = "openssh"
+version = "10.5p1"
+type = "source"
+
+[upstream]
+anitya_name = "openssh"

@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+"""null - the Null Labs package manager (v0.1.1: init, list, info, update-check)."""
+
+import argparse
+import concurrent.futures as cf
+import contextlib
+import datetime
+import fcntl
+import glob
+import json
+import os
+import re
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tomllib
+import urllib.parse
+import urllib.request
+
+VERSION = "0.1.1"
+ROOT = os.environ.get("NULL_ROOT", "")          # testing: NULL_ROOT=/tmp/nulltest
+STATE_DIR = ROOT + "/var/lib/null"
+DB_PATH = STATE_DIR + "/null.db"
+RECIPE_DIR = STATE_DIR + "/recipes"
+LOCK_PATH = ROOT + "/run/null.lock"
+ANITYA = "https://release-monitoring.org/api/v2"
+CORE = {"glibc", "gcc", "binutils", "linux"}    # never upgraded automatically
+HTTP_TIMEOUT = 15                               # hard limit per request (seconds)
+
+USE_COLOR = True
+
+# ---------- output ----------
+def paint(code, text):
+    return f"\033[{code}m{text}\033[0m" if USE_COLOR else text
+
+def cyan(t):   return paint("1;36", t)
+def pink(t):   return paint("1;35", t)
+def green(t):  return paint("1;32", t)
+def red(t):    return paint("1;31", t)
+def yellow(t): return paint("1;33", t)
+def dim(t):    return paint("2", t)
+
+def die(msg, code=1):
+    print(red("error: ") + msg, file=sys.stderr)
+    sys.exit(code)
+
+def now():
+    return datetime.datetime.now().isoformat(timespec="seconds")
+
+# ---------- versions ----------
+def vkey(v):
+    """Turn '1.25.0' / '10.5p1' into a sortable key (numbers compare as numbers)."""
+    key = []
+    for part in re.findall(r"\d+|[A-Za-z]+", v):
+        key.append((1, int(part)) if part.isdigit() else (0, part.lower()))
+    return key
+
+def is_newer(candidate, current):
+    return vkey(candidate) > vkey(current)
+
+# ---------- storage ----------
+def open_db(readonly=False):
+    if readonly:
+        if not os.path.exists(DB_PATH):
+            die("no database yet - run: sudo null init")
+        con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+        con.row_factory = sqlite3.Row
+        return con
+    os.makedirs(STATE_DIR, exist_ok=True)
+    con = sqlite3.connect(DB_PATH)
+    con.row_factory = sqlite3.Row
+    con.executescript("""
+        CREATE TABLE IF NOT EXISTS packages (
+            name TEXT PRIMARY KEY, version TEXT NOT NULL,
+            installed_at TEXT, source TEXT);
+        CREATE TABLE IF NOT EXISTS upstream (
+            name TEXT PRIMARY KEY, anitya_id INTEGER,
+            latest TEXT, checked_at TEXT, error TEXT);
+    """)
+    return con
+
+def load_recipes():
+    recipes = {}
+    for path in sorted(glob.glob(os.path.join(RECIPE_DIR, "*.toml"))):
+        try:
+            with open(path, "rb") as f:
+                r = tomllib.load(f)
+            if "name" not in r or "version" not in r:
+                raise ValueError("missing 'name' or 'version'")
+            recipes[r["name"]] = r
+        except (OSError, ValueError, tomllib.TOMLDecodeError) as e:
+            print(yellow("warning: ") + f"skipping {path}: {e}", file=sys.stderr)
+    return recipes
+
+def require_root():
+    if os.geteuid() != 0:
+        die("this command changes the system database - run it with sudo")
+
+@contextlib.contextmanager
+def locked():
+    os.makedirs(os.path.dirname(LOCK_PATH), exist_ok=True)
+    with open(LOCK_PATH, "w") as fd:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            die("another null command is already running")
+        yield
+
+# ---------- upstream ----------
+def http_json(url):
+    """Fetch JSON with a HARD time limit (covers DNS and slow servers)."""
+    ua = f"null/{VERSION} (Null Labs)"
+    if shutil.which("curl"):
+        try:
+            p = subprocess.run(
+                ["curl", "-sS", "--fail", "--max-time", str(HTTP_TIMEOUT), "-A", ua, url],
+                capture_output=True, text=True, timeout=HTTP_TIMEOUT + 5)
+        except subprocess.TimeoutExpired:
+            raise TimeoutError(f"no answer within {HTTP_TIMEOUT}s")
+        if p.returncode != 0:
+            raise ConnectionError(p.stderr.strip() or f"curl exited with {p.returncode}")
+        return json.loads(p.stdout)
+    req = urllib.request.Request(url, headers={"User-Agent": ua})
+    with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
+        return json.load(resp)
+
+def find_latest(recipe, cached_id=None):
+    up = recipe.get("upstream", {})
+    pid = up.get("anitya_id") or cached_id
+    if not pid:
+        name = up.get("anitya_name", recipe["name"])
+        data = http_json(f"{ANITYA}/projects/?" + urllib.parse.urlencode({"name": name}))
+        matches = [i for i in data.get("items", []) if i.get("name", "").lower() == name.lower()]
+        if not matches:
+            raise LookupError(f"no release-monitoring.org project named '{name}'")
+        pid = matches[0]["id"]
+    data = http_json(f"{ANITYA}/versions/?project_id={pid}")
+    stable = [d["version"] for d in data.get("version_details", []) if not d.get("pre_release")]
+    latest = max(stable, key=vkey) if stable else data.get("latest_version")
+    if not latest:
+        raise LookupError("no versions published")
+    return pid, latest
+
+# ---------- commands ----------
+def cmd_init(args):
+    require_root()
+    with locked():
+        con = open_db()
+        recipes = load_recipes()
+        added = 0
+        for name, r in recipes.items():
+            cur = con.execute("INSERT OR IGNORE INTO packages VALUES (?,?,?,?)",
+                              (name, r["version"], now(), "lfs-base"))
+            added += cur.rowcount
+        con.commit()
+    print(f"{green('ok')}  now tracking {added} new package(s) "
+          f"({len(recipes)} recipe(s) in {RECIPE_DIR})")
+
+def status_of(row, up):
+    if up is None or (up["latest"] is None and up["error"] is None):
+        return dim("not checked - run: sudo null update")
+    if up["error"]:
+        return red("lookup failed")
+    if is_newer(up["latest"], row["version"]):
+        if row["name"] in CORE:
+            return yellow(f"-> {up['latest']}  (core: manual rebuild)")
+        return pink(f"-> {up['latest']}")
+    return green("up to date")
+
+def cmd_list(args):
+    con = open_db(readonly=True)
+    rows = con.execute("SELECT * FROM packages ORDER BY name").fetchall()
+    if not rows:
+        print("nothing tracked yet - run: sudo null init")
+        return
+    ups = {u["name"]: u for u in con.execute("SELECT * FROM upstream")}
+    width = max(len(r["name"]) for r in rows)
+    for r in rows:
+        print(f"{cyan(r['name'].ljust(width))}  {r['version']:<12} "
+              f"{status_of(r, ups.get(r['name']))}")
+
+def cmd_info(args):
+    con = open_db(readonly=True)
+    r = con.execute("SELECT * FROM packages WHERE name=?", (args.package,)).fetchone()
+    if not r:
+        die(f"'{args.package}' is not tracked")
+    u = con.execute("SELECT * FROM upstream WHERE name=?", (args.package,)).fetchone()
+    print(f"{cyan('name')}        {r['name']}")
+    print(f"{cyan('installed')}   {r['version']}  ({r['source']}, since {r['installed_at']})")
+    if u:
+        print(f"{cyan('latest')}      {u['latest'] or '-'}  (checked {u['checked_at']})")
+        print(f"{cyan('upstream')}    release-monitoring.org project {u['anitya_id'] or '?'}")
+        if u["error"]:
+            print(f"{cyan('last error')}  {u['error']}")
+    if r["name"] in CORE:
+        print(yellow("core toolchain package: never upgraded automatically"))
+
+def cmd_update(args):
+    require_root()
+    with locked():
+        con = open_db()
+        recipes = load_recipes()
+        rows = [r for r in con.execute("SELECT * FROM packages ORDER BY name")
+                if r["name"] in recipes]
+        if not rows:
+            die("nothing tracked yet - run: sudo null init")
+        cached = {u["name"]: u["anitya_id"]
+                  for u in con.execute("SELECT name, anitya_id FROM upstream")}
+        total, done, failed, updates = len(rows), 0, 0, []
+        pool = cf.ThreadPoolExecutor(max_workers=max(1, args.jobs))
+        try:
+            futures = {pool.submit(find_latest, recipes[r["name"]], cached.get(r["name"])): r
+                       for r in rows}
+            for fut in cf.as_completed(futures):
+                r = futures[fut]
+                done += 1
+                try:
+                    pid, latest = fut.result()
+                    con.execute("INSERT OR REPLACE INTO upstream VALUES (?,?,?,?,NULL)",
+                                (r["name"], pid, latest, now()))
+                    if is_newer(latest, r["version"]):
+                        updates.append((r["name"], r["version"], latest))
+                    mark = green("ok")
+                except (OSError, LookupError, KeyError, ValueError) as e:
+                    failed += 1
+                    con.execute("INSERT OR REPLACE INTO upstream VALUES (?,?,?,?,?)",
+                                (r["name"], cached.get(r["name"]), None, now(), str(e)))
+                    mark = red("failed")
+                con.commit()                              # save after every package
+                print(f"{dim(f'[{done}/{total}]')} {r['name'].ljust(12)} {mark}")
+        except KeyboardInterrupt:
+            pool.shutdown(wait=False, cancel_futures=True)
+            con.commit()
+            print()
+            die("interrupted - results so far were saved", 130)
+        pool.shutdown()
+    print()
+    if not updates:
+        print(green("everything is up to date"))
+    else:
+        updates.sort()
+        width = max(len(n) for n, _, _ in updates)
+        for name, cur, new in updates:
+            note = yellow("  (core: manual rebuild)") if name in CORE else ""
+            print(f"{cyan(name.ljust(width))}  {cur} {dim('->')} {pink(new)}{note}")
+        print(f"\n{len(updates)} update(s) available.")
+    if failed:
+        print(yellow(f"{failed} package(s) could not be checked - see: null info <name>"))
+
+# ---------- main ----------
+def main():
+    global USE_COLOR
+    p = argparse.ArgumentParser(prog="null", description="Null Labs package manager")
+    p.add_argument("--no-color", action="store_true", help="plain output")
+    p.add_argument("--version", action="version", version=f"null {VERSION}")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("init", help="start tracking the packages in the recipe folder")
+    sub.add_parser("list", help="show tracked packages and their status")
+    up = sub.add_parser("update", help="check upstream for newer versions")
+    up.add_argument("-j", "--jobs", type=int, default=6, help="checks to run at once (default 6)")
+    info = sub.add_parser("info", help="details for one package")
+    info.add_argument("package")
+    args = p.parse_args()
+    USE_COLOR = sys.stdout.isatty() and not args.no_color and "NO_COLOR" not in os.environ
+    {"init": cmd_init, "list": cmd_list,
+     "update": cmd_update, "info": cmd_info}[args.cmd](args)
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        print()
+        sys.exit(130)

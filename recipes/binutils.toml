@@ -1,0 +1,6 @@
+name = "binutils"
+version = "2.47"
+type = "source"
+
+[upstream]
+anitya_name = "binutils"

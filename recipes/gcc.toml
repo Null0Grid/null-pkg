@@ -1,0 +1,6 @@
+name = "gcc"
+version = "16.2.0"
+type = "source"
+
+[upstream]
+anitya_name = "gcc"

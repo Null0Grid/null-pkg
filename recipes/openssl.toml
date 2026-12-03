@@ -1,0 +1,6 @@
+name = "openssl"
+version = "4.0.1"
+type = "source"
+
+[upstream]
+anitya_name = "openssl"
