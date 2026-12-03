@@ -3,7 +3,7 @@ version = "1.1.7"
 type = "source"
 source = "https://www.netfilter.org/projects/nftables/files/nftables-{version}.tar.xz"
 # compare with the sha256 on https://www.netfilter.org/projects/nftables/downloads.html
-sha256 = ""
+sha256 = "a6fbf060d8d4fff001517a2b94f356bb4366bfbf0ba366366f9d27cc38caa58f"
 depends = ["libmnl", "libnftnl"]
 
 [build]
