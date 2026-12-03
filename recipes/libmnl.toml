@@ -1,0 +1,12 @@
+name = "libmnl"
+version = "1.0.5"
+type = "source"
+source = "https://www.netfilter.org/projects/libmnl/files/libmnl-{version}.tar.bz2"
+# compare with the sha256 on https://www.netfilter.org/projects/libmnl/downloads.html
+sha256 = ""
+
+[build]
+configure = "./configure --prefix=/usr --disable-static"
+
+[upstream]
+anitya_name = "libmnl"

@@ -1,0 +1,21 @@
+name = "zsh"
+version = "5.9.2"
+type = "source"
+source = "https://www.zsh.org/pub/zsh-{version}.tar.xz"
+# BLFS MD5: 5c8305ba85166838ef062c5e7b245820
+sha256 = ""
+
+[build]
+# From BLFS, minus --enable-pcre (pcre2 isn't installed) and the HTML/PDF docs.
+prepare = "sed -e 's|/etc/z|/etc/zsh/z|g' -i Doc/*.*"
+configure = """./configure --prefix=/usr --sysconfdir=/etc/zsh --enable-etcdir=/etc/zsh \
+  --enable-cap --enable-gdbm"""
+install = "make DESTDIR=$DESTDIR install && make DESTDIR=$DESTDIR infodir=/usr/share/info install.info"
+
+[scripts]
+# let it be used as a login shell (chsh), and undo that on remove
+post_install = "grep -qx /bin/zsh \"$NULL_ROOT/etc/shells\" || echo /bin/zsh >> \"$NULL_ROOT/etc/shells\""
+post_remove = "sed -i '\\#^/bin/zsh$#d' \"$NULL_ROOT/etc/shells\""
+
+[upstream]
+anitya_name = "zsh"

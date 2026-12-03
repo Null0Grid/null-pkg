@@ -2,7 +2,7 @@
 
 The package manager for **nullos**, by **Null Labs**: a hybrid of apt (system packages) and snap (sandboxed app bundles).
 
-## Status: v0.2
+## Status: v0.3
 | Command | What it does |
 |---|---|
 | `sudo null init` | Start tracking the hand-built base system (recipes marked `base = true`) |
@@ -10,16 +10,21 @@ The package manager for **nullos**, by **Null Labs**: a hybrid of apt (system pa
 | `null list --available` | Recipes you can install |
 | `null info <pkg> [--files]` | Details for one package, optionally every file it installed |
 | `sudo null update` | Check release-monitoring.org for newer versions (hard timeouts, 6 at once) |
-| `sudo null install <pkg>` | Download, **verify SHA256**, build as the unprivileged `nullbuild` user, stage, record every file, install |
-| `sudo null remove <pkg>` | Delete exactly the files `null` installed |
+| `sudo null install <pkg>...` | Install packages **and their dependencies**: download, **verify SHA256**, build as the unprivileged `nullbuild` user, stage, record every file, install |
+| `sudo null upgrade [pkg...]` | Rebuild packages whose recipe has a newer version than what's installed (default: everything `null` installed) |
+| `sudo null remove <pkg>` | Delete exactly the files `null` installed, then list dependencies nothing needs any more |
 | `null sha256 <url>` | Recipe helper: download a file and print its SHA256 and MD5 |
 
-`install` and `remove` support `--dry-run`. `install` also has `--check` (run the test suite), `--reinstall` and `--force`.
+`install`, `upgrade` and `remove` support `--dry-run`, which shows the full plan. `install` and `upgrade` take `--check` (run the test suites) and `-j N`; `install` also has `--reinstall` and `--force`.
+
+`upgrade` only builds versions that are in a recipe, because only a recipe has a checked SHA256. When release-monitoring.org knows a newer release than the recipe, `upgrade` tells you so the recipe can be updated.
 
 ## Safety rules
 - HTTPS downloads only, and every download must match the recipe's SHA256.
 - Builds never run as root; only the final copy into `/` does.
+- Every package in a plan is checked (recipe, sha256, no loops, no core packages) before anything is built.
 - File conflicts with other packages stop the install before anything is written.
+- Shared index files such as `/usr/share/info/dir` are updated, never replaced or deleted.
 - Core toolchain packages (glibc, gcc, binutils, linux) are never installed, upgraded or removed by `null`.
 - Files are replaced atomically (written to a temp name, then renamed), so running programs never see half-written files.
 
@@ -32,7 +37,7 @@ version = "2.25"
 type = "source"
 source = "https://ftpmirror.gnu.org/which/which-{version}.tar.gz"
 sha256 = "..."              # get it with: null sha256 <url>  (check the MD5 against the BLFS book)
-depends = []
+depends = []                # recipe names, installed first automatically
 
 [build]
 subdir = ""                 # optional: build in a subfolder (e.g. "build")
@@ -41,6 +46,10 @@ configure = "./configure --prefix=/usr"
 make = "make"               # default
 check = "make check"        # only with --check
 install = "make DESTDIR=$DESTDIR install"   # default
+
+[scripts]                   # optional, run as root after the files are in place
+post_install = ""           # $NULL_ROOT is the target prefix ("" on a real system)
+post_remove = ""
 
 [upstream]
 anitya_name = "which"       # or anitya_id = 1234
@@ -62,7 +71,7 @@ anitya_name = "which"       # or anitya_id = 1234
 | `/var/log/null/` | One build log per package version |
 
 ## Roadmap
-v0.3 upgrade + dependencies · v0.4 app bundles + revert · v0.5 bubblewrap sandbox · v0.6 channels + auto-refresh · v0.7 adopt · v1.0 signed prebuilt packages
+~~v0.3 upgrade + dependencies~~ · v0.4 app bundles + revert · v0.5 bubblewrap sandbox · v0.6 channels + auto-refresh · v0.7 adopt · v1.0 signed prebuilt packages
 
 ## License
 GPL-3.0-only. "Null", "Null Labs" and the Null mark are not covered by this license; forks must rebrand.

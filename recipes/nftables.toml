@@ -1,0 +1,16 @@
+name = "nftables"
+version = "1.1.7"
+type = "source"
+source = "https://www.netfilter.org/projects/nftables/files/nftables-{version}.tar.xz"
+# compare with the sha256 on https://www.netfilter.org/projects/nftables/downloads.html
+sha256 = ""
+depends = ["libmnl", "libnftnl"]
+
+[build]
+# mini-gmp: no GMP needed. No interactive shell, JSON or rebuilt man pages,
+# so nothing beyond the LFS base is required.
+configure = """./configure --prefix=/usr --sysconfdir=/etc --disable-static \
+  --disable-debug --with-mini-gmp --without-cli --without-json --disable-man-doc"""
+
+[upstream]
+anitya_name = "nftables"
