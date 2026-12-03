@@ -27,7 +27,7 @@ import tomllib
 import urllib.parse
 import urllib.request
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 ROOT = os.environ.get("NULL_ROOT", "").rstrip("/")   # testing: NULL_ROOT=/tmp/nulltest
 TARGET = ROOT or "/"                                 # where packages get installed
 STATE_DIR = ROOT + "/var/lib/null"
@@ -279,14 +279,22 @@ def build(recipe, archive, work, stage, log, run_check, jobs):
         if as_build_user(cmd, cwd, env, log) != 0:
             raise BuildError(name)
 
+# Index files that many packages share. A package's own copy only lists that
+# package, so null never installs, records or removes them - it updates them.
+SHARED_INDEXES = {"usr/share/info/dir"}
+INFO_DIR = "/usr/share/info"
+
 def manifest(stage):
-    """List everything in the stage dir as (relative path, kind), parents first."""
+    """List everything in the stage dir as (relative path, kind), parents first.
+    Shared index files (see SHARED_INDEXES) are left out."""
     out = []
     for dirpath, dirnames, filenames in os.walk(stage):
         dirnames.sort()
         for n in sorted(dirnames + filenames):
             full = os.path.join(dirpath, n)
             rel = os.path.relpath(full, stage)
+            if rel in SHARED_INDEXES:
+                continue
             if os.path.islink(full):
                 kind = "link"
             elif os.path.isdir(full):
@@ -332,6 +340,24 @@ def copy_into_target(stage, items):
             os.chown(tmp, 0, 0)                         # chown first...
             os.chmod(tmp, stat.S_IMODE(st.st_mode))     # ...then chmod, keeps setuid bits
         os.replace(tmp, dest)
+
+def info_pages(paths):
+    """Top-level info manuals in a list of recorded paths."""
+    return sorted(p for p in paths
+                  if os.path.dirname(p) == INFO_DIR
+                  and re.search(r"\.info(\.gz|\.xz)?$", p))
+
+def update_info_index(pages, delete=False):
+    """Add (or remove) manuals in the system-wide info index with install-info."""
+    tool = shutil.which("install-info")
+    if not pages or not tool:
+        return
+    dir_file = os.path.join(TARGET, INFO_DIR.lstrip("/"), "dir")
+    for p in pages:
+        cmd = [tool, f"--dir-file={dir_file}", os.path.join(TARGET, p.lstrip("/"))]
+        if delete:
+            cmd.insert(1, "--delete")
+        subprocess.run(cmd, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 def run_ldconfig():
     if TARGET == "/" and shutil.which("ldconfig"):
@@ -586,6 +612,7 @@ def cmd_install(args):
         con.execute("INSERT OR REPLACE INTO packages VALUES (?,?,?,?)",
                     (name, version, now(), "null"))
         con.commit()
+        update_info_index(info_pages(new_paths))
         run_ldconfig()
         shutil.rmtree(work, ignore_errors=True)
     nfiles = len(new_paths)
@@ -616,6 +643,7 @@ def cmd_remove(args):
         dirs = sorted((f["path"] for f in files if f["kind"] == "dir"),
                       key=lambda p: p.count("/"), reverse=True)
         if args.dry_run:
+            regular = [p for p in regular if p.lstrip("/") not in SHARED_INDEXES]
             print(dim(f"dry run - would remove {len(regular)} file(s):"))
             for p in sorted(regular):
                 print("  " + p)
@@ -624,8 +652,11 @@ def cmd_remove(args):
         def on_target(p):
             return os.path.join(TARGET, p.lstrip("/")) if ROOT else p
 
+        update_info_index(info_pages(regular), delete=True)
         removed = 0
         for p in regular:
+            if p.lstrip("/") in SHARED_INDEXES:              # never delete a shared index
+                continue
             shared = con.execute("SELECT 1 FROM files WHERE path=? AND pkg!=? AND kind!='dir'",
                                  (p, name)).fetchone()
             if shared:
