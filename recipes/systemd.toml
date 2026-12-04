@@ -1,0 +1,28 @@
+name = "systemd"
+version = "261.2"
+type = "source"
+source = "https://github.com/systemd/systemd/archive/v{version}/systemd-{version}.tar.gz"
+# BLFS MD5: e3f04ccc83a28ec5e80c5432bb8329f5  (sha256: fill in after checking it)
+sha256 = ""
+depends = ["linux-pam"]
+
+[build]
+# BLFS 13.1 (systemd), rebuilt with PAM so logins become logind sessions.
+prepare = '''sed -i -e 's/GROUP="render"/GROUP="video"/' -e 's/GROUP="sgx", //' rules.d/50-udev-default.rules.in'''
+subdir = "build"
+configure = """meson setup .. --prefix=/usr --libdir=/usr/lib --buildtype=release \
+  -D default-dnssec=no -D firstboot=false -D install-tests=false -D ldconfig=false \
+  -D man=auto -D sysusers=false -D rpmmacrosdir=no -D homed=disabled -D mode=release \
+  -D pam=enabled -D pamconfdir=/etc/pam.d -D dev-kvm-mode=0660 -D nobody-group=nogroup \
+  -D sysupdate=disabled -D ukify=disabled -D docdir=/usr/share/doc/systemd-261.2"""
+make = "ninja"
+# /etc is dropped: your existing systemd config, enabled units and PAM files stay.
+install = "DESTDIR=$DESTDIR ninja install && rm -rf $DESTDIR/etc"
+
+[scripts]
+# 261 no longer ships this unit; remove the old one (BLFS does this first)
+post_install = "rm -f \"$NULL_ROOT/usr/lib/systemd/system/systemd-update-utmp-runlevel.service\""
+
+[upstream]
+anitya_name = "systemd"
+anitya_id = 5440          # release-monitoring.org project (pinned)
