@@ -1,7 +1,17 @@
 name = "openssh"
 version = "10.5p1"
 type = "source"
-base = true           # built by hand from the LFS/BLFS books
+base = true           # first built by hand from the BLFS book
+source = "https://ftp.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-{version}.tar.gz"
+# BLFS MD5: a95119f402dfa0166c9dd1237239085c  (sha256: fill in after checking it)
+sha256 = ""
+depends = ["linux-pam"]
+
+[build]
+# BLFS 13.1 (systemd), rebuilt with PAM.
+configure = "./configure --prefix=/usr --sysconfdir=/etc/ssh --with-privsep-path=/var/lib/sshd --with-default-path=/usr/bin --with-superuser-path=/usr/sbin:/usr/bin --with-pid-dir=/run --with-pam"
+# /etc is dropped so your sshd_config and host keys are never touched.
+install = '''make DESTDIR=$DESTDIR install && install -m755 contrib/ssh-copy-id $DESTDIR/usr/bin && install -m644 contrib/ssh-copy-id.1 $DESTDIR/usr/share/man/man1 && rm -rf $DESTDIR/etc'''
 
 [upstream]
 anitya_name = "openssh"

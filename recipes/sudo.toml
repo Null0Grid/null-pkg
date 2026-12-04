@@ -1,7 +1,19 @@
 name = "sudo"
 version = "1.9.17p2"
 type = "source"
-base = true           # built by hand from the LFS/BLFS books
+base = true           # first built by hand from the BLFS book
+source = "https://www.sudo.ws/dist/sudo-{version}.tar.gz"
+# BLFS MD5: dcbf46f739ae06b076e1a11cbb271a10 (matches this sha256)
+sha256 = "4a38a1ab3adb1199257edc2a7c4a2bd714665eb605b04368843b06dada2cfcfb"
+depends = ["linux-pam"]
+
+[build]
+# BLFS 13.1 (systemd), rebuilt with PAM (--with-pam makes it fail loudly without it).
+prepare = '''sed -e 's/\([->.a-zA-Z_]*\)->length/ASN1_STRING_length(\1)/' -i lib/iolog/hostcheck.c'''
+configure = '''./configure --prefix=/usr --libexecdir=/usr/lib --with-secure-path --with-env-editor --docdir=/usr/share/doc/sudo-1.9.17p2 --with-passprompt="[sudo] password for %p: " --with-pam'''
+# INSTALL_OWNER= : install as the build user (null makes everything root-owned
+# when it copies). /etc, /run and /var are dropped: your sudoers files stay.
+install = "make DESTDIR=$DESTDIR INSTALL_OWNER= install && rm -rf $DESTDIR/etc $DESTDIR/run $DESTDIR/var"
 
 [upstream]
 anitya_name = "sudo"
