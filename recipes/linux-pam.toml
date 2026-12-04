@@ -1,0 +1,22 @@
+name = "linux-pam"
+title = "Linux-PAM"
+version = "1.7.2"
+type = "source"
+source = "https://github.com/linux-pam/linux-pam/releases/download/v{version}/Linux-PAM-{version}.tar.xz"
+# BLFS MD5: 934c26eca3fada956356a30489e86291 (matches this sha256)
+sha256 = "3d86b6383fb5fd9eb9578d2cd47d92801191f4bf3f9bc61419bfefc8aa1e531a"
+
+[build]
+# From BLFS 13.1 (systemd). Docs tarball not included: no man pages yet.
+subdir = "build"
+configure = "meson setup .. --prefix=/usr --buildtype=release -D docdir=/usr/share/doc/Linux-PAM-1.7.2"
+make = "ninja"
+install = "DESTDIR=$DESTDIR ninja install"
+
+[scripts]
+# the password checker must be setuid root (BLFS: chmod 4755 /usr/sbin/unix_chkpwd)
+post_install = "chmod 4755 \"$NULL_ROOT/usr/sbin/unix_chkpwd\""
+
+[upstream]
+anitya_name = "pam"
+anitya_id = 12244         # release-monitoring.org project (pinned)
