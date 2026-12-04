@@ -11,3 +11,4 @@ configure = "./configure --prefix=/usr --disable-static"
 
 [upstream]
 anitya_name = "libnftnl"
+anitya_id = 1681          # release-monitoring.org project (pinned)

@@ -5,3 +5,4 @@ base = true           # built by hand from the LFS/BLFS books
 
 [upstream]
 anitya_name = "bash"
+anitya_id = 166          # release-monitoring.org project (pinned)

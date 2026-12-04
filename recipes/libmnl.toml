@@ -10,3 +10,4 @@ configure = "./configure --prefix=/usr --disable-static"
 
 [upstream]
 anitya_name = "libmnl"
+anitya_id = 1663          # release-monitoring.org project (pinned)

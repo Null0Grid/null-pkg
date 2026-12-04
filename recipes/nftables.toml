@@ -14,3 +14,4 @@ configure = """./configure --prefix=/usr --sysconfdir=/etc --disable-static \
 
 [upstream]
 anitya_name = "nftables"
+anitya_id = 2082          # release-monitoring.org project (pinned)

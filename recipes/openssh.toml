@@ -5,3 +5,4 @@ base = true           # built by hand from the LFS/BLFS books
 
 [upstream]
 anitya_name = "openssh"
+anitya_id = 2565          # release-monitoring.org project (pinned)

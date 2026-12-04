@@ -5,3 +5,4 @@ base = true           # built by hand from the LFS/BLFS books
 
 [upstream]
 anitya_name = "coreutils"
+anitya_id = 343          # release-monitoring.org project (pinned)

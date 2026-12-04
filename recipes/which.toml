@@ -10,3 +10,4 @@ configure = "./configure --prefix=/usr"
 
 [upstream]
 anitya_name = "which"
+anitya_id = 5127          # release-monitoring.org project (pinned)

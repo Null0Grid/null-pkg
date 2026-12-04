@@ -19,3 +19,4 @@ post_remove = "sed -i '\\#^/bin/zsh$#d' \"$NULL_ROOT/etc/shells\""
 
 [upstream]
 anitya_name = "zsh"
+anitya_id = 5307          # release-monitoring.org project (pinned)

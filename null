@@ -27,7 +27,7 @@ import tomllib
 import urllib.parse
 import urllib.request
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 ROOT = os.environ.get("NULL_ROOT", "").rstrip("/")   # testing: NULL_ROOT=/tmp/nulltest
 TARGET = ROOT or "/"                                 # where packages get installed
 STATE_DIR = ROOT + "/var/lib/null"
@@ -110,6 +110,10 @@ def open_db(readonly=False):
             PRIMARY KEY (pkg, path));
         CREATE INDEX IF NOT EXISTS files_path ON files(path);
     """)
+    if con.execute("PRAGMA user_version").fetchone()[0] < 1:   # v0.3.1: re-pick every project
+        con.execute("UPDATE upstream SET anitya_id = NULL, latest = NULL, error = NULL")
+        con.execute("PRAGMA user_version = 1")
+        con.commit()
     cols = {r[1] for r in con.execute("PRAGMA table_info(packages)")}
     if "reason" not in cols:                       # added in v0.3: requested / dependency / base
         con.execute("ALTER TABLE packages ADD COLUMN reason TEXT")
@@ -152,10 +156,11 @@ def http_json(url):
     if shutil.which("curl"):
         try:
             p = subprocess.run(
-                ["curl", "-sS", "--fail", "--max-time", str(HTTP_TIMEOUT), "-A", ua, url],
-                capture_output=True, text=True, timeout=HTTP_TIMEOUT + 5)
+                ["curl", "-sS", "--fail", "--max-time", str(HTTP_TIMEOUT),
+                 "--retry", "2", "--retry-delay", "3", "-A", ua, url],
+                capture_output=True, text=True, timeout=HTTP_TIMEOUT * 3 + 15)
         except subprocess.TimeoutExpired:
-            raise TimeoutError(f"no answer within {HTTP_TIMEOUT}s")
+            raise TimeoutError(f"no answer from release-monitoring.org")
         if p.returncode != 0:
             raise ConnectionError(p.stderr.strip() or f"curl exited with {p.returncode}")
         return json.loads(p.stdout)
@@ -191,6 +196,47 @@ def file_hash(path, algo="sha256"):
     return h.hexdigest()
 
 # ---------- upstream ----------
+# Projects that are copies of a name inside a language's package registry
+# (a Rust crate called "curl", a Python module called "git"...). A system
+# recipe almost never means one of these.
+LANGUAGE_ECOSYSTEMS = {"crates.io", "pypi", "npm", "rubygems", "maven", "cpan", "packagist",
+                       "nuget", "hackage", "cran", "pub", "go", "luarocks", "conda"}
+
+def host_of(url):
+    host = (urllib.parse.urlparse(url or "").hostname or "").lower()
+    for prefix in ("www.", "ftp.", "ftpmirror.", "download.", "downloads.", "mirrors.", "mirror."):
+        if host.startswith(prefix):
+            host = host[len(prefix):]
+    parts = host.split(".")
+    return ".".join(parts[-2:]) if len(parts) >= 2 else host
+
+LANGUAGE_HOSTS = {"crates.io", "pypi.org", "npmjs.org", "npmjs.com", "rubygems.org",
+                  "haskell.org", "metacpan.org", "packagist.org", "nuget.org", "pub.dev"}
+
+def is_language_copy(m):
+    eco = (m.get("ecosystem") or "").lower()
+    return (eco in LANGUAGE_ECOSYSTEMS or host_of(eco) in LANGUAGE_HOSTS
+            or host_of(m.get("homepage")) in LANGUAGE_HOSTS)
+
+def pick_project(matches, recipe):
+    """Choose the release-monitoring.org project a recipe means when several share its name:
+    an ecosystem named in the recipe wins; otherwise skip language registries and prefer
+    the project whose homepage is on the same site as the recipe's download."""
+    want = recipe.get("upstream", {}).get("anitya_ecosystem")
+    if want:
+        hit = [m for m in matches if (m.get("ecosystem") or "").lower() == want.lower()]
+        if hit:
+            return hit[0]
+    native = [m for m in matches if not is_language_copy(m)] or matches
+    src = host_of(recipe.get("source", "").replace("{version}", recipe.get("version", "")))
+    if src:
+        for m in native:
+            if src in (host_of(m.get("homepage")), host_of(m.get("ecosystem"))):
+                return m
+    for m in native:                                    # a project's own site as its ecosystem
+        if (m.get("ecosystem") or "").startswith("http"):
+            return m
+    return native[0]
 def find_latest(recipe, cached_id=None):
     up = recipe.get("upstream", {})
     pid = up.get("anitya_id") or cached_id
@@ -200,7 +246,7 @@ def find_latest(recipe, cached_id=None):
         matches = [i for i in data.get("items", []) if i.get("name", "").lower() == name.lower()]
         if not matches:
             raise LookupError(f"no release-monitoring.org project named '{name}'")
-        pid = matches[0]["id"]
+        pid = pick_project(matches, recipe)["id"]
     data = http_json(f"{ANITYA}/versions/?project_id={pid}")
     stable = [d["version"] for d in data.get("version_details", []) if not d.get("pre_release")]
     latest = max(stable, key=vkey) if stable else data.get("latest_version")
@@ -486,7 +532,8 @@ def cmd_update(args):
                 except (OSError, LookupError, KeyError, ValueError) as e:
                     failed += 1
                     con.execute("INSERT OR REPLACE INTO upstream VALUES (?,?,?,?,?)",
-                                (r["name"], cached.get(r["name"]), None, now(), str(e)))
+                                (r["name"], cached.get(r["name"]), None, now(),
+                                 str(e) or type(e).__name__))
                     mark = red("failed")
                 con.commit()                              # save after every package
                 print(f"{dim(f'[{done}/{total}]')} {r['name'].ljust(12)} {mark}")
@@ -866,7 +913,8 @@ def main():
     ls.add_argument("--available", action="store_true", help="show recipes not installed yet")
 
     up = sub.add_parser("update", help="check upstream for newer versions")
-    up.add_argument("-j", "--jobs", type=int, default=6, help="checks to run at once (default 6)")
+    up.add_argument("-j", "--jobs", type=int, default=2,
+                    help="checks to run at once (default 2; the site blocks bursts)")
 
     info = sub.add_parser("info", help="details for one package")
     info.add_argument("package")
