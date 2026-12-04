@@ -2,8 +2,8 @@ name = "systemd"
 version = "261.2"
 type = "source"
 source = "https://github.com/systemd/systemd/archive/v{version}/systemd-{version}.tar.gz"
-# BLFS MD5: e3f04ccc83a28ec5e80c5432bb8329f5  (sha256: fill in after checking it)
-sha256 = ""
+# BLFS MD5: e3f04ccc83a28ec5e80c5432bb8329f5 (matches this sha256)
+sha256 = "ed1059ff964f5df35b6056434cc17cc83f86dc913f10489948a0b19b6081c5ec"
 depends = ["linux-pam"]
 
 [build]
