@@ -27,7 +27,7 @@ import tomllib
 import urllib.parse
 import urllib.request
 
-VERSION = "0.3.1"
+VERSION = "0.3.2"
 ROOT = os.environ.get("NULL_ROOT", "").rstrip("/")   # testing: NULL_ROOT=/tmp/nulltest
 TARGET = ROOT or "/"                                 # where packages get installed
 STATE_DIR = ROOT + "/var/lib/null"
@@ -157,8 +157,8 @@ def http_json(url):
         try:
             p = subprocess.run(
                 ["curl", "-sS", "--fail", "--max-time", str(HTTP_TIMEOUT),
-                 "--retry", "2", "--retry-delay", "3", "-A", ua, url],
-                capture_output=True, text=True, timeout=HTTP_TIMEOUT * 3 + 15)
+                 "--retry", "3", "--retry-all-errors", "--retry-delay", "4", "-A", ua, url],
+                capture_output=True, text=True, timeout=HTTP_TIMEOUT * 4 + 20)
         except subprocess.TimeoutExpired:
             raise TimeoutError(f"no answer from release-monitoring.org")
         if p.returncode != 0:
@@ -532,7 +532,8 @@ def cmd_update(args):
                 except (OSError, LookupError, KeyError, ValueError) as e:
                     failed += 1
                     con.execute("INSERT OR REPLACE INTO upstream VALUES (?,?,?,?,?)",
-                                (r["name"], cached.get(r["name"]), None, now(),
+                                (r["name"], recipes[r["name"]].get("upstream", {}).get("anitya_id")
+                                 or cached.get(r["name"]), None, now(),
                                  str(e) or type(e).__name__))
                     mark = red("failed")
                 con.commit()                              # save after every package
