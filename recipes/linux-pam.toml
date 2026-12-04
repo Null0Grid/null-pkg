@@ -9,7 +9,7 @@ sha256 = "3d86b6383fb5fd9eb9578d2cd47d92801191f4bf3f9bc61419bfefc8aa1e531a"
 [build]
 # From BLFS 13.1 (systemd). Docs tarball not included: no man pages yet.
 subdir = "build"
-configure = "meson setup .. --prefix=/usr --buildtype=release -D docdir=/usr/share/doc/Linux-PAM-1.7.2"
+configure = "meson setup .. --prefix=/usr --libdir=/usr/lib --buildtype=release -D docdir=/usr/share/doc/Linux-PAM-1.7.2"
 make = "ninja"
 install = "DESTDIR=$DESTDIR ninja install"
 
