@@ -1,0 +1,16 @@
+name = "grub"
+version = "2.14"
+type = "source"
+source = "https://ftpmirror.gnu.org/grub/grub-{version}.tar.xz"
+# LFS MD5: 383f9effad01c235d2535357ff717543
+sha256 = ""
+
+[build]
+# From LFS 13.1 chapter 8 (BIOS build). null's build environment starts with
+# no CFLAGS/LDFLAGS, so the book's "unset" step isn't needed.
+prepare = "sed 's/--image-base/--nonexist-linker-option/' -i configure"
+configure = "./configure --prefix=/usr --sysconfdir=/etc --disable-efiemu --disable-werror"
+
+[upstream]
+anitya_name = "grub"
+anitya_id = 1257          # release-monitoring.org project (pinned)
