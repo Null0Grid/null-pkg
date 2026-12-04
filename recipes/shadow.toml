@@ -1,0 +1,20 @@
+name = "shadow"
+version = "4.20.2"
+type = "source"
+source = "https://github.com/shadow-maint/shadow/releases/download/{version}/shadow-{version}.tar.xz"
+# BLFS MD5: f52e717bd330818c67bd57c897ec5a8e (matches this sha256)
+sha256 = "b89f432b75ae55a2d852b446d0365484795fdf533ab97d550e325fa15594a224"
+depends = ["linux-pam"]
+
+[build]
+# BLFS 13.1 (systemd), rebuilt so login, su, passwd and useradd use PAM.
+# Keep man-pages' getspnam.3 and passwd.5.
+prepare = '''find man -name Makefile.in -exec sed -i 's/getspnam\.3 / /' {} \; && find man -name Makefile.in -exec sed -i 's/passwd\.5 / /' {} \;'''
+configure = "./configure --sysconfdir=/etc --disable-static --without-libbsd --with-bcrypt --with-yescrypt --with-group-name-max-length=32 --with-libpam"
+# pamddir= : keep shadow's sample PAM files out (we write our own).
+# The etc/ files (login.defs, ...) are dropped: your existing ones are kept.
+install = "make exec_prefix=/usr pamddir= DESTDIR=$DESTDIR install && rm -rf $DESTDIR/etc"
+
+[upstream]
+anitya_name = "shadow"
+anitya_id = 4802          # release-monitoring.org project (pinned)
