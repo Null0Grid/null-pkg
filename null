@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """null - the Null Labs package manager.
 
-v0.3: init, list, info, update (check), install (with dependencies),
-upgrade, remove, and sha256 (recipe helper) for system source recipes.
+v0.4: init, list, info, update (check), install (with dependencies),
+upgrade, remove and sha256 for system source recipes, plus app bundles
+(type = "app") with revisions and revert.
 """
 
 import argparse
@@ -27,7 +28,7 @@ import tomllib
 import urllib.parse
 import urllib.request
 
-VERSION = "0.3.2"
+VERSION = "0.4.0"
 ROOT = os.environ.get("NULL_ROOT", "").rstrip("/")   # testing: NULL_ROOT=/tmp/nulltest
 TARGET = ROOT or "/"                                 # where packages get installed
 STATE_DIR = ROOT + "/var/lib/null"
@@ -109,6 +110,9 @@ def open_db(readonly=False):
             pkg TEXT NOT NULL, path TEXT NOT NULL, kind TEXT NOT NULL,
             PRIMARY KEY (pkg, path));
         CREATE INDEX IF NOT EXISTS files_path ON files(path);
+        CREATE TABLE IF NOT EXISTS app_revisions (
+            app TEXT NOT NULL, rev INTEGER NOT NULL, version TEXT NOT NULL,
+            installed_at TEXT, PRIMARY KEY (app, rev));
     """)
     if con.execute("PRAGMA user_version").fetchone()[0] < 1:   # v0.3.1: re-pick every project
         con.execute("UPDATE upstream SET anitya_id = NULL, latest = NULL, error = NULL")
@@ -119,6 +123,9 @@ def open_db(readonly=False):
         con.execute("ALTER TABLE packages ADD COLUMN reason TEXT")
         con.execute("UPDATE packages SET reason = CASE WHEN source='lfs-base' "
                     "THEN 'base' ELSE 'requested' END")
+        con.commit()
+    if "kind" not in cols:                         # added in v0.4: system / app
+        con.execute("ALTER TABLE packages ADD COLUMN kind TEXT NOT NULL DEFAULT 'system'")
         con.commit()
     return con
 
@@ -458,7 +465,8 @@ def cmd_list(args):
             print("no uninstalled recipes")
         for r in avail:
             ready = green("ready") if r.get("source") and r.get("sha256") else yellow("needs sha256")
-            print(f"{cyan(r['name'].ljust(12))}  {r['version']:<12} {ready}")
+            kind = pink("app   ") if is_app(r) else dim("system")
+            print(f"{cyan(r['name'].ljust(12))}  {r['version']:<12} {kind}  {ready}")
         return
     rows = con.execute("SELECT * FROM packages ORDER BY name").fetchall()
     if not rows:
@@ -467,7 +475,8 @@ def cmd_list(args):
     ups = {u["name"]: u for u in con.execute("SELECT * FROM upstream")}
     width = max(len(r["name"]) for r in rows)
     for r in rows:
-        src = dim("base") if r["source"] == "lfs-base" else pink("null")
+        src = dim("base") if r["source"] == "lfs-base" else (
+            pink("app ") if row_get(r, "kind") == "app" else pink("null"))
         print(f"{cyan(r['name'].ljust(width))}  {r['version']:<12} {src}  "
               f"{status_of(r, ups.get(r['name']))}")
 
@@ -487,7 +496,16 @@ def cmd_info(args):
     rec = load_recipes().get(r["name"], {})
     if rec.get("depends"):
         print(f"{cyan('depends')}     {', '.join(rec['depends'])}")
-    print(f"{cyan('files')}       {nfiles if nfiles else 'not recorded (installed by hand)'}")
+    if row_get(r, "kind") == "app":
+        cur = current_revision(r["name"])
+        revs = con.execute("SELECT * FROM app_revisions WHERE app=? ORDER BY rev", (r["name"],)).fetchall()
+        print(f"{cyan('kind')}        app bundle in {APPS_REL}/{r['name']}/")
+        for v in revs:
+            mark = green(" <- current") if v["rev"] == cur else ""
+            print(f"{cyan('revision')}    {v['rev']}: {v['version']}  ({v['installed_at']}){mark}")
+        nfiles = 0 if not args.files else nfiles
+    else:
+        print(f"{cyan('files')}       {nfiles if nfiles else 'not recorded (installed by hand)'}")
     if u:
         print(f"{cyan('latest')}      {u['latest'] or '-'}  (checked {u['checked_at']})")
         print(f"{cyan('upstream')}    release-monitoring.org project {u['anitya_id'] or '?'}")
@@ -568,8 +586,8 @@ def check_installable(name, recipe):
     """Refuse anything null must not build. Returns the download URL."""
     if name in CORE:
         die(f"'{name}' is a core toolchain package - rebuild it by hand, never with null")
-    if recipe.get("type", "source") != "source":
-        die(f"'{name}' is type '{recipe.get('type')}' - only 'source' recipes are supported so far")
+    if recipe.get("type", "source") not in ("source", "app"):
+        die(f"'{name}' is type '{recipe.get('type')}' - null knows 'source' and 'app' recipes")
     for field in ("source", "sha256"):
         if not recipe.get(field):
             die(f"recipe '{name}' has no '{field}' - it can't be installed yet\n"
@@ -631,8 +649,276 @@ def run_script(recipe, which, log=None):
     if p.returncode != 0:
         print(yellow(f"   warning: {which} script failed:\n{p.stdout}{p.stderr}"), file=sys.stderr)
 
+# ---------- app bundles (the snap side) ----------
+# An app is the vendor's own ready-made release, unpacked whole into
+#   /var/lib/null/apps/<name>/<revision>/        (one folder per revision)
+#   /var/lib/null/apps/<name>/current -> <revision>
+# Only two small files go outside it: a launcher in /usr/bin and, if the recipe
+# asks, a menu entry in /usr/share/applications. Both are recorded like any
+# other package file. Upgrades add a revision; revert moves 'current' back.
+APPS_REL = "/var/lib/null/apps"                  # as seen by the running system
+APPS_DIR = ROOT + APPS_REL                       # as seen by null (NULL_ROOT-aware)
+KEEP_REVISIONS = 2                               # current + previous, so revert always works
+APP_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9+._-]*$")
+
+def is_app(recipe):
+    return recipe.get("type") == "app"
+
+def app_dir(name):
+    return os.path.join(APPS_DIR, name)
+
+def current_revision(name):
+    """The revision number 'current' points at, or None."""
+    with contextlib.suppress(OSError, ValueError):
+        return int(os.readlink(os.path.join(app_dir(name), "current")))
+    return None
+
+def set_current(name, rev):
+    """Point 'current' at a revision in one atomic step."""
+    link = os.path.join(app_dir(name), "current")
+    tmp = link + f".null-tmp-{os.getpid()}"
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(tmp)
+    os.symlink(str(rev), tmp)
+    os.replace(tmp, link)
+
+def launcher_text(name, recipe):
+    exec_path = recipe["exec"].strip("/")
+    return (f"#!/bin/sh\n"
+            f"# null app launcher for '{name}' - managed by null, do not edit\n"
+            f"# (no sandbox yet: bubblewrap arrives in null v0.5)\n"
+            f"exec {APPS_REL}/{name}/current/{exec_path} \"$@\"\n")
+
+def desktop_text(name, recipe):
+    d = recipe.get("desktop", {}) if isinstance(recipe.get("desktop"), dict) else {}
+    lines = ["[Desktop Entry]", "Type=Application",
+             f"Name={d.get('name', recipe.get('title', name))}",
+             f"Exec={name} %U",
+             f"Terminal={'true' if d.get('terminal') else 'false'}",
+             f"Categories={d.get('categories', 'Utility;')}",
+             "X-Null-Managed=true"]
+    comment = d.get("comment", recipe.get("summary"))
+    if comment:
+        lines.insert(3, f"Comment={comment}")
+    if d.get("icon"):
+        lines.append(f"Icon={APPS_REL}/{name}/current/{d['icon'].strip('/')}")
+    return "\n".join(lines) + "\n"
+
+def wants_desktop(recipe):
+    return bool(recipe.get("desktop"))
+
+def app_extra_files(name, recipe):
+    """The files an app puts outside its bundle: (recorded path, content, mode)."""
+    out = [(f"/usr/bin/{name}", launcher_text(name, recipe), 0o755)]
+    if wants_desktop(recipe):
+        out.append((f"/usr/share/applications/null-{name}.desktop", desktop_text(name, recipe), 0o644))
+    return out
+
+def on_target(p):
+    return os.path.join(TARGET, p.lstrip("/")) if ROOT else p
+
+def write_root_file(path, content, mode):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = os.path.join(os.path.dirname(path), f".null-tmp-{os.getpid()}-{os.path.basename(path)}")
+    with open(tmp, "w") as f:
+        f.write(content)
+    os.chown(tmp, 0, 0)
+    os.chmod(tmp, mode)
+    os.replace(tmp, path)
+
+def harden_tree(path):
+    """Bundles are owned by root and read-only for everyone else; no setuid/setgid."""
+    for dirpath, dirnames, filenames in os.walk(path):
+        for p in [dirpath] + [os.path.join(dirpath, n) for n in dirnames + filenames]:
+            os.lchown(p, 0, 0)
+            if not os.path.islink(p):
+                m = stat.S_IMODE(os.lstat(p).st_mode)
+                os.chmod(p, (m & ~0o7022) | (0o755 if os.path.isdir(p) else 0o644 if not m & 0o111 else 0o755))
+
+def check_app_recipe(name, recipe):
+    if not APP_NAME_RE.match(name):
+        die(f"'{name}' isn't a valid app name (lowercase letters, digits, + . _ -)")
+    if not recipe.get("exec"):
+        die(f"app recipe '{name}' has no 'exec' (the program to launch, inside the bundle)")
+    if ".." in recipe["exec"].split("/"):
+        die(f"app recipe '{name}': 'exec' must stay inside the bundle")
+
+def install_app(con, name, recipe, reason, args, position, keep_reason=False):
+    """Download, verify and unpack an app into a new revision, then switch to it."""
+    version = recipe["version"]
+    url = check_installable(name, recipe)
+    check_app_recipe(name, recipe)
+    print(f"\n{dim(position)} {cyan(name)} {pink(version)} {dim('(app)')}  <- {url}")
+
+    # 1. conflicts: the launcher / menu entry must not belong to anything else
+    extras = app_extra_files(name, recipe)
+    for recpath, _, _ in extras:
+        owner = con.execute("SELECT pkg FROM files WHERE path=? AND pkg!=?", (recpath, name)).fetchone()
+        if owner:
+            die(f"{recpath} belongs to {owner['pkg']} - can't install the app '{name}' over it")
+        if os.path.lexists(on_target(recpath)) and not con.execute(
+                "SELECT 1 FROM files WHERE path=? AND pkg=?", (recpath, name)).fetchone():
+            if not args.force:
+                die(f"{recpath} already exists and null doesn't track it - "
+                    f"not overwriting (use --force if you're sure)")
+
+    # 2. download + verify
+    os.makedirs(SRC_DIR, exist_ok=True)
+    archive = os.path.join(SRC_DIR, os.path.basename(urllib.parse.urlparse(url).path))
+    if not os.path.exists(archive):
+        step("downloading")
+        download(url, archive)
+    step("verifying sha256")
+    got = file_hash(archive)
+    if got != recipe["sha256"].lower():
+        os.remove(archive)
+        die(f"SHA256 MISMATCH for {os.path.basename(archive)}\n"
+            f"  expected {recipe['sha256']}\n  got      {got}\n"
+            f"the download was deleted. Do not install this file.")
+    print(f"   {green('ok')} {dim(got)}")
+
+    # 3. unpack as the build user (never as root), then check the bundle
+    ensure_build_user()
+    work = os.path.join(BUILD_ROOT, "app-" + name)
+    shutil.rmtree(work, ignore_errors=True)
+    stage = os.path.join(work, "bundle")
+    os.makedirs(stage)
+    chown_tree(work, BUILD_USER)
+    os.chmod(archive, 0o644)
+    os.makedirs(LOG_DIR, exist_ok=True)
+    log = os.path.join(LOG_DIR, f"{name}-{version}.log")
+    with open(log, "w") as lf:
+        lf.write(f"null {VERSION} app log for {name} {version} - {now()}\n")
+    step("unpacking")
+    env = {"PATH": "/usr/bin:/usr/sbin", "HOME": work, "LC_ALL": "C.UTF-8"}
+    if as_build_user(f"tar --no-same-owner --no-same-permissions -xf '{archive}'", stage, env, log) != 0:
+        print(tail(log), file=sys.stderr)
+        die(f"could not unpack {os.path.basename(archive)} - log: {log}")
+    target_exec = os.path.join(stage, recipe["exec"].strip("/"))
+    if not os.path.isfile(target_exec) or not os.access(target_exec, os.X_OK):
+        found = sorted(os.listdir(stage))[:10]
+        die(f"'{recipe['exec']}' isn't an executable file in the bundle "
+            f"(top level holds: {', '.join(found) or 'nothing'})")
+    if not os.path.realpath(target_exec).startswith(os.path.realpath(stage) + os.sep):
+        die(f"'{recipe['exec']}' points outside the bundle - refusing")
+
+    # 4. move it into place as a new revision
+    revs = [r["rev"] for r in con.execute("SELECT rev FROM app_revisions WHERE app=?", (name,))]
+    rev = max(revs, default=0) + 1
+    dest = os.path.join(app_dir(name), str(rev))
+    step(f"installing revision {rev}")
+    os.makedirs(app_dir(name), exist_ok=True)
+    os.chmod(app_dir(name), 0o755)
+    shutil.rmtree(dest, ignore_errors=True)
+    shutil.copytree(stage, dest, symlinks=True)
+    harden_tree(dest)
+    for recpath, content, mode in extras:
+        write_root_file(on_target(recpath), content, mode)
+    set_current(name, rev)
+
+    # 5. record it
+    prev = con.execute("SELECT reason FROM packages WHERE name=?", (name,)).fetchone()
+    if prev and prev["reason"] and (keep_reason or prev["reason"] == "requested"):
+        reason = prev["reason"]
+    old_extras = {r["path"] for r in con.execute("SELECT path FROM files WHERE pkg=?", (name,))}
+    con.execute("DELETE FROM files WHERE pkg=?", (name,))
+    for recpath, _, _ in extras:
+        con.execute("INSERT INTO files VALUES (?,?,?)", (name, recpath, "file"))
+    for gone in old_extras - {p for p, _, _ in extras}:     # e.g. a menu entry the new recipe dropped
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(on_target(gone))
+    con.execute("INSERT INTO app_revisions VALUES (?,?,?,?)", (name, rev, version, now()))
+    con.execute("INSERT OR REPLACE INTO packages (name, version, installed_at, source, reason, kind) "
+                "VALUES (?,?,?,?,?,?)", (name, version, now(), "null", reason, "app"))
+    con.commit()
+    pruned = prune_revisions(con, name)
+    run_script(recipe, "post_install", log)
+    shutil.rmtree(work, ignore_errors=True)
+    extra = dim(f" (removed old revision {', '.join(map(str, pruned))})") if pruned else ""
+    print(f"{green('ok')}  installed {cyan(name)} {pink(version)} as revision {rev}{extra} - "
+          f"run it with: {name}")
+
+def prune_revisions(con, name):
+    """Keep the newest KEEP_REVISIONS, and never the one 'current' points at."""
+    cur = current_revision(name)
+    revs = [r["rev"] for r in con.execute(
+        "SELECT rev FROM app_revisions WHERE app=? ORDER BY rev DESC", (name,))]
+    keep = set(revs[:KEEP_REVISIONS]) | ({cur} if cur else set())
+    gone = sorted(r for r in revs if r not in keep)
+    for r in gone:
+        shutil.rmtree(os.path.join(app_dir(name), str(r)), ignore_errors=True)
+        con.execute("DELETE FROM app_revisions WHERE app=? AND rev=?", (name, r))
+    con.commit()
+    return gone
+
+def remove_app(con, name, row, args):
+    files = [f["path"] for f in con.execute("SELECT path FROM files WHERE pkg=?", (name,))]
+    revs = [r["rev"] for r in con.execute("SELECT rev FROM app_revisions WHERE app=? ORDER BY rev", (name,))]
+    if args.dry_run:
+        print(dim(f"dry run - would remove the app {name}:"))
+        print(f"  {APPS_REL}/{name}/  (revisions {', '.join(map(str, revs)) or 'none'})")
+        for p in sorted(files):
+            print("  " + p)
+        print(dim("  (your own data in ~/.local/share stays)"))
+        return
+    for p in files:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(on_target(p))
+    shutil.rmtree(app_dir(name), ignore_errors=True)
+    con.execute("DELETE FROM files WHERE pkg=?", (name,))
+    con.execute("DELETE FROM app_revisions WHERE app=?", (name,))
+    con.execute("DELETE FROM packages WHERE name=?", (name,))
+    con.commit()
+    recipe = load_recipes().get(name)
+    if recipe:
+        run_script(recipe, "post_remove")
+    print(f"{green('ok')}  removed the app {cyan(name)} {row['version']} "
+          f"({len(revs)} revision{'s' if len(revs) != 1 else ''})")
+
+def cmd_revert(args):
+    require_root()
+    name = args.app
+    with locked():
+        con = open_db()
+        row = con.execute("SELECT * FROM packages WHERE name=?", (name,)).fetchone()
+        if not row or row_get(row, "kind") != "app":
+            die(f"'{name}' is not an installed app - revert only works for apps")
+        revs = {r["rev"]: r for r in con.execute(
+            "SELECT * FROM app_revisions WHERE app=? ORDER BY rev", (name,))}
+        cur = current_revision(name)
+        if args.to is not None:
+            target = args.to
+            if target not in revs:
+                die(f"{name} has no revision {target} (kept: {', '.join(map(str, revs))})")
+        else:
+            older = [r for r in revs if cur is None or r < cur]
+            if not older:
+                die(f"{name} has no older revision to go back to (current: {cur}; "
+                    f"kept: {', '.join(map(str, revs))})")
+            target = max(older)
+        if target == cur:
+            print(f"{green('ok')}  {name} is already on revision {cur}")
+            return
+        to = revs[target]
+        print(f"{cyan(name)}  revision {cur} ({row['version']}) {dim('->')} "
+              f"revision {target} ({pink(to['version'])})")
+        if args.dry_run:
+            print(dim("dry run - nothing changed"))
+            return
+        if not os.path.isdir(os.path.join(app_dir(name), str(target))):
+            die(f"revision {target} is recorded but its folder is missing - reinstall {name}")
+        set_current(name, target)
+        con.execute("UPDATE packages SET version=?, installed_at=? WHERE name=?",
+                    (to["version"], now(), name))
+        con.commit()
+    where = "back on" if cur is not None and target < cur else "now on"
+    print(f"{green('ok')}  {name} is {where} revision {target} ({to['version']}). "
+          f"Revision {cur} is kept - null revert {name} --to {cur} switches back.")
+
 def install_one(con, name, recipe, reason, args, position, keep_reason=False):
     """Download, verify, build, check conflicts, install and record one package."""
+    if is_app(recipe):
+        return install_app(con, name, recipe, reason, args, position, keep_reason)
     version = recipe["version"]
     url = check_installable(name, recipe)
     print(f"\n{dim(position)} {cyan(name)} {pink(version)}  <- {url}")
@@ -732,6 +1018,14 @@ def dry_run_details(order, recipes, check):
         r = recipes[n]
         b = r.get("build", {})
         print(f"\n{cyan(n)} {pink(r['version'])}  <- {r['source'].replace('{version}', r['version'])}")
+        if is_app(r):
+            print(f"  unpack into  {APPS_REL}/{n}/<new revision>/  (as {BUILD_USER}, then owned by root)")
+            for recpath, _, _ in app_extra_files(n, r):
+                print(f"  write        {recpath}")
+            print(f"  switch       {APPS_REL}/{n}/current -> new revision")
+            if r.get("sandbox"):
+                print(dim("  [sandbox] is read but not enforced until null v0.5"))
+            continue
         for k in ("prepare", "configure", "make", "check", "install"):
             cmd = b.get(k, {"make": "make", "install": "make DESTDIR=$DESTDIR install"}.get(k))
             if cmd and (k != "check" or check):
@@ -796,6 +1090,11 @@ def cmd_upgrade(args):
                 print(yellow(f"skip  {n}: its recipe is gone from {RECIPE_DIR}"))
                 continue
             if is_newer(r["version"], cur["version"]):
+                if is_app(r) and con.execute("SELECT 1 FROM app_revisions WHERE app=? AND version=?",
+                                             (n, r["version"])).fetchone():
+                    print(yellow(f"hold  {n}: you reverted from {r['version']} - "
+                                 f"null revert {n} --to <rev> goes forward again"))
+                    continue
                 todo.append(n)
             up = ups.get(n)
             if up and up["latest"] and is_newer(up["latest"], r["version"]):
@@ -840,6 +1139,8 @@ def cmd_remove(args):
         row = con.execute("SELECT * FROM packages WHERE name=?", (name,)).fetchone()
         if not row:
             die(f"'{name}' is not installed")
+        if row_get(row, "kind") == "app":
+            return remove_app(con, name, row, args)
         files = con.execute("SELECT path, kind FROM files WHERE pkg=?", (name,)).fetchall()
         if not files:
             die(f"'{name}' was installed by hand, so null doesn't know its files.\n"
@@ -930,6 +1231,11 @@ def main():
     ins.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 2,
                      help="parallel make jobs")
 
+    rv = sub.add_parser("revert", help="switch an app back to its previous revision")
+    rv.add_argument("app")
+    rv.add_argument("--to", type=int, metavar="REV", help="go to this revision (see null info <app>)")
+    rv.add_argument("--dry-run", action="store_true", help="show what would change")
+
     upg = sub.add_parser("upgrade", help="rebuild packages whose recipe has a newer version")
     upg.add_argument("packages", nargs="*", metavar="package",
                      help="default: everything null installed")
@@ -949,7 +1255,7 @@ def main():
     args = p.parse_args()
     USE_COLOR = sys.stdout.isatty() and not args.no_color and "NO_COLOR" not in os.environ
     {"init": cmd_init, "list": cmd_list, "update": cmd_update, "info": cmd_info,
-     "install": cmd_install, "upgrade": cmd_upgrade, "remove": cmd_remove, "sha256": cmd_sha256}[args.cmd](args)
+     "install": cmd_install, "upgrade": cmd_upgrade, "revert": cmd_revert, "remove": cmd_remove, "sha256": cmd_sha256}[args.cmd](args)
 
 if __name__ == "__main__":
     try:

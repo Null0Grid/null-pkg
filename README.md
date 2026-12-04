@@ -2,7 +2,7 @@
 
 The package manager for **nullos**, by **Null Labs**: a hybrid of apt (system packages) and snap (sandboxed app bundles).
 
-## Status: v0.3
+## Status: v0.4
 | Command | What it does |
 |---|---|
 | `sudo null init` | Start tracking the hand-built base system (recipes marked `base = true`) |
@@ -12,6 +12,7 @@ The package manager for **nullos**, by **Null Labs**: a hybrid of apt (system pa
 | `sudo null update` | Check release-monitoring.org for newer versions (hard timeouts, 6 at once) |
 | `sudo null install <pkg>...` | Install packages **and their dependencies**: download, **verify SHA256**, build as the unprivileged `nullbuild` user, stage, record every file, install |
 | `sudo null upgrade [pkg...]` | Rebuild packages whose recipe has a newer version than what's installed (default: everything `null` installed) |
+| `sudo null revert <app> [--to REV]` | Switch an app back to its previous revision (or any kept one), instantly |
 | `sudo null remove <pkg>` | Delete exactly the files `null` installed, then list dependencies nothing needs any more |
 | `null sha256 <url>` | Recipe helper: download a file and print its SHA256 and MD5 |
 
@@ -28,8 +29,21 @@ The package manager for **nullos**, by **Null Labs**: a hybrid of apt (system pa
 - Core toolchain packages (glibc, gcc, binutils, linux) are never installed, upgraded or removed by `null`.
 - Files are replaced atomically (written to a temp name, then renamed), so running programs never see half-written files.
 
+## Two kinds of package
+| | System package (`type = "source"`) | App bundle (`type = "app"`) |
+|---|---|---|
+| Comes from | Source code, built on the machine | The vendor's ready-made Linux tarball |
+| Lives in | `/usr`, shared | `/var/lib/null/apps/<app>/<revision>/`, self-contained |
+| Outside its folder | Everything it installs | Only a launcher in `/usr/bin` and an optional menu entry |
+| Upgrade | Replaces the files | Adds a revision and switches `current` to it |
+| Undo | No | `null revert`; the last 2 revisions are kept |
+
+App bundles are unpacked as `nullbuild`, then owned by root, read-only for everyone else, with setuid bits removed. `null upgrade` leaves an app you reverted alone.
+
 ## Recipes
-One TOML file per package in `/var/lib/null/recipes/`:
+One TOML file per package in `/var/lib/null/recipes/`.
+
+**System package:**
 
 ```toml
 name = "which"
@@ -55,6 +69,25 @@ post_remove = ""
 anitya_name = "which"       # or anitya_id = 1234
 ```
 
+**App bundle:**
+```toml
+name = "nvim"                      # also the launcher's name: /usr/bin/nvim
+version = "0.12.6"
+type = "app"
+source = "https://github.com/neovim/neovim/releases/download/v{version}/nvim-linux-x86_64.tar.gz"
+sha256 = "..."
+exec = "nvim-linux-x86_64/bin/nvim"   # the program to start, inside the bundle
+
+[desktop]                          # optional menu entry
+name = "Neovim"
+terminal = true
+categories = "Utility;TextEditor;"
+icon = "nvim-linux-x86_64/share/icons/hicolor/128x128/apps/nvim.png"
+
+[sandbox]                          # read now, enforced from v0.5
+interfaces = ["home"]
+```
+
 ## Install
     sudo install -m755 null /usr/bin/null
     sudo install -dm755 /var/lib/null/recipes
@@ -66,12 +99,13 @@ anitya_name = "which"       # or anitya_id = 1234
 |---|---|
 | `/var/lib/null/null.db` | SQLite database (packages, upstream versions, files) |
 | `/var/lib/null/recipes/` | Recipes |
+| `/var/lib/null/apps/` | App bundles, one folder per revision |
 | `/var/cache/null/src/` | Downloaded source archives |
 | `/var/cache/null/build/` | Build folders (kept only when a build fails) |
 | `/var/log/null/` | One build log per package version |
 
 ## Roadmap
-~~v0.3 upgrade + dependencies~~ · v0.4 app bundles + revert · v0.5 bubblewrap sandbox · v0.6 channels + auto-refresh · v0.7 adopt · v1.0 signed prebuilt packages
+~~v0.3 upgrade + dependencies~~ · ~~v0.4 app bundles + revert~~ · v0.5 bubblewrap sandbox · v0.6 channels + auto-refresh · v0.7 adopt · v1.0 signed prebuilt packages
 
 ## License
 GPL-3.0-only. "Null", "Null Labs" and the Null mark are not covered by this license; forks must rebrand.

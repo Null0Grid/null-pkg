@@ -1,0 +1,24 @@
+name = "nvim"
+title = "Neovim"
+summary = "Hyperextensible Vim-based text editor"
+version = "0.12.6"
+type = "app"
+source = "https://github.com/neovim/neovim/releases/download/v{version}/nvim-linux-x86_64.tar.gz"
+# compare with the "digest" GitHub lists for nvim-linux-x86_64.tar.gz:
+# https://api.github.com/repos/neovim/neovim/releases/tags/v0.12.6
+sha256 = "474430d53e6264f6d6dd18db42d6dc9df3a1b56ca9e88a325bbf860e1a811d87"
+exec = "nvim-linux-x86_64/bin/nvim"     # inside the bundle
+
+[desktop]
+name = "Neovim"
+comment = "Edit text files"
+terminal = true
+categories = "Utility;TextEditor;"
+icon = "nvim-linux-x86_64/share/icons/hicolor/128x128/apps/nvim.png"
+
+[sandbox]                                # read now, enforced from null v0.5
+interfaces = ["home"]
+
+[upstream]
+anitya_name = "neovim"
+anitya_id = 9037          # release-monitoring.org project (pinned)
