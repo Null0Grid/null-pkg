@@ -3,8 +3,8 @@ version = "10.5p1"
 type = "source"
 base = true           # first built by hand from the BLFS book
 source = "https://ftp.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-{version}.tar.gz"
-# BLFS MD5: a95119f402dfa0166c9dd1237239085c  (sha256: fill in after checking it)
-sha256 = ""
+# BLFS MD5: a95119f402dfa0166c9dd1237239085c (matches this sha256)
+sha256 = "d44d28a839ea9daf969cc69150fde59910b2b39361dad81a3bd6cbd19218db11"
 depends = ["linux-pam"]
 
 [build]
