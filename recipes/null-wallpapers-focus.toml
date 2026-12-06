@@ -1,0 +1,14 @@
+name = "null-wallpapers-focus"
+title = "Focus Mode wallpapers (dark, Neon Lab)"
+version = "1.0.0"
+type = "source"
+source = "https://github.com/Null0Grid/null-os-art/releases/download/v{version}/null-wallpapers-focus_{version}_all.deb"
+sha256 = "32be4d6b2e9a510820cc947b95c902e9366725a88432cefc374f5a572716af46"   # from null-art.json in the v1.0.0 release
+
+[build]
+# A .deb from our own art repo: null unpacks its files (no Debian scripts run) and copies them in.
+make = ""
+install = '''mkdir -p $DESTDIR && cp -a usr $DESTDIR/'''
+
+[upstream]
+github = "Null0Grid/null-os-art"

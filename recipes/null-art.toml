@@ -1,0 +1,5 @@
+name = "null-art"
+title = "All nullos wallpapers and NullLine icon themes (Focus, Fun, Whiteout)"
+version = "1.0.0"
+type = "group"
+depends = ["null-wallpapers-focus", "null-wallpapers-anime", "null-wallpapers-fun", "null-wallpapers-whiteout", "null-icons-focus", "null-icons-fun", "null-icons-whiteout"]

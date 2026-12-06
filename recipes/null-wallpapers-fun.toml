@@ -1,0 +1,14 @@
+name = "null-wallpapers-fun"
+title = "Fun Mode wallpapers (pastel)"
+version = "1.0.0"
+type = "source"
+source = "https://github.com/Null0Grid/null-os-art/releases/download/v{version}/null-wallpapers-fun_{version}_all.deb"
+sha256 = "658dea5b88cafb6d3c35be9e5aed28aab24a0a997e64eccef2f61d8c402c9e04"   # from null-art.json in the v1.0.0 release
+
+[build]
+# A .deb from our own art repo: null unpacks its files (no Debian scripts run) and copies them in.
+make = ""
+install = '''mkdir -p $DESTDIR && cp -a usr $DESTDIR/'''
+
+[upstream]
+github = "Null0Grid/null-os-art"

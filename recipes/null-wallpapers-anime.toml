@@ -1,0 +1,14 @@
+name = "null-wallpapers-anime"
+title = "Focus Mode anime wallpaper pack"
+version = "1.0.0"
+type = "source"
+source = "https://github.com/Null0Grid/null-os-art/releases/download/v{version}/null-wallpapers-anime_{version}_all.deb"
+sha256 = "7d67f5f5b812263cb40e66e3b29d89c038bd4721e9b93766876179d0e63f79f6"   # from null-art.json in the v1.0.0 release
+
+[build]
+# A .deb from our own art repo: null unpacks its files (no Debian scripts run) and copies them in.
+make = ""
+install = '''mkdir -p $DESTDIR && cp -a usr $DESTDIR/'''
+
+[upstream]
+github = "Null0Grid/null-os-art"

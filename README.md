@@ -69,6 +69,12 @@ post_remove = ""
 anitya_name = "which"       # or anitya_id = 1234
 ```
 
+**Our own .deb packages** (the null-os-art wallpapers and icons): a `source` ending in `.deb`
+is unpacked with `ar` + `tar` (its Debian scripts are never run) and the build starts in its
+file tree, so the install step is just `cp -a usr $DESTDIR/`. Set `[upstream] github =
+"Owner/repo"` and `null update` checks that repo's latest GitHub release instead of
+release-monitoring.org.
+
 **App bundle:**
 ```toml
 name = "nvim"                      # also the launcher's name: /usr/bin/nvim

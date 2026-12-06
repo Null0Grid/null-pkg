@@ -1,0 +1,14 @@
+name = "null-wallpapers-whiteout"
+title = "Whiteout Mode wallpapers (black and white)"
+version = "1.0.0"
+type = "source"
+source = "https://github.com/Null0Grid/null-os-art/releases/download/v{version}/null-wallpapers-whiteout_{version}_all.deb"
+sha256 = "025ad2828b30b47dd7e59abb1893307766dd381893da327f499a9a5af060d1d1"   # from null-art.json in the v1.0.0 release
+
+[build]
+# A .deb from our own art repo: null unpacks its files (no Debian scripts run) and copies them in.
+make = ""
+install = '''mkdir -p $DESTDIR && cp -a usr $DESTDIR/'''
+
+[upstream]
+github = "Null0Grid/null-os-art"

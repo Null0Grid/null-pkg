@@ -1,0 +1,14 @@
+name = "null-icons-whiteout"
+title = "NullLine Whiteout icon theme (black lines)"
+version = "1.0.0"
+type = "source"
+source = "https://github.com/Null0Grid/null-os-art/releases/download/v{version}/null-icons-whiteout_{version}_all.deb"
+sha256 = "2df81272fc06f2a7c02798c76f4f8c09213c7f49e2cf22cec680367bbb2ed8f9"   # from null-art.json in the v1.0.0 release
+
+[build]
+# A .deb from our own art repo: null unpacks its files (no Debian scripts run) and copies them in.
+make = ""
+install = '''mkdir -p $DESTDIR && cp -a usr $DESTDIR/'''
+
+[upstream]
+github = "Null0Grid/null-os-art"

@@ -1,0 +1,14 @@
+name = "null-icons-fun"
+title = "NullLine Fun icon theme (blue/pink on white tiles)"
+version = "1.0.0"
+type = "source"
+source = "https://github.com/Null0Grid/null-os-art/releases/download/v{version}/null-icons-fun_{version}_all.deb"
+sha256 = "93659e73afdcbafd02dfddfbc1429b5a88037a868d2c733b7211b48faf490225"   # from null-art.json in the v1.0.0 release
+
+[build]
+# A .deb from our own art repo: null unpacks its files (no Debian scripts run) and copies them in.
+make = ""
+install = '''mkdir -p $DESTDIR && cp -a usr $DESTDIR/'''
+
+[upstream]
+github = "Null0Grid/null-os-art"

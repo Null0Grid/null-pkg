@@ -1,0 +1,14 @@
+name = "null-icons-focus"
+title = "NullLine Focus icon theme (white lines)"
+version = "1.0.0"
+type = "source"
+source = "https://github.com/Null0Grid/null-os-art/releases/download/v{version}/null-icons-focus_{version}_all.deb"
+sha256 = "05ba4e7f010ff5adea6ee986aa4b3f61fce57bd6d217038a62c5fcdec4c813f2"   # from null-art.json in the v1.0.0 release
+
+[build]
+# A .deb from our own art repo: null unpacks its files (no Debian scripts run) and copies them in.
+make = ""
+install = '''mkdir -p $DESTDIR && cp -a usr $DESTDIR/'''
+
+[upstream]
+github = "Null0Grid/null-os-art"

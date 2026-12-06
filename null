@@ -28,7 +28,7 @@ import tomllib
 import urllib.parse
 import urllib.request
 
-VERSION = "0.4.2"
+VERSION = "0.4.3"
 ROOT = os.environ.get("NULL_ROOT", "").rstrip("/")   # testing: NULL_ROOT=/tmp/nulltest
 TARGET = ROOT or "/"                                 # where packages get installed
 STATE_DIR = ROOT + "/var/lib/null"
@@ -246,6 +246,12 @@ def pick_project(matches, recipe):
     return native[0]
 def find_latest(recipe, cached_id=None):
     up = recipe.get("upstream", {})
+    if up.get("github"):                      # our own projects: newest GitHub release tag
+        data = http_json(f"https://api.github.com/repos/{up['github']}/releases/latest")
+        tag = data.get("tag_name", "")
+        if not tag:
+            raise LookupError(f"no releases on github.com/{up['github']}")
+        return None, tag[1:] if tag[:1] in "vV" else tag
     pid = up.get("anitya_id") or cached_id
     if not pid:
         name = up.get("anitya_name", recipe["name"])
@@ -311,13 +317,22 @@ def build(recipe, archive, work, stage, log, run_check, jobs):
     env.update({k: str(v) for k, v in b.get("env", {}).items()})
 
     step("unpacking")
-    if as_build_user(f"tar -xf '{archive}'", work, env, log) != 0:
-        raise BuildError("unpack")
-    tops = [d for d in os.listdir(work) if d not in ("stage",)]
-    if len(tops) == 1 and os.path.isdir(os.path.join(work, tops[0])):
-        src = os.path.join(work, tops[0])
+    if archive.endswith(".deb"):
+        # a .deb is an ar archive: its files are in data.tar.*, the rest is Debian metadata
+        # we don't use (no maintainer scripts are run). The build starts in the file tree.
+        src = os.path.join(work, "deb-root")
+        cmd = (f"mkdir deb && cd deb && ar x '{archive}' && mkdir ../deb-root && "
+               f"tar --no-same-owner -xf data.tar.* -C ../deb-root && cd .. && rm -rf deb")
+        if as_build_user(cmd, work, env, log) != 0:
+            raise BuildError("unpack")
     else:
-        src = work
+        if as_build_user(f"tar -xf '{archive}'", work, env, log) != 0:
+            raise BuildError("unpack")
+        tops = [d for d in os.listdir(work) if d not in ("stage",)]
+        if len(tops) == 1 and os.path.isdir(os.path.join(work, tops[0])):
+            src = os.path.join(work, tops[0])
+        else:
+            src = work
     srcdir = src
     if b.get("subdir"):
         srcdir = os.path.join(src, b["subdir"])
