@@ -28,7 +28,7 @@ import tomllib
 import urllib.parse
 import urllib.request
 
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 ROOT = os.environ.get("NULL_ROOT", "").rstrip("/")   # testing: NULL_ROOT=/tmp/nulltest
 TARGET = ROOT or "/"                                 # where packages get installed
 STATE_DIR = ROOT + "/var/lib/null"
@@ -1202,6 +1202,73 @@ def cmd_sha256(args):
         print(f"{cyan('sha256')}  {file_hash(dest, 'sha256')}")
         print(f"{cyan('md5')}     {file_hash(dest, 'md5')}   {dim('<- compare with the BLFS book')}")
 
+def recipe_files(names):
+    """Map recipe name -> its file in RECIPE_DIR."""
+    out = {}
+    for f in sorted(os.listdir(RECIPE_DIR)):
+        if f.endswith(".toml"):
+            with contextlib.suppress(OSError, tomllib.TOMLDecodeError):
+                with open(os.path.join(RECIPE_DIR, f), "rb") as fh:
+                    r = tomllib.load(fh)
+                if not names or r.get("name") in names:
+                    out[r.get("name")] = (os.path.join(RECIPE_DIR, f), r)
+    return out
+
+SHA_LINE = re.compile(r'^sha256\s*=\s*"[^"]*"', re.M)
+
+def cmd_fill_hashes(args):
+    """For recipes that carry the book's md5 but no sha256 yet: download, check the md5,
+    and only if it matches write the sha256 into the recipe (and into --repo copies)."""
+    require_root()
+    found = recipe_files(set(args.packages))
+    missing = set(args.packages) - set(found)
+    if missing:
+        die(f"no recipe for: {', '.join(sorted(missing))}")
+    todo = [(n, f, r) for n, (f, r) in sorted(found.items())
+            if r.get("md5") and r.get("source") and (args.force or not r.get("sha256"))]
+    if not todo:
+        print(green("nothing to do - every recipe with an md5 already has a sha256"))
+        return
+    os.makedirs(SRC_DIR, exist_ok=True)
+    good, bad = 0, []
+    for i, (name, path, r) in enumerate(todo, 1):
+        url = r["source"].replace("{version}", r["version"])
+        archive = os.path.join(SRC_DIR, os.path.basename(urllib.parse.urlparse(url).path))
+        print(f"{dim(f'[{i}/{len(todo)}]')} {cyan(name)} {r['version']}")
+        try:
+            if not os.path.exists(archive):
+                download(url, archive)
+        except Exception as e:
+            bad.append((name, f"download failed: {e}"))
+            print(red(f"   download failed: {e}"))
+            continue
+        md5 = file_hash(archive, "md5")
+        if md5 != r["md5"].lower():
+            os.remove(archive)
+            bad.append((name, f"MD5 MISMATCH: book {r['md5']}, got {md5}"))
+            print(red(f"   MD5 MISMATCH - book says {r['md5']}, file is {md5}. Download deleted."))
+            continue
+        sha = file_hash(archive, "sha256")
+        targets = [path] + [os.path.join(d, os.path.basename(path)) for d in args.repo]
+        for t in targets:
+            if not os.path.exists(t):
+                continue
+            text = open(t).read()
+            if SHA_LINE.search(text):
+                text = SHA_LINE.sub(f'sha256 = "{sha}"', text, count=1)
+            else:
+                text = text.replace(f'md5 = "{r["md5"]}"', f'md5 = "{r["md5"]}"\nsha256 = "{sha}"', 1)
+            with open(t, "w") as fh:
+                fh.write(text)
+        good += 1
+        print(f"   {green('md5 matches the book')}  sha256 {dim(sha)}")
+    print()
+    print(f"{green('ok')}  {good} recipe(s) got a verified sha256" + (f", {len(bad)} failed:" if bad else ""))
+    for n, why in bad:
+        print(f"   {red(n)}: {why}")
+    if bad:
+        sys.exit(1)
+
 # ---------- main ----------
 def main():
     global USE_COLOR
@@ -1252,10 +1319,17 @@ def main():
     sh = sub.add_parser("sha256", help="download a file and print its checksums (recipe helper)")
     sh.add_argument("url")
 
+    fh = sub.add_parser("fill-hashes",
+                        help="check downloads against the book's md5 and fill in their sha256")
+    fh.add_argument("packages", nargs="*", metavar="package", help="default: every recipe that needs one")
+    fh.add_argument("--repo", action="append", default=[], metavar="DIR",
+                    help="also update the recipe copies in this folder (e.g. ~/src/null-pkg/recipes)")
+    fh.add_argument("--force", action="store_true", help="re-check recipes that already have a sha256")
+
     args = p.parse_args()
     USE_COLOR = sys.stdout.isatty() and not args.no_color and "NO_COLOR" not in os.environ
     {"init": cmd_init, "list": cmd_list, "update": cmd_update, "info": cmd_info,
-     "install": cmd_install, "upgrade": cmd_upgrade, "revert": cmd_revert, "remove": cmd_remove, "sha256": cmd_sha256}[args.cmd](args)
+     "install": cmd_install, "upgrade": cmd_upgrade, "revert": cmd_revert, "fill-hashes": cmd_fill_hashes, "remove": cmd_remove, "sha256": cmd_sha256}[args.cmd](args)
 
 if __name__ == "__main__":
     try:
