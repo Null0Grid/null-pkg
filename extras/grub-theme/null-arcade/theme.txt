@@ -1,0 +1,47 @@
+# Null Arcade - GRUB theme for nullos 0.1 "Tempest"
+# Layout is in percent of the screen, made for 1920x1080.
+# Fonts: Press Start 2P and VT323 (SIL OFL 1.1), converted to .pf2 as
+# "Null Arcade" and "Null Term". Licenses are in fonts/.
+
+title-text: ""
+desktop-image: "background.png"
+desktop-image-scale-method: "stretch"
+desktop-color: "#0b0410"
+
+terminal-font: "Null Term Regular 28"
+terminal-left: "20%"
+terminal-top: "26%"
+terminal-width: "60%"
+terminal-height: "62%"
+terminal-border: "0"
+
++ boot_menu {
+    left = 32%
+    top = 44%
+    width = 36%
+    height = 30%
+    item_font = "Null Arcade Regular 32"
+    selected_item_font = "Null Arcade Regular 32"
+    item_color = "#3f8f80"
+    selected_item_color = "#d8fff0"
+    icon_width = 56
+    icon_height = 56
+    item_icon_space = 28
+    item_height = 80
+    item_padding = 24
+    item_spacing = 34
+    selected_item_pixmap_style = "select_*.png"
+    scrollbar = false
+}
+
++ label {
+    id = "__timeout__"
+    left = 0
+    top = 77%
+    width = 100%
+    height = 32
+    align = "center"
+    font = "Null Arcade Regular 22"
+    color = "#ffd23f"
+    text = "CREDIT 01 · %d"
+}

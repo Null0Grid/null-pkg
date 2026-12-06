@@ -1,0 +1,71 @@
+# nullos boot menu - Null Arcade theme
+# Written by install.sh from grub.cfg.in; @...@ values are filled in from this machine.
+set default=0
+set timeout=5
+set timeout_style=menu
+
+insmod part_msdos
+insmod part_gpt
+insmod ext2
+insmod all_video
+insmod gfxterm
+insmod png
+search --no-floppy --fs-uuid --set=root @ROOT_UUID@
+
+set theme_dir=/boot/grub/themes/null-arcade
+loadfont $theme_dir/fonts/null-arcade-32.pf2
+loadfont $theme_dir/fonts/null-arcade-22.pf2
+loadfont $theme_dir/fonts/null-term-28.pf2
+set gfxmode=1920x1080,1600x900,1280x720,auto
+terminal_output gfxterm
+set theme=$theme_dir/theme.txt
+
+menuentry "NULLOS 0.1" --class nullos {
+    linux @KERNEL@ root=PARTUUID=@ROOT_PARTUUID@ ro
+}
+
+menuentry "WINDOWS 10" --class windows {
+    # GRUB script has no && - so check each case on its own
+    set winfound=no
+    if [ "$grub_platform" = "efi" ]; then
+        if search --no-floppy --file --set=root /EFI/Microsoft/Boot/bootmgfw.efi; then
+            set winfound=efi
+        fi
+    fi
+    if [ "$winfound" = "no" ]; then
+        if [ "$grub_platform" = "pc" ]; then
+            if search --no-floppy --file --set=root /bootmgr; then
+                set winfound=bios
+            fi
+        fi
+    fi
+    if [ "$winfound" = "efi" ]; then
+        chainloader /EFI/Microsoft/Boot/bootmgfw.efi
+    elif [ "$winfound" = "bios" ]; then
+        insmod ntldr
+        ntldr /bootmgr
+    else
+        echo "Windows 10 isn't installed on this machine."
+        echo "On a dual-boot PC this entry finds it by itself."
+        sleep 5
+    fi
+}
+
+submenu "ADVANCED" --class advanced {
+    if [ -f @KERNEL@.old ]; then
+        menuentry "PREVIOUS KERNEL" --class nullos {
+            linux @KERNEL@.old root=PARTUUID=@ROOT_PARTUUID@ ro
+        }
+    fi
+    if [ "$grub_platform" = "efi" ]; then
+        menuentry "FIRMWARE SETUP" --class advanced {
+            fwsetup
+        }
+    fi
+    menuentry "REBOOT" --class advanced {
+        reboot
+    }
+    menuentry "POWER OFF" --class advanced {
+        halt
+    }
+}
