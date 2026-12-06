@@ -1,0 +1,16 @@
+name = "wayland"
+version = "1.26.0"
+type = "source"
+source = "https://gitlab.freedesktop.org/wayland/wayland/-/releases/{version}/downloads/wayland-{version}.tar.xz"
+md5 = "64c593ccf6820635765a952ec5f34fbb"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["libxml2"]
+
+[build]
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D documentation=false'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "wayland"

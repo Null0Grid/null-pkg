@@ -1,0 +1,5 @@
+name = "graphics-base"
+title = "Stage 6 batch 1: everything Mesa needs except LLVM"
+version = "13.1"
+type = "group"
+depends = ["xorg-libs", "libdrm", "mako", "pyyaml", "wayland-protocols"]

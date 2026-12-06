@@ -1,0 +1,14 @@
+name = "libXxf86vm"
+version = "1.1.7"
+type = "source"
+source = "https://www.x.org/pub/individual/lib/libXxf86vm-{version}.tar.xz"
+md5 = "bea9e3707fae6c3275769e771006fa0f"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["libXxf86dga"]
+
+[build]
+# Xorg Libraries (BLFS 13.1), built in the book's order
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --docdir=/usr/share/doc/libXxf86vm-1.1.7'''
+
+[upstream]
+anitya_name = "libXxf86vm"

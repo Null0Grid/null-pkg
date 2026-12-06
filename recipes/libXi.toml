@@ -1,0 +1,14 @@
+name = "libXi"
+version = "1.8.3"
+type = "source"
+source = "https://www.x.org/pub/individual/lib/libXi-{version}.tar.xz"
+md5 = "2b1cde310bc361464df43276fb969adf"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["libXft"]
+
+[build]
+# Xorg Libraries (BLFS 13.1), built in the book's order
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --docdir=/usr/share/doc/libXi-1.8.3'''
+
+[upstream]
+anitya_name = "libXi"

@@ -1,0 +1,17 @@
+name = "libpciaccess"
+version = "0.19"
+type = "source"
+source = "https://www.x.org/pub/individual/lib/libpciaccess-{version}.tar.xz"
+md5 = "0c11ea502b531e59563a9aa7979146fc"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["libXxf86vm"]
+
+[build]
+# Xorg Libraries (BLFS 13.1), built in the book's order
+subdir = "build"
+configure = '''meson setup --prefix=/usr --buildtype=release ..'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "libpciaccess"

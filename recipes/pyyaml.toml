@@ -1,0 +1,15 @@
+name = "pyyaml"
+title = "PyYAML"
+version = "6.0.3"
+type = "source"
+source = "https://files.pythonhosted.org/packages/source/P/PyYAML/pyyaml-{version}.tar.gz"
+md5 = "dbc6f815cd75160ccf12e470be1c8d6e"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+
+[build]
+# Pure-Python build: libyaml and Cython (both only recommended) are not used.
+make = '''pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD'''
+install = '''pip3 install --no-index --find-links dist --no-user --no-deps --ignore-installed --root=$DESTDIR --no-warn-script-location PyYAML'''
+
+[upstream]
+anitya_name = "pyyaml"

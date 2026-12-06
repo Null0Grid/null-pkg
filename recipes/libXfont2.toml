@@ -1,0 +1,14 @@
+name = "libXfont2"
+version = "2.0.9"
+type = "source"
+source = "https://www.x.org/pub/individual/lib/libXfont2-{version}.tar.xz"
+md5 = "134b3f673f6ecd3e67c0e892dd1a89e8"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["libfontenc"]
+
+[build]
+# Xorg Libraries (BLFS 13.1), built in the book's order
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --docdir=/usr/share/doc/libXfont2-2.0.9 --disable-devel-docs'''
+
+[upstream]
+anitya_name = "libXfont2"

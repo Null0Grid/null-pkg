@@ -1,0 +1,14 @@
+name = "libXvMC"
+version = "1.0.15"
+type = "source"
+source = "https://www.x.org/pub/individual/lib/libXvMC-{version}.tar.xz"
+md5 = "de4227c5722a8f5ca5748f3ef524aeee"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["libXv"]
+
+[build]
+# Xorg Libraries (BLFS 13.1), built in the book's order
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --docdir=/usr/share/doc/libXvMC-1.0.15'''
+
+[upstream]
+anitya_name = "libXvMC"

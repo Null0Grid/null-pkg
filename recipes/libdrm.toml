@@ -1,0 +1,16 @@
+name = "libdrm"
+version = "2.4.134"
+type = "source"
+source = "https://dri.freedesktop.org/libdrm/libdrm-{version}.tar.xz"
+md5 = "0e70607bb5c2f7ecbc411e6a2fab8b22"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["xorg-libs"]
+
+[build]
+subdir = "build"
+configure = '''meson setup --prefix=/usr --buildtype=release -D udev=true -D valgrind=disabled ..'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "libdrm"

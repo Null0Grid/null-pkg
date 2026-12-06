@@ -1,0 +1,14 @@
+name = "libXpm"
+version = "3.5.19"
+type = "source"
+source = "https://www.x.org/pub/individual/lib/libXpm-{version}.tar.xz"
+md5 = "cdc7a83243dba674b1ea3c365a1deab1"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["libXmu"]
+
+[build]
+# Xorg Libraries (BLFS 13.1), built in the book's order
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --docdir=/usr/share/doc/libXpm-3.5.19 --disable-open-zfile'''
+
+[upstream]
+anitya_name = "libXpm"

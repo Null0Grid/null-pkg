@@ -1,0 +1,13 @@
+name = "libxcb"
+version = "1.17.0"
+type = "source"
+source = "https://xorg.freedesktop.org/archive/individual/lib/libxcb-{version}.tar.xz"
+md5 = "96565523e9f9b701fcb35d31f1d4086e"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["libXau", "xcb-proto", "libXdmcp"]
+
+[build]
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --without-doxygen --docdir='${datadir}'/doc/libxcb-1.17.0'''
+
+[upstream]
+anitya_name = "libxcb"

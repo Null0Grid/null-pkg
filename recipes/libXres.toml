@@ -1,0 +1,14 @@
+name = "libXres"
+version = "1.2.3"
+type = "source"
+source = "https://www.x.org/pub/individual/lib/libXres-{version}.tar.xz"
+md5 = "5014282a08b54ec0edfa73c5cf9ae2c1"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["libXrandr"]
+
+[build]
+# Xorg Libraries (BLFS 13.1), built in the book's order
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --docdir=/usr/share/doc/libXres-1.2.3'''
+
+[upstream]
+anitya_name = "libXres"

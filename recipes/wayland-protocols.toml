@@ -1,0 +1,16 @@
+name = "wayland-protocols"
+version = "1.49"
+type = "source"
+source = "https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/{version}/downloads/wayland-protocols-{version}.tar.xz"
+md5 = "5685f769a227f2d4143d983ad07edaba"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["wayland"]
+
+[build]
+subdir = "build"
+configure = '''meson setup --prefix=/usr --buildtype=release ..'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "wayland-protocols"

@@ -1,0 +1,13 @@
+name = "libpng"
+version = "1.6.58"
+type = "source"
+source = "https://downloads.sourceforge.net/libpng/libpng-{version}.tar.xz"
+md5 = "c6c372a9d7754c66e0b77a8d34987a3b"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+
+[build]
+configure = '''./configure --prefix=/usr --disable-static'''
+install = '''make DESTDIR=$DESTDIR install && install -vDm644 README libpng-manual.txt -t $DESTDIR/usr/share/doc/libpng-1.6.58'''
+
+[upstream]
+anitya_name = "libpng"

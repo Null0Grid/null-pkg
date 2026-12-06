@@ -1,0 +1,14 @@
+name = "libXt"
+version = "1.3.1"
+type = "source"
+source = "https://www.x.org/pub/individual/lib/libXt-{version}.tar.xz"
+md5 = "9acd189c68750b5028cf120e53c68009"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["libXScrnSaver"]
+
+[build]
+# Xorg Libraries (BLFS 13.1), built in the book's order
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --docdir=/usr/share/doc/libXt-1.3.1 --with-appdefaultdir=/etc/X11/app-defaults'''
+
+[upstream]
+anitya_name = "libXt"

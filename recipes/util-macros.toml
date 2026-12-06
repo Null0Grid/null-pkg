@@ -1,0 +1,12 @@
+name = "util-macros"
+version = "1.20.2"
+type = "source"
+source = "https://www.x.org/pub/individual/util/util-macros-{version}.tar.xz"
+md5 = "5f683a1966834b0a6ae07b3680bcb863"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+
+[build]
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static'''
+
+[upstream]
+anitya_name = "util-macros"

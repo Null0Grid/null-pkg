@@ -1,0 +1,14 @@
+name = "mako"
+title = "Mako"
+version = "1.4.1"
+type = "source"
+source = "https://files.pythonhosted.org/packages/source/M/Mako/mako-{version}.tar.gz"
+md5 = "9c09a897c23a34df7ba614ec2d7229e1"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+
+[build]
+make = '''pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD'''
+install = '''pip3 install --no-index --find-links dist --no-user --no-deps --ignore-installed --root=$DESTDIR --no-warn-script-location Mako'''
+
+[upstream]
+anitya_name = "mako"

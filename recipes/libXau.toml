@@ -1,0 +1,13 @@
+name = "libXau"
+version = "1.0.12"
+type = "source"
+source = "https://www.x.org/pub/individual/lib/libXau-{version}.tar.xz"
+md5 = "4c9f81acf00b62e5de56a912691bd737"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["xorgproto"]
+
+[build]
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static'''
+
+[upstream]
+anitya_name = "libXau"

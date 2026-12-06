@@ -1,0 +1,13 @@
+name = "fontconfig"
+version = "2.18.3"
+type = "source"
+source = "https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/{version}/fontconfig-{version}.tar.xz"
+md5 = "ce819e229ca6fb7d1be47a192d6681a3"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["freetype"]
+
+[build]
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-docs --docdir=/usr/share/doc/fontconfig-2.18.3'''
+
+[upstream]
+anitya_name = "fontconfig"

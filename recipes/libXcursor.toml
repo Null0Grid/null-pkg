@@ -1,0 +1,14 @@
+name = "libXcursor"
+version = "1.2.3"
+type = "source"
+source = "https://www.x.org/pub/individual/lib/libXcursor-{version}.tar.xz"
+md5 = "5ce55e952ec2d84d9817169d5fdb7865"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["libXrender"]
+
+[build]
+# Xorg Libraries (BLFS 13.1), built in the book's order
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --docdir=/usr/share/doc/libXcursor-1.2.3'''
+
+[upstream]
+anitya_name = "libXcursor"

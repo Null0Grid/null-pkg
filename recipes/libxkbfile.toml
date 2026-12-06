@@ -1,0 +1,17 @@
+name = "libxkbfile"
+version = "1.2.0"
+type = "source"
+source = "https://www.x.org/pub/individual/lib/libxkbfile-{version}.tar.xz"
+md5 = "fa0faa5b6a8e726186c535d73712ccea"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["libpciaccess"]
+
+[build]
+# Xorg Libraries (BLFS 13.1), built in the book's order
+subdir = "build"
+configure = '''meson setup --prefix=/usr --buildtype=release ..'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "libxkbfile"

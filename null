@@ -28,7 +28,7 @@ import tomllib
 import urllib.parse
 import urllib.request
 
-VERSION = "0.4.1"
+VERSION = "0.4.2"
 ROOT = os.environ.get("NULL_ROOT", "").rstrip("/")   # testing: NULL_ROOT=/tmp/nulltest
 TARGET = ROOT or "/"                                 # where packages get installed
 STATE_DIR = ROOT + "/var/lib/null"
@@ -446,6 +446,8 @@ def cmd_init(args):
           f"({len(base)} base recipe(s) of {len(recipes)} in {RECIPE_DIR})")
 
 def status_of(row, up):
+    if row_get(row, "kind") == "group":
+        return dim("group")
     if up is None or (up["latest"] is None and up["error"] is None):
         return dim("not checked - run: sudo null update")
     if up["error"]:
@@ -465,7 +467,9 @@ def cmd_list(args):
             print("no uninstalled recipes")
         for r in avail:
             ready = green("ready") if r.get("source") and r.get("sha256") else yellow("needs sha256")
-            kind = pink("app   ") if is_app(r) else dim("system")
+            kind = pink("app   ") if is_app(r) else cyan("group ") if r.get("type") == "group" else dim("system")
+            if r.get("type") == "group":
+                ready = green("ready")
             print(f"{cyan(r['name'].ljust(12))}  {r['version']:<12} {kind}  {ready}")
         return
     rows = con.execute("SELECT * FROM packages ORDER BY name").fetchall()
@@ -475,8 +479,9 @@ def cmd_list(args):
     ups = {u["name"]: u for u in con.execute("SELECT * FROM upstream")}
     width = max(len(r["name"]) for r in rows)
     for r in rows:
+        kind = row_get(r, "kind")
         src = dim("base") if r["source"] == "lfs-base" else (
-            pink("app ") if row_get(r, "kind") == "app" else pink("null"))
+            pink("app ") if kind == "app" else cyan("grp ") if kind == "group" else pink("null"))
         print(f"{cyan(r['name'].ljust(width))}  {r['version']:<12} {src}  "
               f"{status_of(r, ups.get(r['name']))}")
 
@@ -504,6 +509,8 @@ def cmd_info(args):
             mark = green(" <- current") if v["rev"] == cur else ""
             print(f"{cyan('revision')}    {v['rev']}: {v['version']}  ({v['installed_at']}){mark}")
         nfiles = 0 if not args.files else nfiles
+    elif row_get(r, "kind") == "group":
+        print(f"{cyan('kind')}        group - installs nothing itself, only its members")
     else:
         print(f"{cyan('files')}       {nfiles if nfiles else 'not recorded (installed by hand)'}")
     if u:
@@ -527,7 +534,7 @@ def cmd_update(args):
         con = open_db()
         recipes = load_recipes()
         rows = [r for r in con.execute("SELECT * FROM packages ORDER BY name")
-                if r["name"] in recipes]
+                if r["name"] in recipes and recipes[r["name"]].get("type") != "group"]
         if not rows:
             die("nothing tracked yet - run: sudo null init")
         cached = {u["name"]: u["anitya_id"]
@@ -586,8 +593,10 @@ def check_installable(name, recipe):
     """Refuse anything null must not build. Returns the download URL."""
     if name in CORE:
         die(f"'{name}' is a core toolchain package - rebuild it by hand, never with null")
-    if recipe.get("type", "source") not in ("source", "app"):
-        die(f"'{name}' is type '{recipe.get('type')}' - null knows 'source' and 'app' recipes")
+    if recipe.get("type", "source") not in ("source", "app", "group"):
+        die(f"'{name}' is type '{recipe.get('type')}' - null knows 'source', 'app' and 'group' recipes")
+    if recipe.get("type") == "group":
+        return None                                  # a group has nothing to download
     for field in ("source", "sha256"):
         if not recipe.get(field):
             die(f"recipe '{name}' has no '{field}' - it can't be installed yet\n"
@@ -919,6 +928,16 @@ def install_one(con, name, recipe, reason, args, position, keep_reason=False):
     """Download, verify, build, check conflicts, install and record one package."""
     if is_app(recipe):
         return install_app(con, name, recipe, reason, args, position, keep_reason)
+    if recipe.get("type") == "group":
+        prev = con.execute("SELECT reason FROM packages WHERE name=?", (name,)).fetchone()
+        if prev and prev["reason"] and (keep_reason or prev["reason"] == "requested"):
+            reason = prev["reason"]
+        con.execute("INSERT OR REPLACE INTO packages (name, version, installed_at, source, reason, kind) "
+                    "VALUES (?,?,?,?,?,?)", (name, recipe["version"], now(), "null", reason, "group"))
+        con.commit()
+        print(f"\n{dim(position)} {cyan(name)} {dim('(group)')}\n{green('ok')}  group {cyan(name)} "
+              f"is complete ({len(recipe.get('depends', []))} members)")
+        return
     version = recipe["version"]
     url = check_installable(name, recipe)
     print(f"\n{dim(position)} {cyan(name)} {pink(version)}  <- {url}")
@@ -1017,7 +1036,11 @@ def dry_run_details(order, recipes, check):
     for n, _ in order:
         r = recipes[n]
         b = r.get("build", {})
-        print(f"\n{cyan(n)} {pink(r['version'])}  <- {r['source'].replace('{version}', r['version'])}")
+        src = r.get("source", "").replace("{version}", r["version"])
+        print(f"\n{cyan(n)} {pink(r['version'])}" + (f"  <- {src}" if src else ""))
+        if r.get("type") == "group":
+            print(dim("  (group - nothing to build, just its members above)"))
+            continue
         if is_app(r):
             print(f"  unpack into  {APPS_REL}/{n}/<new revision>/  (as {BUILD_USER}, then owned by root)")
             for recpath, _, _ in app_extra_files(n, r):
@@ -1047,7 +1070,7 @@ def cmd_install(args):
         for n in args.packages:
             cur = installed.get(n)
             if (cur and cur["source"] == "null" and cur["version"] == recipes[n]["version"]
-                    and not args.reinstall):
+                    and not args.reinstall and recipes[n].get("type") != "group"):
                 print(f"{green('ok')}  {n} {cur['version']} is already installed (use --reinstall)")
                 if row_get(cur, "reason") != "requested":
                     con.execute("UPDATE packages SET reason='requested' WHERE name=?", (n,))
@@ -1141,6 +1164,17 @@ def cmd_remove(args):
             die(f"'{name}' is not installed")
         if row_get(row, "kind") == "app":
             return remove_app(con, name, row, args)
+        if row_get(row, "kind") == "group":
+            if args.dry_run:
+                print(dim(f"dry run - would forget the group {name} (its members stay installed)"))
+                return
+            con.execute("DELETE FROM packages WHERE name=?", (name,))
+            con.commit()
+            print(f"{green('ok')}  removed the group {cyan(name)} - its members stay installed")
+            left = orphans(con, load_recipes())
+            if left:
+                print(dim(f"no longer needed by anything: {', '.join(left)}"))
+            return
         files = con.execute("SELECT path, kind FROM files WHERE pkg=?", (name,)).fetchall()
         if not files:
             die(f"'{name}' was installed by hand, so null doesn't know its files.\n"

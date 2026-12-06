@@ -1,0 +1,14 @@
+name = "libSM"
+version = "1.2.6"
+type = "source"
+source = "https://www.x.org/pub/individual/lib/libSM-{version}.tar.xz"
+md5 = "3aeeea05091db1c69e6f768e0950a431"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["libICE"]
+
+[build]
+# Xorg Libraries (BLFS 13.1), built in the book's order
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --docdir=/usr/share/doc/libSM-1.2.6'''
+
+[upstream]
+anitya_name = "libSM"

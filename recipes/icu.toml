@@ -1,0 +1,13 @@
+name = "icu"
+version = "78.3"
+type = "source"
+source = "https://github.com/unicode-org/icu/releases/download/release-{version}/icu4c-{version}-sources.tgz"
+md5 = "a7b736b570ef0e180c96a31715a00c78"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+
+[build]
+subdir = "source"
+configure = '''./configure --prefix=/usr'''
+
+[upstream]
+anitya_name = "icu"

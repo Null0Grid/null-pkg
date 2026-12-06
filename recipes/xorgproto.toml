@@ -1,0 +1,16 @@
+name = "xorgproto"
+version = "2025.1"
+type = "source"
+source = "https://xorg.freedesktop.org/archive/individual/proto/xorgproto-{version}.tar.xz"
+md5 = "15534fa6fb13a6a70afe7561c1424f3c"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["util-macros"]
+
+[build]
+subdir = "build"
+configure = '''meson setup --prefix=/usr ..'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install && mv -v $DESTDIR/usr/share/doc/xorgproto{,-2025.1}'''
+
+[upstream]
+anitya_name = "xorgproto"

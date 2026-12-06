@@ -1,0 +1,14 @@
+name = "libXpresent"
+version = "1.0.2"
+type = "source"
+source = "https://www.x.org/pub/individual/lib/libXpresent-{version}.tar.xz"
+md5 = "53b72ce969745f8d3e41175d6549ce0b"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["libxshmfence"]
+
+[build]
+# Xorg Libraries (BLFS 13.1), built in the book's order
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --docdir=/usr/share/doc/libXpresent-1.0.2'''
+
+[upstream]
+anitya_name = "libXpresent"

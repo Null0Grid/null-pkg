@@ -1,0 +1,14 @@
+name = "libXaw"
+version = "1.0.16"
+type = "source"
+source = "https://www.x.org/pub/individual/lib/libXaw-{version}.tar.xz"
+md5 = "2a9793533224f92ddad256492265dd82"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["libXpm"]
+
+[build]
+# Xorg Libraries (BLFS 13.1), built in the book's order
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --docdir=/usr/share/doc/libXaw-1.0.16'''
+
+[upstream]
+anitya_name = "libXaw"

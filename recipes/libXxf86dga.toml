@@ -1,0 +1,14 @@
+name = "libXxf86dga"
+version = "1.1.7"
+type = "source"
+source = "https://www.x.org/pub/individual/lib/libXxf86dga-{version}.tar.xz"
+md5 = "543164f1239fbe92cc0a9128d8da88e9"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["libXvMC"]
+
+[build]
+# Xorg Libraries (BLFS 13.1), built in the book's order
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --docdir=/usr/share/doc/libXxf86dga-1.1.7'''
+
+[upstream]
+anitya_name = "libXxf86dga"
