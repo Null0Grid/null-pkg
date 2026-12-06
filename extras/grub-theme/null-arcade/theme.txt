@@ -17,9 +17,9 @@ terminal-border: "0"
 
 + boot_menu {
     left = 32%
-    top = 44%
+    top = 42%
     width = 36%
-    height = 30%
+    height = 42%
     item_font = "Null Arcade Regular 32"
     selected_item_font = "Null Arcade Regular 32"
     item_color = "#3f8f80"
@@ -27,9 +27,9 @@ terminal-border: "0"
     icon_width = 64
     icon_height = 64
     item_icon_space = 20
-    item_height = 80
-    item_padding = 24
-    item_spacing = 34
+    item_height = 72
+    item_padding = 20
+    item_spacing = 22
     selected_item_pixmap_style = "select_*.png"
     scrollbar = false
 }
@@ -37,7 +37,7 @@ terminal-border: "0"
 + label {
     id = "__timeout__"
     left = 0
-    top = 77%
+    top = 84%
     width = 100%
     height = 32
     align = "center"

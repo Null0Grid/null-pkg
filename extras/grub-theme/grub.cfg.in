@@ -24,6 +24,7 @@ menuentry "NULLOS 0.1" --class nullos {
     linux @KERNEL@ root=PARTUUID=@ROOT_PARTUUID@ ro
 }
 
+#@OTHER_OS@
 menuentry "WINDOWS 10" --class windows {
     # GRUB script has no && - so check each case on its own
     set winfound=no
