@@ -1,6 +1,6 @@
 # Null Arcade - GRUB theme for nullos
 
-Retro arcade cabinet boot menu: lit `NULL//OS` marquee, neon side art,
+Retro arcade cabinet boot menu: lit `GRUB` marquee, neon side art,
 a green-phosphor CRT screen with **NULLOS 0.1**, **WINDOWS 10** and **ADVANCED**
 (previous kernel, firmware setup, reboot, power off), and a `CREDIT 01 · 5` countdown.
 
