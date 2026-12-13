@@ -3,7 +3,7 @@ version = "1.4.357.0"
 type = "source"
 source = "https://github.com/KhronosGroup/SPIRV-Headers/archive/vulkan-sdk-{version}/SPIRV-Headers-vulkan-sdk-{version}.tar.gz"
 md5 = "085dd07d487c165c0ca7713d726eb6de"        # from the BLFS 13.1 book
-sha256 = ""                                  # filled by: sudo null fill-hashes
+sha256 = "4d703067a7e06331ccb37bdfed3f9b7879cc61969a2689ae95c95db34a47ff07"   # checked against the book md5 on nullos
 depends = ["cmake"]
 
 [build]

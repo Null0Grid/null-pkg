@@ -3,7 +3,7 @@ version = "1.4.357.0"
 type = "source"
 source = "https://github.com/KhronosGroup/Vulkan-Headers/archive/vulkan-sdk-{version}/Vulkan-Headers-vulkan-sdk-{version}.tar.gz"
 md5 = "64a23bb12e95a2017004d72569132929"        # from the BLFS 13.1 book
-sha256 = ""                                  # filled by: sudo null fill-hashes
+sha256 = "e87dce08116151f6b6d7de6b6faf41498e87e6cf848ff16fa3bd5402190ad4a3"   # checked against the book md5 on nullos
 depends = ["cmake"]
 
 [build]

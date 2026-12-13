@@ -3,7 +3,7 @@ version = "16.5.0"
 type = "source"
 source = "https://github.com/KhronosGroup/glslang/archive/{version}/glslang-{version}.tar.gz"
 md5 = "79e949d6d50cc167e7d5307afb04c41a"        # from the BLFS 13.1 book
-sha256 = ""                                  # filled by: sudo null fill-hashes
+sha256 = "01af17195fbeb59e39e31e9506de35bb39dfd35807ea0c9a1a99d7d1183ddd45"   # checked against the book md5 on nullos
 depends = ["cmake", "spirv-tools"]
 
 [build]
