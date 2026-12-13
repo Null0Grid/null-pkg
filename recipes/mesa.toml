@@ -1,0 +1,25 @@
+name = "mesa"
+version = "26.1.7"
+type = "source"
+source = "https://mesa.freedesktop.org/archive/mesa-{version}.tar.xz"
+md5 = "1a3ea044abc823e2db8c6041e5adcc4f"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["xorg-libs", "libdrm", "mako", "pyyaml", "wayland-protocols", "llvm", "glslang", "vulkan-loader"]
+
+[build]
+subdir = "build"
+# The xdemos patch adds glxinfo and glxgears, to test the driver.
+prepare = '''patch -Np1 -i $PATCHES/mesa-add_xdemos-5.patch'''
+# Drivers: llvmpipe/softpipe (any PC), svga (VirtualBox/VMware), virgl + venus (QEMU), zink,
+# and AMD (radeonsi, r300, r600, RADV). Intel and Nouveau need more libraries - they come
+# with the real-hardware stage. No -D video-codecs=all: that's not safe to redistribute.
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D platforms=x11,wayland -D gallium-drivers=llvmpipe,softpipe,svga,virgl,zink,radeonsi,r300,r600 -D vulkan-drivers=swrast,amd,virtio -D valgrind=disabled -D libunwind=disabled'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "mesa"
+
+[[patch]]
+url = "https://www.linuxfromscratch.org/patches/blfs/13.1/mesa-add_xdemos-5.patch"
+sha256 = ""

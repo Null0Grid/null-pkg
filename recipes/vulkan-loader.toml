@@ -1,0 +1,16 @@
+name = "vulkan-loader"
+version = "1.4.357.0"
+type = "source"
+source = "https://github.com/KhronosGroup/Vulkan-Loader/archive/vulkan-sdk-{version}/Vulkan-Loader-vulkan-sdk-{version}.tar.gz"
+md5 = "ce35f16bee47e9faf0a50d682a2db77d"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["cmake", "vulkan-headers", "xorg-libs", "wayland"]
+
+[build]
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D CMAKE_SKIP_INSTALL_RPATH=ON -G Ninja ..'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "vulkan-loader"

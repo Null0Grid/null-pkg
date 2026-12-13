@@ -1,0 +1,5 @@
+name = "graphics"
+title = "Stage 6 batch 2: LLVM, Vulkan pieces and Mesa (OpenGL + Vulkan)"
+version = "13.1"
+type = "group"
+depends = ["graphics-base", "llvm", "glslang", "vulkan-loader", "mesa"]

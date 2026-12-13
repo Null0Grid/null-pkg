@@ -1,0 +1,16 @@
+name = "vulkan-headers"
+version = "1.4.357.0"
+type = "source"
+source = "https://github.com/KhronosGroup/Vulkan-Headers/archive/vulkan-sdk-{version}/Vulkan-Headers-vulkan-sdk-{version}.tar.gz"
+md5 = "64a23bb12e95a2017004d72569132929"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["cmake"]
+
+[build]
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -G Ninja ..'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "vulkan-headers"

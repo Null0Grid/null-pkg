@@ -1,0 +1,16 @@
+name = "spirv-headers"
+version = "1.4.357.0"
+type = "source"
+source = "https://github.com/KhronosGroup/SPIRV-Headers/archive/vulkan-sdk-{version}/SPIRV-Headers-vulkan-sdk-{version}.tar.gz"
+md5 = "085dd07d487c165c0ca7713d726eb6de"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["cmake"]
+
+[build]
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -G Ninja ..'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "spirv-headers"

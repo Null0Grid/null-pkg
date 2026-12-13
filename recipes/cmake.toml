@@ -1,0 +1,18 @@
+name = "cmake"
+version = "4.4.2"
+type = "source"
+source = "https://cmake.org/files/v4.4/cmake-{version}.tar.gz"
+md5 = "6911f0379d901db23619413f092b99ef"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = []
+
+[build]
+prepare = '''sed -i '/"lib64"/s/64//' Modules/GNUInstallDirs.cmake'''
+# BLFS uses --system-libs; we keep CMake's bundled copies of libarchive, libuv and
+# jsoncpp so it needs nothing that nullos doesn't have yet.
+configure = '''./bootstrap --prefix=/usr --mandir=/share/man --docdir=/share/doc/cmake-4.4.2 --parallel=$(nproc)'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "cmake"

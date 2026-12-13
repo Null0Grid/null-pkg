@@ -75,6 +75,12 @@ file tree, so the install step is just `cp -a usr $DESTDIR/`. Set `[upstream] gi
 "Owner/repo"` and `null update` checks that repo's latest GitHub release instead of
 release-monitoring.org.
 
+**Patches:** add one `[[patch]]` table per patch, with `url` and `sha256` (and `md5` if the
+book lists one). null downloads each, checks its sha256, and puts it in `$PATCHES` for the
+`prepare` step (`patch -Np1 -i $PATCHES/<file>`). `fill-hashes` fills patch checksums too. BLFS
+lists no MD5 for its own patches, so those get pinned from an HTTPS download from
+linuxfromscratch.org, and fill-hashes tells you where the file is so you can read it first.
+
 **App bundle:**
 ```toml
 name = "nvim"                      # also the launcher's name: /usr/bin/nvim

@@ -28,7 +28,7 @@ import tomllib
 import urllib.parse
 import urllib.request
 
-VERSION = "0.4.3"
+VERSION = "0.4.4"
 ROOT = os.environ.get("NULL_ROOT", "").rstrip("/")   # testing: NULL_ROOT=/tmp/nulltest
 TARGET = ROOT or "/"                                 # where packages get installed
 STATE_DIR = ROOT + "/var/lib/null"
@@ -313,6 +313,7 @@ def build(recipe, archive, work, stage, log, run_check, jobs):
         "TERM": "dumb",
         "MAKEFLAGS": f"-j{jobs}",
         "DESTDIR": stage,
+        "PATCHES": os.path.join(work, "patches"),
     }
     env.update({k: str(v) for k, v in b.get("env", {}).items()})
 
@@ -328,7 +329,7 @@ def build(recipe, archive, work, stage, log, run_check, jobs):
     else:
         if as_build_user(f"tar -xf '{archive}'", work, env, log) != 0:
             raise BuildError("unpack")
-        tops = [d for d in os.listdir(work) if d not in ("stage",)]
+        tops = [d for d in os.listdir(work) if d not in ("stage", "patches")]
         if len(tops) == 1 and os.path.isdir(os.path.join(work, tops[0])):
             src = os.path.join(work, tops[0])
         else:
@@ -616,7 +617,32 @@ def check_installable(name, recipe):
         if not recipe.get(field):
             die(f"recipe '{name}' has no '{field}' - it can't be installed yet\n"
                 f"       (get it with: null sha256 <url>, then check it against the official page)")
+    for i, pt in enumerate(recipe.get("patch", [])):
+        if not pt.get("url") or not pt.get("sha256"):
+            die(f"recipe '{name}': patch #{i+1} needs both 'url' and 'sha256'")
     return recipe["source"].replace("{version}", recipe["version"])
+
+def fetch_patches(recipe, work):
+    """Download each [[patch]], verify its sha256, and put it in WORK/patches (as $PATCHES)."""
+    pts = recipe.get("patch", [])
+    if not pts:
+        return
+    pdir = os.path.join(work, "patches")
+    os.makedirs(pdir, exist_ok=True)
+    for pt in pts:
+        url = pt["url"].replace("{version}", recipe["version"])
+        fname = os.path.basename(urllib.parse.urlparse(url).path)
+        cached = os.path.join(SRC_DIR, fname)
+        if not os.path.exists(cached):
+            step(f"downloading patch {fname}")
+            download(url, cached)
+        got = file_hash(cached)
+        if got != pt["sha256"].lower():
+            os.remove(cached)
+            die(f"SHA256 MISMATCH for patch {fname}\n  expected {pt['sha256']}\n  got      {got}\n"
+                f"the download was deleted. Do not use this patch.")
+        shutil.copy(cached, os.path.join(pdir, fname))
+        print(f"   {green('ok')} patch {fname} {dim(got)}")
 
 def plan(requested, recipes, installed):
     """Work out what to build, dependencies first.
@@ -978,6 +1004,7 @@ def install_one(con, name, recipe, reason, args, position, keep_reason=False):
     shutil.rmtree(work, ignore_errors=True)
     stage = os.path.join(work, "stage")
     os.makedirs(stage)
+    fetch_patches(recipe, work)
     chown_tree(work, BUILD_USER)
     os.chmod(archive, 0o644)
     os.makedirs(LOG_DIR, exist_ok=True)
@@ -1275,7 +1302,9 @@ def cmd_fill_hashes(args):
         die(f"no recipe for: {', '.join(sorted(missing))}")
     todo = [(n, f, r) for n, (f, r) in sorted(found.items())
             if r.get("md5") and r.get("source") and (args.force or not r.get("sha256"))]
-    if not todo:
+    ptodo = [(n, f, r) for n, (f, r) in sorted(found.items())
+             if any(args.force or not pt.get("sha256") for pt in r.get("patch", []))]
+    if not todo and not ptodo:
         print(green("nothing to do - every recipe with an md5 already has a sha256"))
         return
     os.makedirs(SRC_DIR, exist_ok=True)
@@ -1311,8 +1340,46 @@ def cmd_fill_hashes(args):
                 fh.write(text)
         good += 1
         print(f"   {green('md5 matches the book')}  sha256 {dim(sha)}")
+    # patches: checked against the book's md5 when the recipe has one. BLFS lists no md5 for
+    # its own patches, so those are pinned from an HTTPS download from linuxfromscratch.org
+    # and shown to you, so you can read them before trusting them.
+    pinned = []
+    for name, path, r in ptodo:
+        for pt in r.get("patch", []):
+            if pt.get("sha256") and not args.force:
+                continue
+            url = pt["url"].replace("{version}", r["version"])
+            fname = os.path.basename(urllib.parse.urlparse(url).path)
+            cached = os.path.join(SRC_DIR, fname)
+            print(f"{cyan(name)} patch {fname}")
+            if not url.startswith("https://"):
+                bad.append((name, f"patch {fname}: not an https URL")); continue
+            try:
+                if not os.path.exists(cached):
+                    download(url, cached)
+            except Exception as e:
+                bad.append((name, f"patch {fname}: download failed: {e}")); continue
+            if pt.get("md5") and file_hash(cached, "md5") != pt["md5"].lower():
+                os.remove(cached)
+                bad.append((name, f"patch {fname}: MD5 MISMATCH")); continue
+            sha = file_hash(cached, "sha256")
+            pat = re.compile(r'(url\s*=\s*"' + re.escape(pt["url"]) + r'"\s*\n(?:md5\s*=\s*"[^"]*"\s*\n)?)sha256\s*=\s*"[^"]*"')
+            for t in [path] + [os.path.join(d, os.path.basename(path)) for d in args.repo]:
+                if os.path.exists(t):
+                    text = open(t).read()
+                    new_text, n = pat.subn(lambda m: m.group(1) + f'sha256 = "{sha}"', text, count=1)
+                    if n:
+                        with open(t, "w") as fh:
+                            fh.write(new_text)
+            good += 1
+            how = green("md5 matches the book") if pt.get("md5") else yellow("pinned (the book lists no md5 for its patches)")
+            print(f"   {how}  sha256 {dim(sha)}")
+            if not pt.get("md5"):
+                pinned.append(cached)
     print()
     print(f"{green('ok')}  {good} recipe(s) got a verified sha256" + (f", {len(bad)} failed:" if bad else ""))
+    for c in pinned:
+        print(f"   {yellow('read before you build')}: less {c}")
     for n, why in bad:
         print(f"   {red(n)}: {why}")
     if bad:

@@ -1,0 +1,16 @@
+name = "glslang"
+version = "16.5.0"
+type = "source"
+source = "https://github.com/KhronosGroup/glslang/archive/{version}/glslang-{version}.tar.gz"
+md5 = "79e949d6d50cc167e7d5307afb04c41a"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["cmake", "spirv-tools"]
+
+[build]
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D ALLOW_EXTERNAL_SPIRV_TOOLS=ON -D BUILD_SHARED_LIBS=ON -D GLSLANG_TESTS=OFF -G Ninja ..'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "glslang"
