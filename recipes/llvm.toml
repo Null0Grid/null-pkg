@@ -3,7 +3,7 @@ version = "22.1.8"
 type = "source"
 source = "https://github.com/llvm/llvm-project/releases/download/llvmorg-{version}/llvm-project-{version}.src.tar.xz"
 md5 = "69065494ebcb1150b2a329c1b3db7584"        # from the BLFS 13.1 book
-sha256 = ""                                  # filled by: sudo null fill-hashes
+sha256 = "922f1817a0df7b1489272d18134ee0087a8b068828f87ac63b9861b1a9965888"   # checked against the book md5 before pinning
 depends = ["cmake"]
 
 [build]
@@ -22,4 +22,4 @@ anitya_name = "llvm"
 
 [[patch]]
 url = "https://www.linuxfromscratch.org/patches/blfs/13.1/llvm-22.1.8-upstream_fix-1.patch"
-sha256 = ""
+sha256 = "4a2084f9714f2f3babc0ed58065c3a6b83cd2828ea19aec1518995a6d2376187"   # pinned from linuxfromscratch.org, reviewed

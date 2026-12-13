@@ -1,7 +1,7 @@
 name = "mesa"
 version = "26.1.7"
 type = "source"
-source = "https://mesa.freedesktop.org/archive/mesa-{version}.tar.xz"
+source = "https://mesa3d.org/archive/mesa-{version}.tar.xz"   # the book's mesa.freedesktop.org URL now redirects here (over plain http)
 md5 = "1a3ea044abc823e2db8c6041e5adcc4f"        # from the BLFS 13.1 book
 sha256 = ""                                  # filled by: sudo null fill-hashes
 depends = ["xorg-libs", "libdrm", "mako", "pyyaml", "wayland-protocols", "llvm", "glslang", "vulkan-loader"]
@@ -22,4 +22,4 @@ anitya_name = "mesa"
 
 [[patch]]
 url = "https://www.linuxfromscratch.org/patches/blfs/13.1/mesa-add_xdemos-5.patch"
-sha256 = ""
+sha256 = "baa95649d4a482f537c3278e16b2cec247b9680db39f2cf6eae9f1989ec90fc9"   # pinned from linuxfromscratch.org, reviewed
