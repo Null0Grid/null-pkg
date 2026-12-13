@@ -3,7 +3,7 @@ version = "26.1.7"
 type = "source"
 source = "https://mesa3d.org/archive/mesa-{version}.tar.xz"   # the book's mesa.freedesktop.org URL now redirects here (over plain http)
 md5 = "1a3ea044abc823e2db8c6041e5adcc4f"        # from the BLFS 13.1 book
-sha256 = ""                                  # filled by: sudo null fill-hashes
+sha256 = "25e0a669e6638c3563e7be32a0a09f1888317e6eed0d047dc41d49dc8de26c7d"   # checked against the book md5 before pinning
 depends = ["xorg-libs", "libdrm", "mako", "pyyaml", "wayland-protocols", "llvm", "glslang", "vulkan-loader"]
 
 [build]
