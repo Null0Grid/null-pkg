@@ -17,6 +17,8 @@ install = '''DESTDIR=$DESTDIR ninja install'''
 post_install = """getent group polkitd >/dev/null || groupadd -fg 27 polkitd
 getent passwd polkitd >/dev/null || useradd -c "PolicyKit Daemon Owner" -d /etc/polkit-1 -u 27 -g polkitd -s /bin/false polkitd
 for d in /etc/polkit-1/rules.d /usr/share/polkit-1/rules.d; do [ -d "$NULL_ROOT$d" ] && chown polkitd:root "$NULL_ROOT$d" && chmod 700 "$NULL_ROOT$d"; done
+# the password helper must be setuid root; a build as the unprivileged nullbuild user drops the bit
+chmod 4755 "$NULL_ROOT/usr/lib/polkit-1/polkit-agent-helper-1"
 true"""
 
 [upstream]
