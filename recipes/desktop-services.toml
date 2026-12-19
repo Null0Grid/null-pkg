@@ -1,0 +1,5 @@
+name = "desktop-services"
+title = "Stage 6 step 28: polkit, UPower, udisks, lm-sensors (D-Bus came with the base system)"
+version = "13.1"
+type = "group"
+depends = ["polkit", "upower", "udisks", "lm-sensors"]

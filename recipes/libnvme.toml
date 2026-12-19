@@ -1,0 +1,16 @@
+name = "libnvme"
+version = "1.16.2"
+type = "source"
+source = "https://github.com/linux-nvme/libnvme/archive/v{version}/libnvme-{version}.tar.gz"
+md5 = "a6554fb50022d762021fc1e949e01520"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["json-c", "keyutils"]
+
+[build]
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D libdbus=auto -D python=disabled'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "libnvme"

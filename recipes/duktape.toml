@@ -1,0 +1,15 @@
+name = "duktape"
+version = "2.7.0"
+type = "source"
+source = "https://duktape.org/duktape-{version}.tar.xz"
+md5 = "b3200b02ab80125b694bae887d7c1ca6"        # from the BLFS 13.1 book
+sha256 = "90f8d2fa8b5567c6899830ddef2c03f3c27960b11aca222fa17aa7ac613c2890"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+prepare = '''sed -i 's/-Os/-O2/' Makefile.sharedlibrary'''
+make = '''make -f Makefile.sharedlibrary INSTALL_PREFIX=/usr'''
+install = '''make -f Makefile.sharedlibrary INSTALL_PREFIX=/usr DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "duktape"

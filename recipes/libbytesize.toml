@@ -1,0 +1,15 @@
+name = "libbytesize"
+version = "2.12"
+type = "source"
+source = "https://github.com/storaged-project/libbytesize/releases/download/{version}/libbytesize-{version}.tar.gz"
+md5 = "5314b773b20d1f3acdf3b2bf0c92549f"        # from the BLFS 13.1 book
+sha256 = "8356bac2cafd2f31f39bf1ad373cef8448cab08b817aeaee5c526d54e81c3c5a"   # checked against the book md5 before pinning
+depends = ["pygments"]
+
+[build]
+configure = '''./configure --prefix=/usr'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "libbytesize"

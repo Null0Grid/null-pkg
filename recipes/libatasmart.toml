@@ -1,0 +1,15 @@
+name = "libatasmart"
+version = "0.19"
+type = "source"
+source = "https://0pointer.de/public/libatasmart-{version}.tar.xz"
+md5 = "53afe2b155c36f658e121fe6def33e77"        # from the BLFS 13.1 book
+sha256 = "61f0ea345f63d28ab2ff0dc352c22271661b66bf09642db3a4049ac9dbdb0f8d"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+configure = '''./configure --prefix=/usr --disable-static'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR docdir=/usr/share/doc/libatasmart-0.19 install'''
+
+[upstream]
+anitya_name = "libatasmart"

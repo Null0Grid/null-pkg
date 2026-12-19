@@ -1,0 +1,17 @@
+name = "xwayland"
+version = "24.1.13"
+type = "source"
+source = "https://www.x.org/pub/individual/xserver/xwayland-{version}.tar.xz"
+md5 = "f84a91c4d3aee2b18b1864fe2bbe78c3"        # from the BLFS 13.1 book
+sha256 = "173aea3d6f79609164c04528e1c8e4c9b60fcd59391c3c9dad4667297d727fb6"   # checked against the book md5 before pinning
+depends = ["libxcvt", "pixman", "wayland-protocols", "font-util", "xkbcomp", "xkeyboard-config", "libepoxy", "libtirpc", "mesa"]
+
+[build]
+prepare = '''sed -i '/install_man/,$d' meson.build'''
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D xkb_output_dir=/var/lib/xkb'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "xwayland"

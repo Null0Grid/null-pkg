@@ -1,0 +1,16 @@
+name = "lm-sensors"
+version = "3.6.2"
+type = "source"
+source = "https://github.com/hramrach/lm-sensors/archive/V3-6-2/lm-sensors-3-6-2.tar.gz"
+md5 = "44c733f509cd4a31494fd3e355152b0a"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = []
+
+[build]
+make = '''make PREFIX=/usr BUILD_STATIC_LIB=0 MANDIR=/usr/share/man'''
+install = '''make DESTDIR=$DESTDIR PREFIX=/usr BUILD_STATIC_LIB=0 MANDIR=/usr/share/man install &&
+install -m755 -d $DESTDIR/usr/share/doc/lm-sensors-3-6-2 &&
+cp -r README INSTALL doc/* $DESTDIR/usr/share/doc/lm-sensors-3-6-2'''
+
+[upstream]
+anitya_name = "lm-sensors"

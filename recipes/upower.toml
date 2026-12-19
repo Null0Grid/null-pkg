@@ -1,0 +1,16 @@
+name = "upower"
+version = "1.91.3"
+type = "source"
+source = "https://gitlab.freedesktop.org/upower/upower/-/archive/v{version}/upower-v{version}.tar.bz2"
+md5 = "bf09da2eb695224e249e38077460414c"        # from the BLFS 13.1 book
+sha256 = "12227b3dcd34c5097bbda25984b192ea0bd5e11dce479358d9ef70415a38e4b6"   # checked against the book md5 before pinning
+depends = ["libgudev", "libusb", "polkit"]
+
+[build]
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D gtk-doc=false -D man=false -D introspection=disabled'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "upower"

@@ -1,0 +1,16 @@
+name = "libgudev"
+version = "238"
+type = "source"
+source = "https://download.gnome.org/sources/libgudev/{version}/libgudev-{version}.tar.xz"
+md5 = "46da30a1c69101c3a13fa660d9ab7b73"        # from the BLFS 13.1 book
+sha256 = "61266ab1afc9d73dbc60a8b2af73e99d2fdff47d99544d085760e4fa667b5dd1"   # checked against the book md5 before pinning
+depends = ["glib"]
+
+[build]
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D introspection=disabled -D vapi=disabled -D tests=disabled'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "libgudev"

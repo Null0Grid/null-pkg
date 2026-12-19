@@ -1,0 +1,16 @@
+name = "libblockdev"
+version = "3.5.0"
+type = "source"
+source = "https://github.com/storaged-project/libblockdev/releases/download/{version}/libblockdev-{version}.tar.gz"
+md5 = "68448042ea0a2073098fc4ae37b01cbf"        # from the BLFS 13.1 book
+sha256 = "bccd30e6b5d11504de60d9889ff6a2a25b07a4ec8f04070f2387e168301b3e3a"   # checked against the book md5 before pinning
+depends = ["glib", "cryptsetup", "keyutils", "libatasmart", "libbytesize", "libnvme", "lvm2"]
+
+[build]
+# The book's options, but --without-python3: its Python bindings need GObject Introspection.
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --without-python3 --without-escrow --without-gtk-doc --without-lvm --without-lvm_dbus --without-nvdimm --without-tools --without-smartmontools'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "libblockdev"

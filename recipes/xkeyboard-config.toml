@@ -1,0 +1,16 @@
+name = "xkeyboard-config"
+version = "2.48"
+type = "source"
+source = "https://www.x.org/pub/individual/data/xkeyboard-config/xkeyboard-config-{version}.tar.xz"
+md5 = "575106aff79b589abe4aff6c4bff4782"        # from the BLFS 13.1 book
+sha256 = "b77041324f0109f77161ee43743fe04baa485866af8460d31e476ad3f7648fd5"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release '''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "xkeyboard-config"

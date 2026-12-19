@@ -1,0 +1,23 @@
+name = "polkit"
+version = "127"
+type = "source"
+source = "https://github.com/polkit-org/polkit/archive/{version}/polkit-{version}.tar.gz"
+md5 = "2cc95f1b02fc1de6c9e52db986642ec4"        # from the BLFS 13.1 book
+sha256 = ""                                  # filled by: sudo null fill-hashes
+depends = ["glib", "duktape", "linux-pam"]
+
+[build]
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D man=false -D session_tracking=logind -D tests=false -D introspection=false'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[scripts]
+# the book creates the polkitd user (UID/GID 27) before installing; its rules folders belong to it
+post_install = """getent group polkitd >/dev/null || groupadd -fg 27 polkitd
+getent passwd polkitd >/dev/null || useradd -c "PolicyKit Daemon Owner" -d /etc/polkit-1 -u 27 -g polkitd -s /bin/false polkitd
+for d in /etc/polkit-1/rules.d /usr/share/polkit-1/rules.d; do [ -d "$NULL_ROOT$d" ] && chown polkitd:root "$NULL_ROOT$d" && chmod 700 "$NULL_ROOT$d"; done
+true"""
+
+[upstream]
+anitya_name = "polkit"

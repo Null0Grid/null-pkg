@@ -1,0 +1,15 @@
+name = "libusb"
+version = "1.0.30"
+type = "source"
+source = "https://github.com/libusb/libusb/releases/download/v{version}/libusb-{version}.tar.bz2"
+md5 = "b0b0bacc2c6919515db8e863f0517db8"        # from the BLFS 13.1 book
+sha256 = "fea36f34f9156400209595e300840767ab1a385ede1dc7ee893015aea9c6dbaf"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+configure = '''./configure --prefix=/usr --disable-static'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "libusb"

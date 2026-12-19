@@ -1,0 +1,16 @@
+name = "xkbcomp"
+title = "xkbcomp (from the book's Xorg Applications; the one Xwayland needs)"
+version = "1.5.0"
+type = "source"
+source = "https://www.x.org/pub/individual/app/xkbcomp-{version}.tar.xz"
+md5 = "b8128ff6816897bd385ca437cd2886ee"        # from the BLFS 13.1 book
+sha256 = "2ac31f26600776db6d9cd79b3fcd272263faebac7eb85fb2f33c7141b8486060"   # checked against the book md5 before pinning
+depends = ["xorg-libs", "libxkbfile"]
+
+[build]
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "xkbcomp"

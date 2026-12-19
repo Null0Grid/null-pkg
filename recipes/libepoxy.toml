@@ -1,0 +1,16 @@
+name = "libepoxy"
+version = "1.5.10"
+type = "source"
+source = "https://download.gnome.org/sources/libepoxy/1.5/libepoxy-{version}.tar.xz"
+md5 = "10c635557904aed5239a4885a7c4efb7"        # from the BLFS 13.1 book
+sha256 = "072cda4b59dd098bba8c2363a6247299db1fa89411dc221c8b81b8ee8192e623"   # checked against the book md5 before pinning
+depends = ["mesa"]
+
+[build]
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release '''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "libepoxy"

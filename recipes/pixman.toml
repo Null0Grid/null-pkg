@@ -1,0 +1,16 @@
+name = "pixman"
+version = "0.46.4"
+type = "source"
+source = "https://www.cairographics.org/releases/pixman-{version}.tar.gz"
+md5 = "c08173c8e1d2cc79428d931c13ffda59"        # from the BLFS 13.1 book
+sha256 = "d09c44ebc3bd5bee7021c79f922fe8fb2fb57f7320f55e97ff9914d2346a591c"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release '''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "pixman"

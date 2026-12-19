@@ -1,0 +1,16 @@
+name = "json-c"
+version = "0.19"
+type = "source"
+source = "https://s3.amazonaws.com/json-c_releases/releases/json-c-{version}.tar.gz"
+md5 = "5678f1373ba51e0041b574c0411c696b"        # from the BLFS 13.1 book
+sha256 = "37ad0249902e301bd9052bf712e511fcc6acff4ecaad4b5900aad9ce564e26de"   # checked against the book md5 before pinning
+depends = ["cmake"]
+
+[build]
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D BUILD_STATIC_LIBS=OFF ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "json-c"

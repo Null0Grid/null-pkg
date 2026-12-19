@@ -1,0 +1,17 @@
+name = "glib"
+version = "2.88.3"
+type = "source"
+source = "https://download.gnome.org/sources/glib/2.88/glib-{version}.tar.xz"
+md5 = "b61c04cfbf55b0d24fbe64e4ac9e9d56"        # from the BLFS 13.1 book
+sha256 = "ab24d24e698dfa1e408b7bcdb508f4aafc906185a8b8ce72fdf79bbbdc9b383b"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+# No GObject Introspection yet (the book's optional second pass), and no man pages (they need docutils).
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D introspection=disabled -D glib_debug=disabled -D man-pages=disabled -D sysprof=disabled'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "glib"

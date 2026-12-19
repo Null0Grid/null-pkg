@@ -1,0 +1,15 @@
+name = "udisks"
+version = "2.11.2"
+type = "source"
+source = "https://github.com/storaged-project/udisks/releases/download/udisks-{version}/udisks-{version}.tar.bz2"
+md5 = "9e8e8c7f43257bc501b4896f43db9eb8"        # from the BLFS 13.1 book
+sha256 = "18630a8aad806bea0bc626ce97e71e50ec82c742956ac1c834a4275f8f22207b"   # checked against the book md5 before pinning
+depends = ["libblockdev", "libgudev", "polkit", "libatasmart"]
+
+[build]
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --enable-available-modules'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "udisks"

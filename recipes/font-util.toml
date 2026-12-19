@@ -1,0 +1,15 @@
+name = "font-util"
+version = "1.4.2"
+type = "source"
+source = "https://www.x.org/pub/individual/font/font-util-{version}.tar.xz"
+md5 = "42ea8cc91549e43e9251ccbd664e7864"        # from the BLFS 13.1 book
+sha256 = "02e4f8afdcf03cc8372ca9c37aa104b1e36b47722dbc79531be08f0a4c622999"   # checked against the book md5 before pinning
+depends = ["util-macros"]
+
+[build]
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "font-util"

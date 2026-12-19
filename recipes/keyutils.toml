@@ -1,0 +1,14 @@
+name = "keyutils"
+version = "1.6.3"
+type = "source"
+source = "https://git.kernel.org/pub/scm/linux/kernel/git/dhowells/keyutils.git/snapshot/keyutils-{version}.tar.gz"
+md5 = "6b70b2b381c1b6d9adfaf66d5d3e7c00"        # from the BLFS 13.1 book
+sha256 = "a61d5706136ae4c05bd48f86186bcfdbd88dd8bd5107e3e195c924cfc1b39bb4"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR NO_ARLIB=1 LIBDIR=/usr/lib BINDIR=/usr/bin SBINDIR=/usr/sbin install'''
+
+[upstream]
+anitya_name = "keyutils"
