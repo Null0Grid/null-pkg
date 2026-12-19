@@ -7,7 +7,8 @@ sha256 = "18630a8aad806bea0bc626ce97e71e50ec82c742956ac1c834a4275f8f22207b"   # 
 depends = ["libblockdev", "libgudev", "polkit", "libatasmart"]
 
 [build]
-configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --enable-available-modules'''
+# --disable-man: its man pages need xsltproc and the DocBook stylesheets, not on nullos yet
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --enable-available-modules --disable-man'''
 make = '''make'''
 install = '''make DESTDIR=$DESTDIR install'''
 
