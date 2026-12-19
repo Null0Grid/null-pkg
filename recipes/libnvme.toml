@@ -3,7 +3,7 @@ version = "1.16.2"
 type = "source"
 source = "https://github.com/linux-nvme/libnvme/archive/v{version}/libnvme-{version}.tar.gz"
 md5 = "a6554fb50022d762021fc1e949e01520"        # from the BLFS 13.1 book
-sha256 = ""                                  # filled by: sudo null fill-hashes
+sha256 = "1d850d5a871559abf641d6e6b63bb86047e4cb26f3ad144597c2c64b3cff7231"   # checked against the book md5 on nullos
 depends = ["json-c", "keyutils"]
 
 [build]

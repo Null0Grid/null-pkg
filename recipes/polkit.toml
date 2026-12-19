@@ -3,7 +3,7 @@ version = "127"
 type = "source"
 source = "https://github.com/polkit-org/polkit/archive/{version}/polkit-{version}.tar.gz"
 md5 = "2cc95f1b02fc1de6c9e52db986642ec4"        # from the BLFS 13.1 book
-sha256 = ""                                  # filled by: sudo null fill-hashes
+sha256 = "9b7bc16f086479dcc626c575976568ba4a85d34297a750d8ab3d2e57f6d8b988"   # checked against the book md5 on nullos
 depends = ["glib", "duktape", "linux-pam"]
 
 [build]

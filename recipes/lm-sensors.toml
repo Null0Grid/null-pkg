@@ -3,7 +3,7 @@ version = "3.6.2"
 type = "source"
 source = "https://github.com/hramrach/lm-sensors/archive/V3-6-2/lm-sensors-3-6-2.tar.gz"
 md5 = "44c733f509cd4a31494fd3e355152b0a"        # from the BLFS 13.1 book
-sha256 = ""                                  # filled by: sudo null fill-hashes
+sha256 = "c6a0587e565778a40d88891928bf8943f27d353f382d5b745a997d635978a8f0"   # checked against the book md5 on nullos
 depends = []
 
 [build]
