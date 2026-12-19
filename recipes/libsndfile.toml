@@ -1,0 +1,16 @@
+name = "libsndfile"
+version = "1.2.2"
+type = "source"
+source = "https://github.com/libsndfile/libsndfile/releases/download/{version}/libsndfile-{version}.tar.xz"
+md5 = "04e2e6f726da7c5dc87f8cf72f250d04"        # from the BLFS 13.1 book
+sha256 = "3799ca9924d3125038880367bf1468e53a1b7e3686a934f098b7e1d286cdb80e"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+prepare = '''sed -i '/typedef enum/,/bool ;/d' src/ALAC/alac_{en,de}coder.c'''
+configure = '''./configure --prefix=/usr --docdir=/usr/share/doc/libsndfile-1.2.2'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "libsndfile"

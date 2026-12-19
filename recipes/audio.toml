@@ -1,0 +1,5 @@
+name = "audio"
+title = "Stage 6 step 29: PipeWire + WirePlumber, with ALSA"
+version = "13.1"
+type = "group"
+depends = ["alsa-lib", "alsa-utils", "pipewire", "wireplumber"]

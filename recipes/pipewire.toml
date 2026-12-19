@@ -1,0 +1,17 @@
+name = "pipewire"
+version = "1.6.8"
+type = "source"
+source = "https://gitlab.freedesktop.org/pipewire/pipewire/-/archive/{version}/pipewire-{version}.tar.bz2"
+md5 = "9ae75812a76951c93210a26272c90ef3"        # from the BLFS 13.1 book
+sha256 = "efbaedf80450e5b08bb3196a4ca7ea17850d4a71ec1a8ae321e8937a7c95779e"   # checked against the book md5 before pinning
+depends = ["alsa-lib", "libsndfile", "glib", "libusb", "vulkan-loader"]
+
+[build]
+# Bluetooth audio needs BlueZ (step 30): rebuild PipeWire after it.
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D session-managers="[]"'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "pipewire"

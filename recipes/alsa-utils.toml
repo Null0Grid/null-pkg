@@ -1,0 +1,15 @@
+name = "alsa-utils"
+version = "1.2.16"
+type = "source"
+source = "https://www.alsa-project.org/files/pub/utils/alsa-utils-{version}.tar.bz2"
+md5 = "570a1627d47b70ad683ef9f2429ddfca"        # from the BLFS 13.1 book
+sha256 = "092399d5e8749a1d5e188e393157521cec4b75693b60ebb79bbce728cff2232c"   # checked against the book md5 before pinning
+depends = ["alsa-lib"]
+
+[build]
+configure = '''./configure --disable-alsaconf --disable-bat --disable-xmlto --with-curses=ncursesw'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "alsa-utils"

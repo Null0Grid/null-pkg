@@ -1,0 +1,23 @@
+name = "alsa-lib"
+version = "1.2.16.1"
+type = "source"
+source = "https://www.alsa-project.org/files/pub/lib/alsa-lib-{version}.tar.bz2"
+md5 = "c14c9f94f78f76924c13668954997a33"        # from the BLFS 13.1 book
+sha256 = "f740db7f488255944ffd4428416ee3390a96742856916433df468c281436480e"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+configure = '''./configure'''
+make = '''make'''
+# the book also unpacks alsa-ucm-conf (device profiles) into /usr/share/alsa; it comes in via [[patch]]
+install = '''make DESTDIR=$DESTDIR install &&
+mkdir -p $DESTDIR/usr/share/alsa &&
+tar -C $DESTDIR/usr/share/alsa --strip-components=1 -xf $PATCHES/alsa-ucm-conf-1.2.16.1.tar.bz2'''
+
+[upstream]
+anitya_name = "alsa-lib"
+
+# not a patch: the alsa-ucm-conf data tarball the book installs with alsa-lib
+[[patch]]
+url = "https://www.alsa-project.org/files/pub/lib/alsa-ucm-conf-1.2.16.1.tar.bz2"
+sha256 = "cf3d1c07e089a83c4ece2c20f05dd6a8aab7fcd108768c38811386880575492b"   # pinned from the official site (the book lists no md5 for it), reviewed

@@ -1,0 +1,21 @@
+name = "wireplumber"
+version = "0.5.15"
+type = "source"
+source = "https://gitlab.freedesktop.org/pipewire/wireplumber/-/archive/{version}/wireplumber-{version}.tar.bz2"
+md5 = "dba978afa67ba317d99ef03285ad4733"        # from the BLFS 13.1 book
+sha256 = "fb192f5d884155aedd6f01438e94cc12b263f482f0f39e5706c1e2cff9ad0c6d"   # checked against the book md5 before pinning
+depends = ["pipewire", "glib", "lua"]
+
+[build]
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D system-lua=true'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install &&
+if [ -d $DESTDIR/usr/share/doc/wireplumber ]; then mv $DESTDIR/usr/share/doc/wireplumber $DESTDIR/usr/share/doc/wireplumber-0.5.15; fi'''
+
+[scripts]
+# the book: start PipeWire, its PulseAudio server and WirePlumber in every user session
+post_install = "systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service || true"
+
+[upstream]
+anitya_name = "wireplumber"
