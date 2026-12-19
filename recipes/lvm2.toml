@@ -5,12 +5,16 @@ type = "source"
 source = "https://sourceware.org/ftp/lvm2/LVM2.{version}.tgz"
 md5 = "1cfc17fcbdc5103492b4504c5ddaa274"        # from the BLFS 13.1 book
 sha256 = "352703ef5b72ebb22d4f250284a29b89fe64d4049c6bf64c693f9af486c8081e"   # checked against the book md5 before pinning
-depends = []
+depends = ["libaio"]
 
 [build]
 configure = '''PATH+=:/usr/sbin ./configure --prefix=/usr --enable-cmdlib --enable-pkgconfig --enable-udev_sync'''
 make = '''make'''
 install = '''make DESTDIR=$DESTDIR install && make DESTDIR=$DESTDIR install_systemd_units'''
+
+[scripts]
+# the book: put LVM's lock files in /run
+post_install = """[ -f "$NULL_ROOT/etc/lvm/lvm.conf" ] && sed -e '/locking_dir =/{s/#//;s/var/run/}' -i "$NULL_ROOT/etc/lvm/lvm.conf"; true"""
 
 [upstream]
 anitya_name = "lvm2"

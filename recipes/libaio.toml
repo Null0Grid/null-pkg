@@ -1,0 +1,18 @@
+name = "libaio"
+version = "0.3.113"
+type = "source"
+# The book's URL (releases.pagure.org) is gone (404). Ubuntu's copy of the same release
+# matches the book's md5 exactly, so it's the identical file.
+source = "https://archive.ubuntu.com/ubuntu/pool/main/liba/libaio/libaio_{version}.orig.tar.gz"
+md5 = "7d5be185f20eeaae15e267419950aaf7"        # from the BLFS 13.1 book
+sha256 = "2c44d1c5fd0d43752287c9ae1eb9c023f04ef848ea8d4aafa46e9aedb678200b"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+# the book: don't install the static library
+prepare = '''sed -i '/install.*libaio.a/s/^/#/' src/Makefile'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "libaio"
