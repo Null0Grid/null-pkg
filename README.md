@@ -75,6 +75,11 @@ file tree, so the install step is just `cp -a usr $DESTDIR/`. Set `[upstream] gi
 "Owner/repo"` and `null update` checks that repo's latest GitHub release instead of
 release-monitoring.org.
 
+**Plain-HTTP sources:** null only downloads over HTTPS. A few upstreams (libndp.org) have no
+HTTPS at all; such a recipe can set `allow_http = true`, which only works when the recipe
+already has a pinned sha256 (checked against the book's MD5 before pinning). The download is
+still refused if it doesn't match that sha256 byte for byte.
+
 **Patches:** add one `[[patch]]` table per patch, with `url` and `sha256` (and `md5` if the
 book lists one). null downloads each, checks its sha256, and puts it in `$PATCHES` for the
 `prepare` step (`patch -Np1 -i $PATCHES/<file>`). `fill-hashes` fills patch checksums too. BLFS

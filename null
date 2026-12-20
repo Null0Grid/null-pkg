@@ -28,7 +28,7 @@ import tomllib
 import urllib.parse
 import urllib.request
 
-VERSION = "0.4.4"
+VERSION = "0.4.5"
 ROOT = os.environ.get("NULL_ROOT", "").rstrip("/")   # testing: NULL_ROOT=/tmp/nulltest
 TARGET = ROOT or "/"                                 # where packages get installed
 STATE_DIR = ROOT + "/var/lib/null"
@@ -175,14 +175,18 @@ def http_json(url):
     with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
         return json.load(resp)
 
-def download(url, dest):
+def download(url, dest, allow_http=False):
     """Download to dest. HTTPS only (file:// allowed for local testing).
+    allow_http is only passed for a recipe that sets allow_http = true AND has a pinned
+    sha256, so the file is still checked byte for byte before anything uses it.
     Aborts if the transfer stalls below 1 KB/s for 60 seconds."""
     scheme = urllib.parse.urlparse(url).scheme
-    if scheme not in ("https", "file"):
+    ok = ("https", "file", "http") if allow_http else ("https", "file")
+    if scheme not in ok:
         die(f"refusing non-HTTPS download: {url}")
     part = dest + ".part"
-    cmd = ["curl", "-fL", "--proto", "=https,file", "--retry", "3",
+    protos = "=https,file,http" if allow_http else "=https,file"
+    cmd = ["curl", "-fL", "--proto", protos, "--retry", "3",
            "--connect-timeout", "20", "--speed-limit", "1024", "--speed-time", "60",
            "-A", f"null/{VERSION} (Null Labs)", "-o", part, url]
     if sys.stdout.isatty():
@@ -817,7 +821,10 @@ def install_app(con, name, recipe, reason, args, position, keep_reason=False):
     archive = os.path.join(SRC_DIR, os.path.basename(urllib.parse.urlparse(url).path))
     if not os.path.exists(archive):
         step("downloading")
-        download(url, archive)
+        http_ok = bool(recipe.get("allow_http")) and bool(recipe.get("sha256"))
+        if http_ok and url.startswith("http://"):
+            print(f"   {yellow('plain http')} - allowed by this recipe; the pinned sha256 still has to match")
+        download(url, archive, allow_http=http_ok)
     step("verifying sha256")
     got = file_hash(archive)
     if got != recipe["sha256"].lower():
@@ -988,7 +995,10 @@ def install_one(con, name, recipe, reason, args, position, keep_reason=False):
     archive = os.path.join(SRC_DIR, os.path.basename(urllib.parse.urlparse(url).path))
     if not os.path.exists(archive):
         step("downloading")
-        download(url, archive)
+        http_ok = bool(recipe.get("allow_http")) and bool(recipe.get("sha256"))
+        if http_ok and url.startswith("http://"):
+            print(f"   {yellow('plain http')} - allowed by this recipe; the pinned sha256 still has to match")
+        download(url, archive, allow_http=http_ok)
     step("verifying sha256")
     got = file_hash(archive)
     if got != recipe["sha256"].lower():
