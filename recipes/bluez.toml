@@ -1,0 +1,25 @@
+name = "bluez"
+version = "5.87"
+type = "source"
+source = "https://www.kernel.org/pub/linux/bluetooth/bluez-{version}.tar.xz"
+md5 = "6c6f8445ec3d2fa3cc570a671ccea9fa"        # from the BLFS 13.1 book
+sha256 = "26bdcf2cebd7310c6f598850606b037ef0c515fe6608ebc54d22c50c4c32b35f"   # checked against the book md5 before pinning
+depends = ["glib", "libical"]
+
+[build]
+# --disable-manpages: they need docutils, not on nullos yet
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --enable-library --disable-manpages'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install &&
+mkdir -p $DESTDIR/usr/sbin && ln -sf ../libexec/bluetooth/bluetoothd $DESTDIR/usr/sbin/bluetoothd &&
+install -dm555 $DESTDIR/etc/bluetooth &&
+install -m644 src/main.conf $DESTDIR/etc/bluetooth/main.conf &&
+install -dm755 $DESTDIR/usr/share/doc/bluez-5.87 &&
+install -m644 doc/*.txt $DESTDIR/usr/share/doc/bluez-5.87/ 2>/dev/null; true'''
+
+[scripts]
+# the book: start bluetoothd at boot and the OBEX file-transfer service in user sessions
+post_install = "systemctl enable bluetooth.service || true; systemctl --global enable obex.service || true"
+
+[upstream]
+anitya_name = "bluez"

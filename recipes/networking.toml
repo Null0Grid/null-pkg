@@ -1,0 +1,5 @@
+name = "networking"
+title = "Stage 6 step 30: NetworkManager, Wi-Fi (wpa_supplicant, iw) and Bluetooth (BlueZ)"
+version = "13.1"
+type = "group"
+depends = ["networkmanager", "wpa_supplicant", "iw", "bluez"]

@@ -1,0 +1,17 @@
+name = "libical"
+version = "4.0.5"
+type = "source"
+source = "https://github.com/libical/libical/releases/download/v{version}/libical-{version}.tar.gz"
+md5 = "9896781cc82bad3b9a2c6c1ee8177347"        # from the BLFS 13.1 book
+sha256 = "cc09a3ac41d60e6144e644bd3fcf97d47106d659c4a0b8965102581401e67c9c"   # checked against the book md5 before pinning
+depends = ["cmake", "glib", "libxml2"]
+
+[build]
+# GObject Introspection and Vala bindings off: neither is on nullos yet
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D LIBICAL_STATIC=NO -D LIBICAL_BUILD_DOCS=false -D LIBICAL_GLIB_VAPI=false -D LIBICAL_JAVA_BINDINGS=OFF -D LIBICAL_GOBJECT_INTROSPECTION=false -D LIBICAL_BUILD_TESTING=OFF ..'''
+make = '''make -j1'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "libical"

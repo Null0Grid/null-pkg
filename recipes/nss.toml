@@ -1,0 +1,28 @@
+name = "nss"
+version = "3.126"
+type = "source"
+source = "https://archive.mozilla.org/pub/security/nss/releases/NSS_3_126_RTM/src/nss-{version}.tar.gz"
+md5 = "0ca322cec564a53ac5a59ce130d96f46"        # from the BLFS 13.1 book
+sha256 = "7aa07c758be1453d82d739240b249ffb7aef0041be488067e1c0f348e1f9e337"   # checked against the book md5 before pinning
+depends = ["nspr"]
+
+[build]
+# NetworkManager uses NSS for certificate-based (enterprise) Wi-Fi.
+# The book's optional p11-kit trust link is skipped: NSS keeps its own built-in root list.
+prepare = '''patch -Np1 -i $PATCHES/nss-standalone-1.patch'''
+subdir = "nss"
+make = '''make BUILD_OPT=1 NSPR_INCLUDE_DIR=/usr/include/nspr USE_SYSTEM_ZLIB=1 ZLIB_LIBS=-lz NSS_ENABLE_WERROR=0 NSS_USE_SYSTEM_SQLITE=1 USE_64=1'''
+install = '''cd ../dist &&
+install -d $DESTDIR/usr/lib/pkgconfig $DESTDIR/usr/include/nss $DESTDIR/usr/bin &&
+install -m755 Linux*/lib/*.so $DESTDIR/usr/lib &&
+install -m644 Linux*/lib/*.chk $DESTDIR/usr/lib &&
+cp -RL public/nss/* private/nss/* $DESTDIR/usr/include/nss &&
+install -m755 Linux*/bin/certutil Linux*/bin/nss-config Linux*/bin/pk12util $DESTDIR/usr/bin &&
+install -m644 Linux*/lib/pkgconfig/nss.pc $DESTDIR/usr/lib/pkgconfig'''
+
+[upstream]
+anitya_name = "nss"
+
+[[patch]]
+url = "https://www.linuxfromscratch.org/patches/blfs/13.1/nss-standalone-1.patch"
+sha256 = "87bb1af0b11fd41311b9899187f6e4b3fca9940651123c7bc836ec7497d2da84"   # pinned from linuxfromscratch.org (the book lists no md5 for it), reviewed

@@ -1,0 +1,17 @@
+name = "nspr"
+version = "4.40"
+type = "source"
+source = "https://archive.mozilla.org/pub/nspr/releases/v{version}/src/nspr-{version}.tar.gz"
+md5 = "0c3c871158cc9af694f1f7d2b799ffd8"        # from the BLFS 13.1 book
+sha256 = "c0c1884c627f3db7a783f7c7314c695226b2043696791d15519e7e0578c19bdc"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+subdir = "nspr"
+prepare = '''cd nspr && sed -i '/^RELEASE/s|^|#|' pr/src/misc/Makefile.in && sed -i 's|$(LIBRARY) ||' config/rules.mk'''
+configure = '''./configure --prefix=/usr --with-mozilla --with-pthreads --enable-64bit'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "nspr"

@@ -1,0 +1,16 @@
+name = "libndp"
+version = "1.9"
+type = "source"
+source = "http://libndp.org/files/libndp-{version}.tar.gz"
+md5 = "9d486750569e7025e5d0afdcc509b93c"        # from the BLFS 13.1 book
+sha256 = "a8ab214e01dc3a9b615276905395637f391298c84d77651f0cbf0b1082dd2dd4"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+# the book's URL is plain http; the pinned sha256 is what protects it
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "libndp"

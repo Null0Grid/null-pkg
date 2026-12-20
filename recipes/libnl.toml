@@ -1,0 +1,15 @@
+name = "libnl"
+version = "3.12.0"
+type = "source"
+source = "https://github.com/thom311/libnl/releases/download/libnl3_12_0/libnl-{version}.tar.gz"
+md5 = "f9112ca215807fe65eecd583d8f180cc"        # from the BLFS 13.1 book
+sha256 = "fc51ca7196f1a3f5fdf6ffd3864b50f4f9c02333be28be4eeca057e103c0dd18"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --disable-static'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "libnl"

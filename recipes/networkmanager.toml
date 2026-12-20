@@ -1,0 +1,37 @@
+name = "networkmanager"
+version = "1.58.1"
+type = "source"
+source = "https://gitlab.freedesktop.org/NetworkManager/NetworkManager/-/releases/{version}/downloads/NetworkManager-{version}.tar.xz"
+md5 = "7b06b1dd7b56adffc1dbbf3d04bedf8e"        # from the BLFS 13.1 book
+sha256 = "262864cfd198123d3e5dbe91937441b97ee9059d6d712e1a5bfbb1c54668d14d"   # checked against the book md5 before pinning
+depends = ["libndp", "glib", "polkit", "nss", "wpa_supplicant", "bluez", "curl"]
+
+[build]
+# The book's options, plus: no nmtui (newt's download site is gone; nmcli does the same),
+# no GObject Introspection/Vala/libpsl yet, no firewalld zone (nullos uses nftables), no tests.
+# DNS: NetworkManager sees systemd-resolved through /etc/resolv.conf and uses it.
+prepare = '''grep -rl '^#!.*python$' | xargs -r sed -i '1s/python/&3/'; true'''
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D libaudit=no -D nmtui=false -D ovs=false -D ppp=false -D nbft=false -D selinux=false -D qt=false -D session_tracking=systemd -D nm_cloud_setup=false -D clat=false -D modem_manager=false -D introspection=false -D vapi=false -D libpsl=false -D crypto=nss -D firewalld_zone=false -D man=false -D tests=no -D nft=/usr/sbin/nft'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install &&
+rm -rf $DESTDIR/usr/share/doc/NetworkManager-1.58.1 &&
+if [ -d $DESTDIR/usr/share/doc/NetworkManager ]; then mv $DESTDIR/usr/share/doc/NetworkManager $DESTDIR/usr/share/doc/NetworkManager-1.58.1; fi &&
+for file in ../man/*.[1578]; do section=${file##*.}; install -dm755 $DESTDIR/usr/share/man/man$section; install -m644 $file $DESTDIR/usr/share/man/man$section/; done &&
+mkdir -p $DESTDIR/etc/NetworkManager/conf.d $DESTDIR/usr/share/polkit-1/rules.d &&
+printf '[main]\nplugins=keyfile\n' > $DESTDIR/etc/NetworkManager/NetworkManager.conf &&
+printf '[main]\nauth-polkit=true\n' > $DESTDIR/etc/NetworkManager/conf.d/polkit.conf &&
+cat > $DESTDIR/usr/share/polkit-1/rules.d/org.freedesktop.NetworkManager.rules << "EOF"
+polkit.addRule(function(action, subject) {
+    if (action.id.indexOf("org.freedesktop.NetworkManager.") == 0 && subject.isInGroup("netdev")) {
+        return polkit.Result.YES;
+    }
+});
+EOF'''
+
+[scripts]
+# the book: a netdev group whose members may change network settings without a password
+post_install = "groupadd -fg 86 netdev"
+
+[upstream]
+anitya_name = "networkmanager"
