@@ -75,6 +75,10 @@ file tree, so the install step is just `cp -a usr $DESTDIR/`. Set `[upstream] gi
 "Owner/repo"` and `null update` checks that repo's latest GitHub release instead of
 release-monitoring.org.
 
+**Files with no book checksum (fonts):** `pin = "https"` lets `fill-hashes` pin a recipe that has
+no book MD5 at all, from a fresh HTTPS download from the project's own site. Sources can also be
+a `.zip` (unpacked with Python's zipfile) or a single `.ttf`/`.otf`/`.ttc` file.
+
 **Plain-HTTP sources:** null only downloads over HTTPS. A few upstreams (libndp.org) have no
 HTTPS at all; such a recipe can set `allow_http = true`, which only works when the recipe
 already has a pinned sha256 (checked against the book's MD5 before pinning). The download is

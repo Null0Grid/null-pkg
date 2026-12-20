@@ -1,0 +1,21 @@
+name = "fonts-jetbrains-mono"
+title = "JetBrains Mono (terminal, stats and clock font)"
+version = "2.304"
+type = "source"
+source = "https://github.com/JetBrains/JetBrainsMono/releases/download/v{version}/JetBrainsMono-{version}.zip"
+# fonts have no book md5: pinned from an HTTPS download from the project's own GitHub
+pin = "https"
+sha256 = "6f6376c6ed2960ea8a963cd7387ec9d76e3f629125bc33d1fdcd7eb7012f7bbf"
+depends = ["fontconfig"]
+
+[build]
+make = ""
+install = '''d=$DESTDIR/usr/share/fonts/jetbrains-mono && install -dm755 $d $DESTDIR/usr/share/licenses/fonts-jetbrains-mono &&
+find . -path '*/fonts/ttf/*.ttf' -exec install -m644 {} $d/ \; &&
+find . -maxdepth 2 -iname 'OFL.txt' -exec install -m644 {} $DESTDIR/usr/share/licenses/fonts-jetbrains-mono/ \; ; true'''
+
+[scripts]
+post_install = "fc-cache -f >/dev/null 2>&1 || true"
+
+[upstream]
+github = "JetBrains/JetBrainsMono"

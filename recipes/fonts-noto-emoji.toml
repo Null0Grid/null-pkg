@@ -1,0 +1,25 @@
+name = "fonts-noto-emoji"
+title = "Noto Color Emoji"
+version = "2.051"
+type = "source"
+source = "https://github.com/googlefonts/noto-emoji/raw/v{version}/fonts/NotoColorEmoji.ttf"
+# fonts have no book md5: pinned from an HTTPS download from the project's own GitHub
+pin = "https"
+sha256 = ""
+depends = ["fontconfig"]
+
+[build]
+make = ""
+install = '''install -Dm644 NotoColorEmoji.ttf $DESTDIR/usr/share/fonts/noto-emoji/NotoColorEmoji.ttf &&
+install -Dm644 $PATCHES/LICENSE $DESTDIR/usr/share/licenses/fonts-noto-emoji/LICENSE'''
+
+[scripts]
+post_install = "fc-cache -f >/dev/null 2>&1 || true"
+
+[upstream]
+github = "googlefonts/noto-emoji"
+
+# not a patch: the font's license file, from the same tag
+[[patch]]
+url = "https://github.com/googlefonts/noto-emoji/raw/v2.051/fonts/LICENSE"
+sha256 = ""

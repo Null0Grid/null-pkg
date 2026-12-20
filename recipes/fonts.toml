@@ -1,0 +1,5 @@
+name = "fonts"
+title = "Stage 6 step 31: Noto (Sans, Serif, Mono), emoji, JetBrains Mono, Space Grotesk, Silkscreen"
+version = "13.1"
+type = "group"
+depends = ["fonts-noto", "fonts-noto-serif", "fonts-noto-mono", "fonts-noto-emoji", "fonts-jetbrains-mono", "fonts-space-grotesk", "fonts-silkscreen"]

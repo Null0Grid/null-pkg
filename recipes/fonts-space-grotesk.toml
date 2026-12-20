@@ -1,0 +1,21 @@
+name = "fonts-space-grotesk"
+title = "Space Grotesk (the nullos UI font)"
+version = "2.0.0"
+type = "source"
+source = "https://github.com/floriankarsten/space-grotesk/releases/download/{version}/SpaceGrotesk-{version}.zip"
+# fonts have no book md5: pinned from an HTTPS download from the project's own GitHub
+pin = "https"
+sha256 = "53b415577d4139248555300710bea0d268c7a5be67b93de53b716a9736cabffd"
+depends = ["fontconfig"]
+
+[build]
+make = ""
+install = '''d=$DESTDIR/usr/share/fonts/space-grotesk && install -dm755 $d $DESTDIR/usr/share/licenses/fonts-space-grotesk &&
+find . -path '*/ttf/static/*.ttf' ! -path '*__MACOSX*' -exec install -m644 {} $d/ \; &&
+find . -iname 'OFL.txt' ! -path '*__MACOSX*' -exec install -m644 {} $DESTDIR/usr/share/licenses/fonts-space-grotesk/ \; ; true'''
+
+[scripts]
+post_install = "fc-cache -f >/dev/null 2>&1 || true"
+
+[upstream]
+github = "floriankarsten/space-grotesk"

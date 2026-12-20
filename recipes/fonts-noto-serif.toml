@@ -1,0 +1,18 @@
+name = "fonts-noto-serif"
+title = "Noto Serif fonts (static hinted TTF)"
+version = "2.015"
+type = "source"
+source = "https://github.com/notofonts/latin-greek-cyrillic/releases/download/NotoSerif-v{version}/NotoSerif-v{version}.zip"
+# fonts have no book md5: pinned from an HTTPS download from the project's own GitHub
+pin = "https"
+sha256 = "0e9a43c8a4b94ac76f55069ed1d7385bbcaf6b99527a94deb5619e032b7e76c1"
+depends = ["fontconfig"]
+
+[build]
+make = ""
+install = '''d=$DESTDIR/usr/share/fonts/noto && install -dm755 $d $DESTDIR/usr/share/licenses/fonts-noto-serif &&
+find . -path '*/hinted/ttf/*.ttf' -exec install -m644 {} $d/ \; &&
+find . -maxdepth 3 -iname 'OFL.txt' -exec install -m644 {} $DESTDIR/usr/share/licenses/fonts-noto-serif/ \; ; true'''
+
+[scripts]
+post_install = "fc-cache -f >/dev/null 2>&1 || true"

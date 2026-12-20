@@ -28,7 +28,7 @@ import tomllib
 import urllib.parse
 import urllib.request
 
-VERSION = "0.4.6"
+VERSION = "0.4.7"
 ROOT = os.environ.get("NULL_ROOT", "").rstrip("/")   # testing: NULL_ROOT=/tmp/nulltest
 TARGET = ROOT or "/"                                 # where packages get installed
 STATE_DIR = ROOT + "/var/lib/null"
@@ -338,6 +338,17 @@ def build(recipe, archive, work, stage, log, run_check, jobs):
         cmd = (f"mkdir deb && cd deb && ar x '{archive}' && mkdir ../deb-root && "
                f"tar --no-same-owner -xf data.tar.* -C ../deb-root && cd .. && rm -rf deb")
         if as_build_user(cmd, work, env, log) != 0:
+            raise BuildError("unpack")
+    elif archive.endswith(".zip"):
+        if as_build_user(f"python3 -I -m zipfile -e '{archive}' zipout", work, env, log) != 0:
+            raise BuildError("unpack")
+        z = os.path.join(work, "zipout")
+        tops = os.listdir(z)
+        src = os.path.join(z, tops[0]) if len(tops) == 1 and os.path.isdir(os.path.join(z, tops[0])) else z
+    elif archive.endswith((".ttf", ".otf", ".ttc")):
+        # a single font file: the build starts in a folder holding just that file
+        src = os.path.join(work, "file")
+        if as_build_user(f"mkdir file && cp '{archive}' file/", work, env, log) != 0:
             raise BuildError("unpack")
     else:
         if as_build_user(f"tar -xf '{archive}'", work, env, log) != 0:
@@ -1322,7 +1333,8 @@ def cmd_fill_hashes(args):
     if missing:
         die(f"no recipe for: {', '.join(sorted(missing))}")
     todo = [(n, f, r) for n, (f, r) in sorted(found.items())
-            if r.get("md5") and r.get("source") and (args.force or not r.get("sha256"))]
+            if (r.get("md5") or r.get("pin") == "https") and r.get("source")
+            and (args.force or not r.get("sha256"))]
     ptodo = [(n, f, r) for n, (f, r) in sorted(found.items())
              if any(args.force or not pt.get("sha256") for pt in r.get("patch", []))]
     if not todo and not ptodo:
@@ -1335,11 +1347,29 @@ def cmd_fill_hashes(args):
         archive = os.path.join(SRC_DIR, os.path.basename(urllib.parse.urlparse(url).path))
         print(f"{dim(f'[{i}/{len(todo)}]')} {cyan(name)} {r['version']}")
         try:
+            if not r.get("md5") and os.path.exists(archive):
+                os.remove(archive)        # pinning with no book md5: always from a fresh download
             if not os.path.exists(archive):
                 download(url, archive)
         except Exception as e:
             bad.append((name, f"download failed: {e}"))
             print(red(f"   download failed: {e}"))
+            continue
+        if not r.get("md5"):
+            # pin = "https": no book md5 exists (fonts and other non-book files). The sha256 is
+            # taken from an HTTPS download from the project's own site and pinned from then on.
+            if not url.startswith("https://"):
+                bad.append((name, "pin = https needs an https:// source")); continue
+            sha = file_hash(archive, "sha256")
+            for t in [path] + [os.path.join(d, os.path.basename(path)) for d in args.repo]:
+                if os.path.exists(t):
+                    text = open(t).read()
+                    if SHA_LINE.search(text):
+                        text = SHA_LINE.sub(f'sha256 = "{sha}"', text, count=1)
+                        with open(t, "w") as fh:
+                            fh.write(text)
+            good += 1
+            print(f"   {yellow('pinned over HTTPS (there is no book md5 for it)')}  sha256 {dim(sha)}")
             continue
         md5 = file_hash(archive, "md5")
         if md5 != r["md5"].lower():
@@ -1376,6 +1406,8 @@ def cmd_fill_hashes(args):
             if not url.startswith("https://"):
                 bad.append((name, f"patch {fname}: not an https URL")); continue
             try:
+                if not pt.get("md5") and os.path.exists(cached):
+                    os.remove(cached)     # pinning with no md5: always from a fresh download
                 if not os.path.exists(cached):
                     download(url, cached)
             except Exception as e:

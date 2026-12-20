@@ -1,0 +1,27 @@
+name = "fonts-silkscreen"
+title = "Silkscreen (the NULLOS wordmark font)"
+version = "2.0"
+type = "source"
+source = "https://github.com/google/fonts/raw/main/ofl/silkscreen/Silkscreen-Regular.ttf"
+# fonts have no book md5: pinned from an HTTPS download from the project's own GitHub
+pin = "https"
+sha256 = ""
+depends = ["fontconfig"]
+
+[build]
+make = ""
+install = '''d=$DESTDIR/usr/share/fonts/silkscreen && install -dm755 $d &&
+install -m644 Silkscreen-Regular.ttf $d/ && install -m644 $PATCHES/Silkscreen-Bold.ttf $d/ &&
+install -Dm644 $PATCHES/OFL.txt $DESTDIR/usr/share/licenses/fonts-silkscreen/OFL.txt'''
+
+[scripts]
+post_install = "fc-cache -f >/dev/null 2>&1 || true"
+
+# not patches: the Bold weight and the license, from the same Google Fonts folder
+[[patch]]
+url = "https://github.com/google/fonts/raw/main/ofl/silkscreen/Silkscreen-Bold.ttf"
+sha256 = ""
+
+[[patch]]
+url = "https://github.com/google/fonts/raw/main/ofl/silkscreen/OFL.txt"
+sha256 = ""
