@@ -893,6 +893,7 @@ def install_app(con, name, recipe, reason, args, position, keep_reason=False):
     for gone in old_extras - {p for p, _, _ in extras}:     # e.g. a menu entry the new recipe dropped
         with contextlib.suppress(FileNotFoundError):
             os.remove(on_target(gone))
+    os.sync()       # files on disk before the app counts as installed
     con.execute("INSERT INTO app_revisions VALUES (?,?,?,?)", (name, rev, version, now()))
     con.execute("INSERT OR REPLACE INTO packages (name, version, installed_at, source, reason, kind) "
                 "VALUES (?,?,?,?,?,?)", (name, version, now(), "null", reason, "app"))
@@ -1080,6 +1081,7 @@ def install_one(con, name, recipe, reason, args, position, keep_reason=False):
     prev = con.execute("SELECT reason FROM packages WHERE name=?", (name,)).fetchone()
     if prev and prev["reason"] and (keep_reason or prev["reason"] == "requested"):
         reason = prev["reason"]                         # upgrades keep it; never demote a request
+    os.sync()       # files on disk before the package counts as installed (a power cut emptied NSS)
     con.execute("INSERT OR REPLACE INTO packages (name, version, installed_at, source, reason) "
                 "VALUES (?,?,?,?,?)", (name, version, now(), "null", reason))
     con.commit()
