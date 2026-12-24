@@ -3,7 +3,7 @@ version = "2.5.1"
 type = "source"
 source = "https://gitlab.freedesktop.org/xdg/shared-mime-info/-/archive/{version}/shared-mime-info-{version}.tar.gz"
 md5 = "5f8baa7bac254ea9e65782f754a2880b"        # from the BLFS 13.1 book
-sha256 = "6fe2be256bce95b504c8fa2ce6862d74"   # GitLab regenerates archives, so this file's md5 differs from the book's; its contents were
+sha256 = "b75b420da9b0be9a3d99b1bee6ed87957b56ab54583ac1a97fbd0dc98ddddb25"   # GitLab regenerates archives, so this file's md5 differs from the book's; its contents were
 #   compared file by file with git tag 2.5.1 (commit fd8ab89) and are identical
 depends = ["glib", "libxml2"]
 
