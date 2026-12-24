@@ -1,0 +1,15 @@
+name = "xcb-util-image"
+version = "0.4.1"
+type = "source"
+source = "https://xorg.freedesktop.org/archive/individual/lib/xcb-util-image-{version}.tar.xz"
+md5 = "a67bfac2eff696170259ef1f5ce1b611"        # from the BLFS 13.1 book
+sha256 = "ccad8ee5dadb1271fd4727ad14d9bd77a64e505608766c4e98267d9aede40d3d"   # checked against the book md5 before pinning
+depends = ["xcb-util"]
+
+[build]
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "xcb-util-image"

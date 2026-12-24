@@ -1,0 +1,15 @@
+name = "xcb-util-wm"
+version = "0.4.2"
+type = "source"
+source = "https://xorg.freedesktop.org/archive/individual/lib/xcb-util-wm-{version}.tar.xz"
+md5 = "581b3a092e3c0c1b4de6416d90b969c3"        # from the BLFS 13.1 book
+sha256 = "62c34e21d06264687faea7edbf63632c9f04d55e72114aa4a57bb95e4f888a0b"   # checked against the book md5 before pinning
+depends = ["xcb-util"]
+
+[build]
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "xcb-util-wm"

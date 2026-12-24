@@ -1,0 +1,17 @@
+name = "harfbuzz"
+version = "14.3.1"
+type = "source"
+source = "https://github.com/harfbuzz/harfbuzz/releases/download/{version}/harfbuzz-{version}.tar.xz"
+md5 = "4baccda978c92e5f27702ed8b3ceefa7"        # from the BLFS 13.1 book
+sha256 = "9dae9538aae2ffdf70cec31f2c27bf68e2aaeeae3112688467697d5faf6194f7"   # checked against the book md5 before pinning
+depends = ["freetype", "glib"]
+
+[build]
+# graphite2 off: only TeX Live and LibreOffice's own builds need it
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D graphite2=disabled -D tests=disabled'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "harfbuzz"

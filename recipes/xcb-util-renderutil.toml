@@ -1,0 +1,15 @@
+name = "xcb-util-renderutil"
+version = "0.3.10"
+type = "source"
+source = "https://xorg.freedesktop.org/archive/individual/lib/xcb-util-renderutil-{version}.tar.xz"
+md5 = "193b890e2a89a53c31e2ece3afcbd55f"        # from the BLFS 13.1 book
+sha256 = "3e15d4f0e22d8ddbfbb9f5d77db43eacd7a304029bf25a6166cc63caa96d04ba"   # checked against the book md5 before pinning
+depends = ["xcb-util"]
+
+[build]
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "xcb-util-renderutil"

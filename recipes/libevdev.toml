@@ -1,0 +1,16 @@
+name = "libevdev"
+version = "1.13.6"
+type = "source"
+source = "https://www.freedesktop.org/software/libevdev/libevdev-{version}.tar.xz"
+md5 = "4202ff132e3efe95fe9ca2c4f8f119f7"        # from the BLFS 13.1 book
+sha256 = "73f215eccbd8233f414737ac06bca2687e67c44b97d2d7576091aa9718551110"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D documentation=disabled -D tests=disabled'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "libevdev"

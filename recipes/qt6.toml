@@ -1,0 +1,20 @@
+name = "qt6"
+title = "Qt 6 (base, Wayland, declarative, tools, svg, multimedia, ... without WebEngine and Qt3D)"
+version = "6.11.2"
+type = "source"
+source = "https://download.qt.io/archive/qt/6.11/6.11.2/single/qt-everywhere-src-{version}.tar.xz"
+md5 = "669c1f3a41c37fdda389094882044d7a"        # from the BLFS 13.1 book
+sha256 = "6dcfbca271d76a6502741a2c0dc6fc98ef7dd0b7b4cfd0abcebb285a86a26f33"   # checked against the book md5 before pinning
+depends = ["xorg-libs", "libxkbcommon", "xcb-util", "xcb-util-image", "xcb-util-keysyms", "xcb-util-renderutil", "xcb-util-wm", "xcb-util-cursor", "double-conversion", "harfbuzz", "icu", "libjpeg-turbo", "libpng", "tiff", "libwebp", "libinput", "mtdev", "mesa", "wayland", "glib", "alsa-lib", "cmake"]
+
+[build]
+# The book's build, installed into /usr (Arch's layout) instead of /opt/qt6, so nothing
+# needs PATH / PKG_CONFIG_PATH / ld.so.conf changes. Same modules removed as the book.
+prepare = '''rm -rf qtwebengine qt3d qtquick3dphysics qtopcua'''
+configure = '''./configure -prefix /usr -archdatadir /usr/lib/qt6 -datadir /usr/share/qt6 -headerdir /usr/include/qt6 -libexecdir /usr/lib/qt6/libexec -docdir /usr/share/doc/qt6 -examplesdir /usr/share/doc/qt6/examples -sysconfdir /etc/xdg -release -dbus-linked -openssl-linked -system-sqlite -nomake examples -no-rpath -no-sbom -journald'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install &&
+find $DESTDIR/usr -name '*.prl' -exec sed -i -e '/^QMAKE_PRL_BUILD_DIR/d' {} \;'''
+
+[upstream]
+anitya_name = "qt"

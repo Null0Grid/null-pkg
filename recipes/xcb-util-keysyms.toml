@@ -1,0 +1,15 @@
+name = "xcb-util-keysyms"
+version = "0.4.1"
+type = "source"
+source = "https://xorg.freedesktop.org/archive/individual/lib/xcb-util-keysyms-{version}.tar.xz"
+md5 = "fbdc05f86f72f287ed71b162f1a9725a"        # from the BLFS 13.1 book
+sha256 = "7c260a5294412aed429df1da2f8afd3bd07b7cba3fec772fba15a613a6d5c638"   # checked against the book md5 before pinning
+depends = ["xcb-util"]
+
+[build]
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "xcb-util-keysyms"

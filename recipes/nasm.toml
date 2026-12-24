@@ -1,0 +1,16 @@
+name = "nasm"
+title = "NASM assembler (fast image and video code)"
+version = "3.02"
+type = "source"
+source = "https://www.nasm.us/pub/nasm/releasebuilds/{version}/nasm-{version}.tar.xz"
+md5 = "31ba022fff8de3065b5bc5ad5559188c"        # from the BLFS 13.1 book
+sha256 = "87336eba53b4acfe917424ab5d500d2b0054d9f5148d35c2273ccf2cfb712f0d"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+configure = '''./configure --prefix=/usr'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "nasm"
