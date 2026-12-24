@@ -5,7 +5,7 @@ type = "source"
 source = "https://github.com/googlefonts/noto-emoji/raw/v{version}/fonts/NotoColorEmoji.ttf"
 # fonts have no book md5: pinned from an HTTPS download from the project's own GitHub
 pin = "https"
-sha256 = ""
+sha256 = "72a635cb3d2f3524c51620cdde406b217204e8a6a06c6a096ff8ed4b5fd6e27b"   # pinned over HTTPS on nullos (no book md5)
 depends = ["fontconfig"]
 
 [build]
@@ -22,4 +22,4 @@ github = "googlefonts/noto-emoji"
 # not a patch: the font's license file, from the same tag
 [[patch]]
 url = "https://github.com/googlefonts/noto-emoji/raw/v2.051/fonts/LICENSE"
-sha256 = ""
+sha256 = "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2"   # pinned over HTTPS on nullos
