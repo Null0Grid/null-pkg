@@ -9,8 +9,17 @@ depends = ["xorg-libs", "libxkbcommon", "xcb-util", "xcb-util-image", "xcb-util-
 
 [build]
 # The book's build, installed into /usr (Arch's layout) instead of /opt/qt6, so nothing
-# needs PATH / PKG_CONFIG_PATH / ld.so.conf changes. Same modules removed as the book.
-prepare = '''rm -rf qtwebengine qt3d qtquick3dphysics qtopcua'''
+# needs PATH / PKG_CONFIG_PATH / ld.so.conf changes.
+# Modules: the book drops WebEngine, Qt3D, Quick3D Physics and OPC UA. We also drop the
+# modules KDE Plasma / Frameworks don't use - the full build passed 34 GB and ran out of
+# disk. Kept: base, declarative, tools, wayland, svg, multimedia, 5compat, imageformats,
+# shadertools, virtualkeyboard, connectivity, positioning, sensors, speech, networkauth,
+# websockets, webchannel, translations.
+prepare = '''rm -rf qtwebengine qt3d qtquick3dphysics qtopcua \
+  qtquick3d qtcharts qtdatavis3d qtgraphs qtlocation qtlottie qtgrpc qtremoteobjects \
+  qtserialbus qtserialport qtcoap qtmqtt qthttpserver qtopenapi qtquickeffectmaker \
+  qtcanvaspainter qttasktree qtactiveqt qtwebview qtscxml qtquicktimeline \
+  qtlanguageserver qtdoc'''
 configure = '''./configure -prefix /usr -archdatadir /usr/lib/qt6 -datadir /usr/share/qt6 -headerdir /usr/include/qt6 -libexecdir /usr/lib/qt6/libexec -docdir /usr/share/doc/qt6 -examplesdir /usr/share/doc/qt6/examples -sysconfdir /etc/xdg -release -dbus-linked -openssl-linked -system-sqlite -nomake examples -no-rpath -no-sbom -journald'''
 make = '''ninja'''
 install = '''DESTDIR=$DESTDIR ninja install &&
