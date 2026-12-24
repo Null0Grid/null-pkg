@@ -1,0 +1,24 @@
+name = "ffmpeg"
+title = "FFmpeg (video, picture and sound tools)"
+version = "9.0.1"
+type = "source"
+source = "https://ffmpeg.org/releases/ffmpeg-{version}.tar.xz"
+md5 = "3ed2aab5ce5d18a3c5e0d22d8ca3fadb"        # from the BLFS 13.1 book
+sha256 = "cf38e0e28c7e5605942c4a77755349b0145804a397af37eb1fb4c77cb237f635"   # checked against the book md5 before pinning
+depends = ["nasm", "openssl", "zlib"]
+
+# Lighter than the book: only FFmpeg's own decoders, so it needs no extra codec libraries.
+# That covers H.264, H.265, VP8, VP9, MPEG, GIF, PNG, JPEG and WebP. AV1 needs dav1d (add it later
+# with --enable-libdav1d), and there's no x264/x265 for making videos.
+[build]
+prepare = '''patch -Np1 -i $PATCHES/ffmpeg-9.0.1-chromium_method-1.patch'''
+configure = '''./configure --prefix=/usr --enable-gpl --enable-version3 --disable-static --enable-shared --disable-debug --disable-doc --enable-openssl --enable-zlib'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "ffmpeg"
+
+[[patch]]
+url = "https://www.linuxfromscratch.org/patches/blfs/13.1/ffmpeg-9.0.1-chromium_method-1.patch"
+sha256 = "ba75bed1121425b15b485c0af10673900ab9df48d86e64a706aff3ef94f2e139"

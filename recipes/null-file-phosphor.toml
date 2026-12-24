@@ -1,0 +1,13 @@
+name = "null-file-phosphor"
+title = "Null File Phosphor (the terminal file manager)"
+version = "0.1.0"
+type = "source"
+source = "https://github.com/Null0Grid/null-file/releases/download/phosphor-{version}/null-file-phosphor-{version}.tar.gz"
+sha256 = "8e0d7c9bd44194e7426a93fc5d8660882aab41e73dec743c0cebf497134b764e"
+depends = ["python", "ffmpeg"]     # ffmpeg is for pictures and video
+
+[build]
+make = ""
+install = '''PREFIX=/usr ./install.sh'''
+
+# no [upstream]: null-file's latest GitHub release is always Null File Neon's version
