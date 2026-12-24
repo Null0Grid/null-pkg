@@ -1,0 +1,17 @@
+name = "kwidgetsaddons"
+version = "6.29.0"
+type = "source"
+source = "https://download.kde.org/stable/frameworks/6.29/kwidgetsaddons-{version}.tar.xz"
+md5 = "ced1d43c0ca814defbca2a91ed700fcc"        # from the BLFS 13.1 book
+sha256 = "76285d03cdc06f0647afbbc89f31ab5aa766cbc3c6eb177e3f8a0441444e3068"   # checked against the book md5 before pinning
+depends = ["kplotting"]
+
+[build]
+# KDE Frameworks 6.29, the book's loop for one framework, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D BUILD_PYTHON_BINDINGS=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "kwidgetsaddons"

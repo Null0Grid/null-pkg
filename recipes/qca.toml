@@ -1,0 +1,21 @@
+name = "qca"
+version = "2.3.10"
+type = "source"
+source = "https://download.kde.org/stable/qca/{version}/qca-{version}.tar.xz"
+md5 = "c3ed3262c83c43bdeb610836769b1534"        # from the BLFS 13.1 book
+sha256 = "1c5b722da93d559365719226bb121c726ec3c0dc4c67dea34f1e50e4e0d14a02"   # checked against the book md5 before pinning
+depends = ["qt6", "cmake"]
+
+[build]
+prepare = '''patch -Np1 -i $PATCHES/qca-2.3.10-openssl4_fixes-1.patch && sed -i 's@cert.pem@certs/ca-bundle.crt@' CMakeLists.txt'''
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D QT6=ON -D QCA_INSTALL_IN_QT_PREFIX=ON -D QCA_MAN_INSTALL_DIR:PATH=/usr/share/man ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "qca"
+
+[[patch]]
+url = "https://www.linuxfromscratch.org/patches/blfs/13.1/qca-2.3.10-openssl4_fixes-1.patch"
+sha256 = "0c5c9d69f30db77d7d786e48e553dc569afc33c24b5fa856778315728f11828b"   # pinned from linuxfromscratch.org (the book lists no md5 for it), reviewed

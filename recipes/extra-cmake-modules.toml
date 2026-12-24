@@ -1,0 +1,19 @@
+name = "extra-cmake-modules"
+title = "Extra CMake Modules (KDE's build helpers)"
+version = "6.29.0"
+type = "source"
+source = "https://download.kde.org/stable/frameworks/6.29/extra-cmake-modules-{version}.tar.xz"
+md5 = "b3795f9b843a58746ca5461713c088d8"        # from the BLFS 13.1 book
+sha256 = "aaf2542edd5c5af9ea56a46468892d38a7978af65f0f3518379fa8ce66cad2b8"   # checked against the book md5 before pinning
+depends = ["cmake", "qt6"]
+
+[build]
+prepare = '''sed -i '/"lib64"/s/64//' kde-modules/KDEInstallDirsCommon.cmake &&
+sed -e '/PACKAGE_INIT/i set(SAVE_PACKAGE_PREFIX_DIR "${PACKAGE_PREFIX_DIR}")' -e '/^include/a set(PACKAGE_PREFIX_DIR "${SAVE_PACKAGE_PREFIX_DIR}")' -i ECMConfig.cmake.in'''
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D BUILD_WITH_QT6=ON -D DOC_INSTALL_DIR=/usr/share/doc/extra-cmake-modules-6.29.0 ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "extra-cmake-modules"

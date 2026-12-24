@@ -1,0 +1,17 @@
+name = "kfilemetadata"
+version = "6.29.0"
+type = "source"
+source = "https://download.kde.org/stable/frameworks/6.29/kfilemetadata-{version}.tar.xz"
+md5 = "77f3350bffaa76b4a73b10912c5ac183"        # from the BLFS 13.1 book
+sha256 = "c8a4bbbb3e6876caa9357a151afbd66e06336f7a4a27b54a94497cf4cafa96ac"   # checked against the book md5 before pinning
+depends = ["bluez-qt"]
+
+[build]
+# KDE Frameworks 6.29, the book's loop for one framework, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D BUILD_PYTHON_BINDINGS=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "kfilemetadata"

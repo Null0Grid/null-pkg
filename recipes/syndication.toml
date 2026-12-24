@@ -1,0 +1,17 @@
+name = "syndication"
+version = "6.29.0"
+type = "source"
+source = "https://download.kde.org/stable/frameworks/6.29/syndication-{version}.tar.xz"
+md5 = "b3d793178f7c51b5b5cec6ef5c47c186"        # from the BLFS 13.1 book
+sha256 = "f5a00d13eaf0401e9e4f3ffccda4876e2bcf84fb8dc2613a5d087971b377df1f"   # checked against the book md5 before pinning
+depends = ["kcmutils"]
+
+[build]
+# KDE Frameworks 6.29, the book's loop for one framework, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D BUILD_PYTHON_BINDINGS=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "syndication"

@@ -1,0 +1,17 @@
+name = "krunner"
+version = "6.29.0"
+type = "source"
+source = "https://download.kde.org/stable/frameworks/6.29/krunner-{version}.tar.xz"
+md5 = "1ac31cccd071ea20a3a01fbc5c328ffc"        # from the BLFS 13.1 book
+sha256 = "163129f8d3e768cd531d21277c7a643600634eb01a5ea275a9170cdef51ac125"   # checked against the book md5 before pinning
+depends = ["baloo"]
+
+[build]
+# KDE Frameworks 6.29, the book's loop for one framework, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D BUILD_PYTHON_BINDINGS=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "krunner"

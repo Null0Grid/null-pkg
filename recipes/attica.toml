@@ -1,0 +1,17 @@
+name = "attica"
+version = "6.29.0"
+type = "source"
+source = "https://download.kde.org/stable/frameworks/6.29/attica-{version}.tar.xz"
+md5 = "04136d69a5f340514fad6352629adb28"        # from the BLFS 13.1 book
+sha256 = "b980fc74c3657efb840322ef35956c0caec07d9efa576cd52d86488937dcc815"   # checked against the book md5 before pinning
+depends = ["extra-cmake-modules", "plasma-wayland-protocols", "breeze-icons", "oxygen-icons", "docbook-xml", "docbook-xsl-nons", "libxslt", "libcanberra", "libdmtx", "libgcrypt", "libical", "libsecret", "lmdb", "qca", "libqrencode", "pyyaml", "shared-mime-info", "perl-uri", "polkit-qt", "zxing-cpp", "networkmanager", "bluez", "vulkan-loader", "udisks", "upower"]
+
+[build]
+# KDE Frameworks 6.29, the book's loop for one framework, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D BUILD_PYTHON_BINDINGS=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "attica"

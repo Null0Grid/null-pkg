@@ -1,0 +1,17 @@
+name = "frameworkintegration"
+version = "6.29.0"
+type = "source"
+source = "https://download.kde.org/stable/frameworks/6.29/frameworkintegration-{version}.tar.xz"
+md5 = "233ebeb1da81ad27819f61aa6adb3b3b"        # from the BLFS 13.1 book
+sha256 = "be01225efe9063e4c4a23dae47ebafed437f1cd06d73ab2de77dfb99e35785b8"   # checked against the book md5 before pinning
+depends = ["knewstuff"]
+
+[build]
+# KDE Frameworks 6.29, the book's loop for one framework, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D BUILD_PYTHON_BINDINGS=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "frameworkintegration"

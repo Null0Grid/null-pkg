@@ -1,0 +1,16 @@
+name = "polkit-qt"
+version = "0.201.1"
+type = "source"
+source = "https://download.kde.org/stable/polkit-qt-1/polkit-qt-1-{version}.tar.xz"
+md5 = "0b255fb033de543c3010ebec33f4d233"        # from the BLFS 13.1 book
+sha256 = "95d8e2cae530c546d9437459deb8a1bea38d572f0f9772cc2860dc143637f256"   # checked against the book md5 before pinning
+depends = ["polkit", "qt6", "cmake"]
+
+[build]
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D QT_MAJOR_VERSION=6 -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "polkit-qt"

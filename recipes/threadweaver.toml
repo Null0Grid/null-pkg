@@ -1,0 +1,17 @@
+name = "threadweaver"
+version = "6.29.0"
+type = "source"
+source = "https://download.kde.org/stable/frameworks/6.29/threadweaver-{version}.tar.xz"
+md5 = "3e14a2b5cb689cc9583f4d9838e2c1e2"        # from the BLFS 13.1 book
+sha256 = "0d61797f9400acea7c94a0998e21954685f2de0b2c57760b85186560819fd5cc"   # checked against the book md5 before pinning
+depends = ["sonnet"]
+
+[build]
+# KDE Frameworks 6.29, the book's loop for one framework, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D BUILD_PYTHON_BINDINGS=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "threadweaver"

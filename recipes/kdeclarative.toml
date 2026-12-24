@@ -1,0 +1,17 @@
+name = "kdeclarative"
+version = "6.29.0"
+type = "source"
+source = "https://download.kde.org/stable/frameworks/6.29/kdeclarative-{version}.tar.xz"
+md5 = "eb444e38b4fd327c22d34486f21b42b6"        # from the BLFS 13.1 book
+sha256 = "2051e7a9c357106617ae0c666d2c4331c59f3b07b54a55a1063e7af705d82100"   # checked against the book md5 before pinning
+depends = ["kio"]
+
+[build]
+# KDE Frameworks 6.29, the book's loop for one framework, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D BUILD_PYTHON_BINDINGS=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "kdeclarative"

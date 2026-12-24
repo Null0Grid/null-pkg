@@ -1,0 +1,17 @@
+name = "kirigami"
+version = "6.29.0"
+type = "source"
+source = "https://download.kde.org/stable/frameworks/6.29/kirigami-{version}.tar.xz"
+md5 = "e3ea9add856c983ae55a5e88675f5cd9"        # from the BLFS 13.1 book
+sha256 = "ec5943b4d7efdc18c506ea0db543acdcd5313452615c66d72a1d5ff8d428296a"   # checked against the book md5 before pinning
+depends = ["kdeclarative"]
+
+[build]
+# KDE Frameworks 6.29, the book's loop for one framework, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D BUILD_PYTHON_BINDINGS=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "kirigami"

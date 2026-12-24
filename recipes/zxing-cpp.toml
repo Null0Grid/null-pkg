@@ -1,0 +1,16 @@
+name = "zxing-cpp"
+version = "3.1.1"
+type = "source"
+source = "https://github.com/zxing-cpp/zxing-cpp/releases/download/v{version}/zxing-cpp-{version}.tar.gz"
+md5 = "40092c87b4a87b2f46a54d1371866966"        # from the BLFS 13.1 book
+sha256 = "c3c02c29c0b519de7bd4e25b376e606e87f0761befd1282815642a2246613d14"   # checked against the book md5 before pinning
+depends = ["cmake"]
+
+[build]
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D ZXING_C_API=OFF -D ZXING_EXAMPLES=OFF -D ZXING_WRITERS=BOTH -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "zxing-cpp"

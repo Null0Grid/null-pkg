@@ -1,0 +1,17 @@
+name = "oxygen-icons"
+version = "6.29.0"
+type = "source"
+source = "https://download.kde.org/stable/frameworks/6.29/oxygen-icons-{version}.tar.xz"
+md5 = "cd2fc88992a0da5b7b9bd16288e2f36f"        # from the BLFS 13.1 book
+sha256 = "3d365f052087de1b5f870a4ecee083a6eb6e5f9174925152331110025113367a"   # checked against the book md5 before pinning
+depends = ["extra-cmake-modules", "qt6"]
+
+[build]
+prepare = '''sed -i '/( oxygen/ s/)/scalable )/' CMakeLists.txt'''
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "oxygen-icons"

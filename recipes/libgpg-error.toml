@@ -1,0 +1,15 @@
+name = "libgpg-error"
+version = "1.61"
+type = "source"
+source = "https://www.gnupg.org/ftp/gcrypt/libgpg-error/libgpg-error-{version}.tar.bz2"
+md5 = "c89a8c6825cb64c527d5c1c0fb36f245"        # from the BLFS 13.1 book
+sha256 = "7a85413f2bc354f4f8aa832b718af122e48965e9e0eb9012ee659c13c6385c93"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+configure = '''./configure --prefix=/usr --sysconfdir=/etc'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "libgpg-error"

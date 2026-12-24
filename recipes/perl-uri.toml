@@ -1,0 +1,15 @@
+name = "perl-uri"
+version = "5.35"
+type = "source"
+source = "https://www.cpan.org/authors/id/O/OA/OALDERS/URI-{version}.tar.gz"
+md5 = "77df061af47e25e3c53d18bd2d562ad8"        # from the BLFS 13.1 book
+sha256 = "89648964ce5ae006726951f42f718576fbefe9e98a41bd2212d57386163092d2"   # checked against the book md5 before pinning
+depends = ["perl-mime-base32"]
+
+[build]
+configure = '''perl Makefile.PL'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install && find $DESTDIR -name perllocal.pod -delete'''
+
+[upstream]
+anitya_name = "perl-URI"

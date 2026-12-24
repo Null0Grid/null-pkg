@@ -1,0 +1,20 @@
+name = "shared-mime-info"
+version = "2.5.1"
+type = "source"
+source = "https://gitlab.freedesktop.org/xdg/shared-mime-info/-/archive/{version}/shared-mime-info-{version}.tar.gz"
+md5 = "5f8baa7bac254ea9e65782f754a2880b"        # from the BLFS 13.1 book
+sha256 = "6fe2be256bce95b504c8fa2ce6862d74"   # GitLab regenerates archives, so this file's md5 differs from the book's; its contents were
+#   compared file by file with git tag 2.5.1 (commit fd8ab89) and are identical
+depends = ["glib", "libxml2"]
+
+[build]
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D update-mimedb=false -D build-tests=false -D build-spec=false'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[scripts]
+post_install = '''update-mime-database "$NULL_ROOT/usr/share/mime" || true'''
+
+[upstream]
+anitya_name = "shared-mime-info"

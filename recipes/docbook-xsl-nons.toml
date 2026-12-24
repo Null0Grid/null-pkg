@@ -1,0 +1,29 @@
+name = "docbook-xsl-nons"
+version = "1.79.2"
+type = "source"
+source = "https://github.com/docbook/xslt10-stylesheets/releases/download/release/{version}/docbook-xsl-nons-{version}.tar.bz2"
+md5 = "2666d1488d6ced1551d15f31d7ed8c38"        # from the BLFS 13.1 book
+sha256 = "2666d1488d6ced1551d15f31d7ed8c38"   # checked against the book md5 before pinning
+depends = ["libxml2"]
+
+[build]
+prepare = '''patch -Np1 -i $PATCHES/docbook-xsl-nons-1.79.2-stack_fix-1.patch'''
+make = ""
+install = '''d=$DESTDIR/usr/share/xml/docbook/xsl-stylesheets-nons-1.79.2 && install -m755 -d $d &&
+cp -R VERSION assembly common eclipse epub epub3 extensions fo highlighting html htmlhelp images javahelp lib manpages params profiling roundtrip slides template tests tools webhelp website xhtml xhtml-1_1 xhtml5 $d &&
+ln -sf VERSION $d/VERSION.xsl &&
+install -m644 -D README $DESTDIR/usr/share/doc/docbook-xsl-nons-1.79.2/README.txt &&
+install -m644 RELEASE-NOTES* NEWS* $DESTDIR/usr/share/doc/docbook-xsl-nons-1.79.2'''
+
+[scripts]
+post_install = '''c="$NULL_ROOT/etc/xml/catalog"; install -d -m755 "$NULL_ROOT/etc/xml"; [ -e "$c" ] || xmlcatalog --noout --create "$c"
+for uri in http://cdn.docbook.org/release/xsl-nons/1.79.2 https://cdn.docbook.org/release/xsl-nons/1.79.2 http://cdn.docbook.org/release/xsl-nons/current https://cdn.docbook.org/release/xsl-nons/current http://docbook.sourceforge.net/release/xsl/current; do
+  for rw in System URI; do xmlcatalog --noout --add "rewrite$rw" "$uri" "/usr/share/xml/docbook/xsl-stylesheets-nons-1.79.2" "$c"; done
+done; true'''
+
+[upstream]
+anitya_name = "docbook-xsl"
+
+[[patch]]
+url = "https://www.linuxfromscratch.org/patches/blfs/13.1/docbook-xsl-nons-1.79.2-stack_fix-1.patch"
+sha256 = "a92c39715c54949ba9369add1809527b8f155b7e2a2b2e30cb4b39ee715f2e30"   # pinned from linuxfromscratch.org (the book lists no md5 for it), reviewed

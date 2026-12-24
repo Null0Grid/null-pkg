@@ -1,0 +1,17 @@
+name = "kcodecs"
+version = "6.29.0"
+type = "source"
+source = "https://download.kde.org/stable/frameworks/6.29/kcodecs-{version}.tar.xz"
+md5 = "03a439a6c3d78eebd5484cf69c5c41a3"        # from the BLFS 13.1 book
+sha256 = "0480fc5319346b0e24c6e363abce883a889735a7b71ad56d75eae2f7ae553d99"   # checked against the book md5 before pinning
+depends = ["karchive"]
+
+[build]
+# KDE Frameworks 6.29, the book's loop for one framework, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D BUILD_PYTHON_BINDINGS=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "kcodecs"

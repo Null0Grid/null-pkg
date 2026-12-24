@@ -1,0 +1,17 @@
+name = "purpose"
+version = "6.29.0"
+type = "source"
+source = "https://download.kde.org/stable/frameworks/6.29/purpose-{version}.tar.xz"
+md5 = "c69b4b08b3ef3bffe0feceece70ed5e3"        # from the BLFS 13.1 book
+sha256 = "743445e6a1b3aee156aec6e84ac8d36161124784f9e5730b69b868fdd6fb79c2"   # checked against the book md5 before pinning
+depends = ["kholidays"]
+
+[build]
+# KDE Frameworks 6.29, the book's loop for one framework, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D BUILD_PYTHON_BINDINGS=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "purpose"

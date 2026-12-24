@@ -1,0 +1,17 @@
+name = "ksvg"
+version = "6.29.0"
+type = "source"
+source = "https://download.kde.org/stable/frameworks/6.29/ksvg-{version}.tar.xz"
+md5 = "8ae0ac197fffbc36dc1fba0634d3b0c9"        # from the BLFS 13.1 book
+sha256 = "1c9cf9e9d286c1682cecba41d2a44898009da3d01d54c3403c40c4868d8c19dc"   # checked against the book md5 before pinning
+depends = ["kstatusnotifieritem"]
+
+[build]
+# KDE Frameworks 6.29, the book's loop for one framework, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D BUILD_PYTHON_BINDINGS=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "ksvg"

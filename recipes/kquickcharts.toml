@@ -1,0 +1,17 @@
+name = "kquickcharts"
+version = "6.29.0"
+type = "source"
+source = "https://download.kde.org/stable/frameworks/6.29/kquickcharts-{version}.tar.xz"
+md5 = "b7c39a611d24d8083014dfbb69c41d99"        # from the BLFS 13.1 book
+sha256 = "a72a2188605ad765b0f3dd5aae2c9c8863fa0b27a0010a0a7756f92cff53d380"   # checked against the book md5 before pinning
+depends = ["kcalendarcore"]
+
+[build]
+# KDE Frameworks 6.29, the book's loop for one framework, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D BUILD_PYTHON_BINDINGS=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "kquickcharts"

@@ -1,0 +1,17 @@
+name = "knewstuff"
+version = "6.29.0"
+type = "source"
+source = "https://download.kde.org/stable/frameworks/6.29/knewstuff-{version}.tar.xz"
+md5 = "807986b129cdab88939191fc8c3f11d9"        # from the BLFS 13.1 book
+sha256 = "30e59a8f2c592177b255034c6320da9f3211377e97a8fdbe16be8bef3a356567"   # checked against the book md5 before pinning
+depends = ["syndication"]
+
+[build]
+# KDE Frameworks 6.29, the book's loop for one framework, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D BUILD_PYTHON_BINDINGS=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "knewstuff"

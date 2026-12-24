@@ -1,0 +1,17 @@
+name = "libdmtx"
+version = "0.7.8"
+type = "source"
+source = "https://github.com/dmtx/libdmtx/archive/v{version}/libdmtx-{version}.tar.gz"
+md5 = "2b4329190b65e2f8b23e4a329ec7d792"        # from the BLFS 13.1 book
+sha256 = "2394bf1d1d693a5a4ca3cfcc1bb28a4d878bdb831ea9ca8f3d5c995d274bdc39"   # checked against the book md5 before pinning
+depends = ["cmake"]
+
+[build]
+prepare = '''sed -i 's/3.5/3.10/' CMakeLists.txt'''
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "libdmtx"

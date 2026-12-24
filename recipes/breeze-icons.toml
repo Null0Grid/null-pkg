@@ -1,0 +1,16 @@
+name = "breeze-icons"
+version = "6.29.0"
+type = "source"
+source = "https://download.kde.org/stable/frameworks/6.29/breeze-icons-{version}.tar.xz"
+md5 = "04a8c3e8651fdf4dead94221a3451f93"        # from the BLFS 13.1 book
+sha256 = "2948a313ffe35895b846dde5a93302a1fcd587ad8dfb860b8757629209586fe4"   # checked against the book md5 before pinning
+depends = ["extra-cmake-modules", "qt6"]
+
+[build]
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D BUILD_TESTING=OFF -D WITH_ICON_GENERATION=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "breeze-icons"
