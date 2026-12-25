@@ -15,7 +15,7 @@ esac
 M=$(echo "$N" | tr 'A-Z' 'a-z')
 
 # 1. colors for every Qt/KDE window and the panel
-plasma-apply-colorscheme "Null$N" >/dev/null
+plasma-apply-colorscheme "Null$N" >/dev/null 2>&1
 
 # 2. fonts from the design: Space Grotesk for the UI, JetBrains Mono for fixed width
 kwriteconfig6 --file kdeglobals --group General --key font "Space Grotesk,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
@@ -36,9 +36,28 @@ kwriteconfig6 --file breezerc --group Common --key ShadowSize "$([ $on = true ] 
 kwriteconfig6 --file breezerc --group Common --key OutlineCloseButton "$([ $on = true ] && echo false || echo true)"
 dbus-send --session --type=method_call --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure 2>/dev/null || true
 
-# 5. Icons and wallpaper, once null-art is installed (checklist steps 39 and 40)
+# 5. The bar's own icons (start tile, Task View, All apps) in this mode's colors. Plasma
+#    doesn't recolor icons outside an icon theme, so a colored copy goes in your own folder.
+case "$N" in
+  Focus)    TXT="#e8ecf5"; HL="#00e5ff"; HLT="#0a0a0f" ;;
+  Fun)      TXT="#1d2b3a"; HL="#2a85c6"; HLT="#ffffff" ;;
+  Whiteout) TXT="#000000"; HL="#000000"; HLT="#ffffff" ;;
+esac
+MINE="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps"
+mkdir -p "$MINE"
+for i in nullos-start nullos-task-view nullos-allapps; do
+  [ -f "/usr/share/icons/hicolor/scalable/apps/$i.svg" ] || continue
+  sed -e "s/\.ColorScheme-Text{color:#[0-9a-fA-F]*}/.ColorScheme-Text{color:$TXT}/" \
+      -e "s/\.ColorScheme-Highlight{color:#[0-9a-fA-F]*}/.ColorScheme-Highlight{color:$HL}/" \
+      -e "s/\.ColorScheme-HighlightedText{color:#[0-9a-fA-F]*}/.ColorScheme-HighlightedText{color:$HLT}/" \
+      "/usr/share/icons/hicolor/scalable/apps/$i.svg" > "$MINE/$i.svg"
+done
+rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/icon-cache.kcache"
+
+# 6. Icons and wallpaper, once null-art is installed (checklist steps 39 and 40)
 ICONS="NullLine-$N"
-if [ -d "/usr/share/icons/$ICONS" ]; then
+[ -d "/usr/share/icons/$ICONS" ] || ICONS=$(kreadconfig6 --file kdeglobals --group Icons --key Theme --default breeze)
+if [ -n "$ICONS" ]; then
   for c in /usr/libexec/plasma-changeicons /usr/lib/plasma-changeicons; do [ -x "$c" ] && { "$c" "$ICONS" >/dev/null 2>&1 || true; break; }; done
 fi
 case "$N" in Focus) WP=Grid-Horizon ;; Fun) WP=Pastel-Horizon ;; Whiteout) WP=Mono-Horizon ;; esac
