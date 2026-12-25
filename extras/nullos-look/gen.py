@@ -63,7 +63,7 @@ term = {
 }
 for name,t in term.items():
     # see-through terminal with blur behind it, like Kali and the concept art; White stays solid
-    op = {"Dark": "0.82", "Color": "0.88"}.get(name, "1")
+    op = {"Dark": "0.65", "Color": "0.75"}.get(name, "1")
     blur = "true" if name != "White" else "false"
     L=[f"# nullos {name} mode terminal colors", "[General]", f"Description=Null {name}", f"Opacity={op}", f"Blur={blur}", "Wallpaper=", "",
        "[Background]", f"Color={rgb(t['bg'])}", "", "[BackgroundIntense]", f"Color={rgb(t['bg'])}", "", "[BackgroundFaint]", f"Color={rgb(t['bg'])}", "",
@@ -74,4 +74,4 @@ for name,t in term.items():
     open(f"konsole/Null {name}.profile","w").write("\n".join([
       "[Appearance]", f"ColorScheme=Null{name}", "Font=JetBrains Mono,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1", "",
       "[General]", "Command=/bin/zsh", f"Name=Null {name}", "Parent=FALLBACK/", "",
-      "[Scrolling]", "HistorySize=10000", ""]))
+      "[Scrolling]", "HistorySize=10000", "ScrollBarPosition=2", ""]))   # 2 = no scrollbar, like Kali

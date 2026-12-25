@@ -43,6 +43,12 @@ kwriteconfig6 --file kdeglobals --group General --key fixed "JetBrains Mono,10,-
 
 # 3. Konsole: new windows open with this mode's profile
 kwriteconfig6 --file konsolerc --group "Desktop Entry" --key DefaultProfile "Null $N.profile"
+# just glass and text, like Kali and the concept: no menu bar or toolbars (right-click >
+# Show Menubar, or Ctrl+Shift+M, brings the menus back)
+kwriteconfig6 --file konsolerc --group KonsoleWindow --key ShowMenuBarByDefault false
+kwriteconfig6 --file konsolerc --group MainWindow --group "Toolbar mainToolBar" --key Hidden true
+kwriteconfig6 --file konsolerc --group MainWindow --group "Toolbar sessionToolbar" --key Hidden true
+kwriteconfig6 --file konsolerc --group MainWindow --key MenuBar Disabled
 
 # 4. Effects: White has no blur, shadows or transparency; the other modes keep them
 if [ "$N" = White ]; then on=false; else on=true; fi
