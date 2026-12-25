@@ -2,6 +2,7 @@
 [General]
 Description=Null White
 Opacity=1
+Blur=false
 Wallpaper=
 
 [Background]

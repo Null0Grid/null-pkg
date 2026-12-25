@@ -1,7 +1,8 @@
 # nullos Color mode terminal colors
 [General]
 Description=Null Color
-Opacity=1
+Opacity=0.88
+Blur=true
 Wallpaper=
 
 [Background]

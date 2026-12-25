@@ -62,7 +62,10 @@ term = {
  "White": dict(bg="#ffffff", fg="#000000", c=["#000000"]*8, ci=["#000000"]*8),
 }
 for name,t in term.items():
-    L=[f"# nullos {name} mode terminal colors", "[General]", f"Description=Null {name}", "Opacity=1", "Wallpaper=", "",
+    # see-through terminal with blur behind it, like Kali and the concept art; White stays solid
+    op = {"Dark": "0.82", "Color": "0.88"}.get(name, "1")
+    blur = "true" if name != "White" else "false"
+    L=[f"# nullos {name} mode terminal colors", "[General]", f"Description=Null {name}", f"Opacity={op}", f"Blur={blur}", "Wallpaper=", "",
        "[Background]", f"Color={rgb(t['bg'])}", "", "[BackgroundIntense]", f"Color={rgb(t['bg'])}", "", "[BackgroundFaint]", f"Color={rgb(t['bg'])}", "",
        "[Foreground]", f"Color={rgb(t['fg'])}", "", "[ForegroundIntense]", f"Color={rgb(t['fg'])}", "Bold=true", "", "[ForegroundFaint]", f"Color={rgb(t['fg'])}", ""]
     for i in range(8):
