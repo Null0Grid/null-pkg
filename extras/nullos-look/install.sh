@@ -7,6 +7,10 @@ cd "$(dirname "$0")"
 [ "$(id -u)" -eq 0 ] || { echo "run with sudo" >&2; exit 1; }
 install -d /usr/share/color-schemes /usr/share/konsole
 install -m644 color-schemes/*.colors /usr/share/color-schemes/
+# the modes were renamed (Focus/Fun/Whiteout -> Dark/Color/White): drop the old files
+rm -f /usr/share/color-schemes/NullFocus.colors /usr/share/color-schemes/NullFun.colors /usr/share/color-schemes/NullWhiteout.colors
+rm -f /usr/share/konsole/NullFocus.colorscheme /usr/share/konsole/NullFun.colorscheme /usr/share/konsole/NullWhiteout.colorscheme
+rm -f "/usr/share/konsole/Null Focus.profile" "/usr/share/konsole/Null Fun.profile" "/usr/share/konsole/Null Whiteout.profile"
 install -m644 konsole/*.colorscheme konsole/*.profile /usr/share/konsole/
 install -m755 null-mode /usr/bin/null-mode
 # the floating bar (step 38)
@@ -33,6 +37,6 @@ if [ -f /usr/share/applications/null-file-phosphor.desktop ]; then
 fi
 install -m755 bar/null-bar /usr/bin/null-bar
 gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
-echo "installed: Null Focus, Null Fun, Null Whiteout"
-echo "now run (as yourself, not sudo):  null-mode focus   and   null-bar setup"
+echo "installed: Null Dark, Null Color, Null White"
+echo "now run (as yourself, not sudo):  null-mode dark   and   null-bar setup"
 echo "(after an update, restart the desktop once:  systemctl --user restart plasma-plasmashell)"

@@ -1,4 +1,4 @@
-# nullos Fun mode, colors from the approved desktop handoff (Dec 2026)
+# nullos Color mode (formerly Focus / Fun / Whiteout), colors from the approved desktop handoff (Dec 2026)
 
 [ColorEffects:Disabled]
 Color=56,56,56
@@ -133,8 +133,8 @@ ForegroundPositive=31,138,91
 ForegroundVisited=224,88,143
 
 [General]
-ColorScheme=NullFun
-Name=Null Fun
+ColorScheme=NullColor
+Name=Null Color
 shadeSortColumn=true
 
 [KDE]

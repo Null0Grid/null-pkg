@@ -1,6 +1,6 @@
-# nullos Focus mode terminal colors
+# nullos Dark mode terminal colors
 [General]
-Description=Null Focus
+Description=Null Dark
 Opacity=1
 Wallpaper=
 

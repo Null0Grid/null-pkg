@@ -1,15 +1,17 @@
 #!/bin/sh
-# null-mode: switch the nullos look between Focus (default), Fun and Whiteout.
-# Run it as yourself, not with sudo:  null-mode focus | fun | whiteout | status
+# null-mode: switch the nullos look between Dark (default), Color and White.
+# Run it as yourself, not with sudo:  null-mode dark | color | white | status
+# (the old names focus, fun and whiteout still work)
 set -e
 STATE="${XDG_CONFIG_HOME:-$HOME/.config}/nullos-mode"
 
+# N is the mode's name; ART is the name null-os-art uses for its icons and wallpapers
 case "$1" in
-  focus)    N=Focus ;;
-  fun)      N=Fun ;;
-  whiteout) N=Whiteout ;;
-  status|"") echo "mode: $(cat "$STATE" 2>/dev/null || echo 'not set (stock KDE)')"; echo "usage: null-mode focus | fun | whiteout"; exit 0 ;;
-  *) echo "null-mode: unknown mode '$1' (focus, fun or whiteout)" >&2; exit 1 ;;
+  dark|focus)     N=Dark;  ART=Focus ;;
+  color|fun)      N=Color; ART=Fun ;;
+  white|whiteout) N=White; ART=Whiteout ;;
+  status|"") echo "mode: $(cat "$STATE" 2>/dev/null || echo 'not set (stock KDE)')"; echo "usage: null-mode dark | color | white"; exit 0 ;;
+  *) echo "null-mode: unknown mode '$1' (dark, color or white)" >&2; exit 1 ;;
 esac
 [ "$(id -u)" -eq 0 ] && { echo "null-mode: run it as your own user, not with sudo" >&2; exit 1; }
 M=$(echo "$N" | tr 'A-Z' 'a-z')
@@ -28,8 +30,8 @@ kwriteconfig6 --file kdeglobals --group General --key fixed "JetBrains Mono,10,-
 # 3. Konsole: new windows open with this mode's profile
 kwriteconfig6 --file konsolerc --group "Desktop Entry" --key DefaultProfile "Null $N.profile"
 
-# 4. Effects: Whiteout has no blur, shadows or transparency; the other modes keep them
-if [ "$N" = Whiteout ]; then on=false; else on=true; fi
+# 4. Effects: White has no blur, shadows or transparency; the other modes keep them
+if [ "$N" = White ]; then on=false; else on=true; fi
 kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled "$on"
 kwriteconfig6 --file kwinrc --group Plugins --key contrastEnabled "$on"
 kwriteconfig6 --file breezerc --group Common --key ShadowSize "$([ $on = true ] && echo ShadowLarge || echo ShadowNone)"
@@ -39,9 +41,9 @@ dbus-send --session --type=method_call --dest=org.kde.KWin /KWin org.kde.KWin.re
 # 5. The bar's own icons (start tile, Task View, All apps) in this mode's colors. Plasma
 #    doesn't recolor icons outside an icon theme, so a colored copy goes in your own folder.
 case "$N" in
-  Focus)    TXT="#e8ecf5"; HL="#00e5ff"; HLT="#0a0a0f" ;;
-  Fun)      TXT="#1d2b3a"; HL="#2a85c6"; HLT="#ffffff" ;;
-  Whiteout) TXT="#000000"; HL="#000000"; HLT="#ffffff" ;;
+  Dark)  TXT="#e8ecf5"; HL="#00e5ff"; HLT="#0a0a0f" ;;
+  Color) TXT="#1d2b3a"; HL="#2a85c6"; HLT="#ffffff" ;;
+  White) TXT="#000000"; HL="#000000"; HLT="#ffffff" ;;
 esac
 MINE="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps"
 mkdir -p "$MINE"
@@ -54,14 +56,14 @@ for i in nullos-start nullos-task-view nullos-allapps; do
 done
 
 # 6. Icons and wallpaper, once null-art is installed (checklist steps 39 and 40)
-ICONS="NullLine-$N"
+ICONS="NullLine-$ART"
 [ -d "/usr/share/icons/$ICONS" ] || ICONS=$(kreadconfig6 --file kdeglobals --group Icons --key Theme --default breeze)
 if [ -n "$ICONS" ]; then
   for c in /usr/libexec/plasma-changeicons /usr/lib/plasma-changeicons; do [ -x "$c" ] && { "$c" "$ICONS" >/dev/null 2>&1 || true; break; }; done
 fi
-case "$N" in Focus) WP=Grid-Horizon ;; Fun) WP=Pastel-Horizon ;; Whiteout) WP=Mono-Horizon ;; esac
-WP="/usr/share/wallpapers/Null-$N-$WP"
-[ -d "$WP" ] || WP=$(ls -d /usr/share/wallpapers/Null-$N-* 2>/dev/null | head -1 || true)
+case "$N" in Dark) WP=Grid-Horizon ;; Color) WP=Pastel-Horizon ;; White) WP=Mono-Horizon ;; esac
+WP="/usr/share/wallpapers/Null-$ART-$WP"
+[ -d "$WP" ] || WP=$(ls -d /usr/share/wallpapers/Null-$ART-* 2>/dev/null | head -1 || true)
 [ -n "$WP" ] && { plasma-apply-wallpaperimage "$WP" >/dev/null 2>&1 || true; }
 
 echo "$M" > "$STATE"

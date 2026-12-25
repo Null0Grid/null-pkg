@@ -1,4 +1,4 @@
-# nullos Whiteout mode, colors from the approved desktop handoff (Dec 2026)
+# nullos White mode (formerly Focus / Fun / Whiteout), colors from the approved desktop handoff (Dec 2026)
 
 [ColorEffects:Disabled]
 Enable=false
@@ -121,8 +121,8 @@ ForegroundPositive=0,0,0
 ForegroundVisited=0,0,0
 
 [General]
-ColorScheme=NullWhiteout
-Name=Null Whiteout
+ColorScheme=NullWhite
+Name=Null White
 shadeSortColumn=true
 
 [KDE]

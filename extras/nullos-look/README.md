@@ -1,15 +1,17 @@
-# nullos look: Focus, Fun and Whiteout modes
+# nullos look: Dark, Color and White modes
 
 Colors from the approved desktop handoff (`null-grid/nullos-desktop-handoff.md`).
 
-| | Focus (default) | Fun | Whiteout |
+| | Dark (default) | Color | White |
 |---|---|---|---|
 | Background | `#0c0e16` | `#f4f8fc` / white | white |
 | Text | `#e8ecf5` | `#1d2b3a` | black |
 | Accent | cyan `#00e5ff` | blue `#2a85c6` | black (selection inverts) |
 | Effects | blur, shadows | blur, shadows | none |
 
-Install: `sudo ./install.sh`, then `null-mode focus` (or `fun`, `whiteout`, `status`) as your own user.
+Install: `sudo ./install.sh`, then `null-mode dark` (or `color`, `white`, `status`) as your own user.
+The modes were called Focus, Fun and Whiteout until Dec 25, 2026; those names still work,
+and null-os-art still uses them for its icon themes and wallpapers (NullLine-Focus, Null-Fun-...).
 
 `null-mode` sets the Plasma color scheme, the UI fonts (Space Grotesk, JetBrains Mono),
 the default Konsole profile and KWin effects. Once null-art is installed it also switches
