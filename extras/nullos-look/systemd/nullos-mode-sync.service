@@ -1,0 +1,6 @@
+[Unit]
+Description=Apply the nullos mode picked in System Settings (wallpaper, Konsole, effects, bar icons)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/null-mode sync

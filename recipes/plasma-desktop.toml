@@ -7,6 +7,42 @@ sha256 = "c2f0c2b7ab70cbd99ef17ffad4c3117dab12ef6a71790da33e39688386474962"   # 
 depends = ["powerdevil"]
 
 [build]
+# nullos: System Settings > Quick Settings shows the three Null modes (Dark, Color, White)
+# instead of KDE's Light / Dark / Automatic boxes. Their Global Themes come with
+# extras/nullos-look; the patch stops the build if KDE changes the page.
+prepare = '''python3 - <<'PY'
+p = "kcms/landingpage/ui/main.qml"
+s = open(p).read()
+start = s.index("                    LookAndFeelBox {\n                        id: lightLookAndFeelBox")
+end_marker = "QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay\n                    }\n"
+end = s.index(end_marker, start) + len(end_marker)
+new = """                    // nullos: the three Null modes take the place of Light / Dark / Automatic
+                    Repeater {
+                        model: [
+                            { pkg: "org.nullos.dark.desktop",  variant: LookAndFeel.Variant.Dark },
+                            { pkg: "org.nullos.color.desktop", variant: LookAndFeel.Variant.Light },
+                            { pkg: "org.nullos.white.desktop", variant: LookAndFeel.Variant.Light }
+                        ]
+                        delegate: LookAndFeelBox {
+                            required property var modelData
+                            packageId: modelData.pkg
+                            variant: modelData.variant
+                            popupEnabled: false
+                            group: themeGroup
+                            checked: !kcm.globalsSettings.automaticLookAndFeel && kcm.globalsSettings.lookAndFeelPackage === modelData.pkg
+                            onToggled: {
+                                kcm.globalsSettings.automaticLookAndFeel = false;
+                                kcm.globalsSettings.lookAndFeelPackage = modelData.pkg;
+                            }
+                        }
+                    }
+"""
+s = s[:start] + new + s[end:]
+for name in ("lightLookAndFeelBox", "darkLookAndFeelBox", "automaticLookAndFeelBox"):
+    assert name not in s, name + " is still referenced"
+open(p, "w").write(s)
+print("Quick Settings: Null Dark / Null Color / Null White")
+PY'''
 # KDE Plasma 6.7.4, the book's loop for one package, into /usr
 subdir = "build"
 # nullos is Wayland-only: the mouse and touchpad settings pages use their KWin+Wayland

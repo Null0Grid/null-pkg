@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Authors": [{ "Name": "Null Labs" }],
+        "Category": "",
+        "Description": "nullos Color mode: Null Color colors, NullLine icons and the Null bar",
+        "Id": "org.nullos.color.desktop",
+        "License": "GPL-3.0-only",
+        "Name": "Null Color",
+        "Version": "1.0"
+    },
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "X-Plasma-MainScript": "defaults"
+}

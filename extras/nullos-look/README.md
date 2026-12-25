@@ -24,3 +24,18 @@ pinned Konsole / Null File / Spectacle, cpu / ram / temp readouts, the system tr
 volume, brightness, battery) and the clock (`HH:MM` over `dd / MM`). It floats and fits its
 content. `null-bar left`, `null-bar center` (default) and `null-bar right` move it.
 The start and Task View icons take their colors from the current mode.
+
+## System Settings (Quick Settings)
+
+The modes are also Global Themes (`lookandfeel/org.nullos.{dark,color,white}.desktop`), and the
+`plasma-desktop` recipe patches Quick Settings so its three theme boxes are Null Dark, Null Color
+and Null White instead of Light / Dark / Automatic. Picking one there applies the colors and
+icons; the `nullos-mode-sync` user service then runs `null-mode sync`, which does the rest
+(wallpaper, Konsole profile, effects, bar icons). `null-mode` in turn tells Settings which mode
+is active, so both stay in step.
+
+## Status icons in the accent
+
+`make-status-icons.py` (run by install.sh) builds the icon themes Null-Dark, Null-Color and
+Null-White: the mode's NullLine app icons plus Breeze's status, applet and device icons (tray,
+network, volume, battery) redrawn in the accent, cyan, blue or black, instead of grey.

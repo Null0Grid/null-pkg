@@ -37,6 +37,18 @@ if [ -f /usr/share/applications/null-file-phosphor.desktop ]; then
 fi
 install -m755 bar/null-bar /usr/bin/null-bar
 gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+# the three modes as Global Themes, so System Settings > Quick Settings offers them
+install -d /usr/share/plasma/look-and-feel
+for lnf in lookandfeel/*/; do d=/usr/share/plasma/look-and-feel/$(basename $lnf); rm -rf $d; cp -r $lnf $d; done
+kwriteconfig6 --file /etc/xdg/kdeglobals --group KDE --key LookAndFeelPackage org.nullos.dark.desktop
+kwriteconfig6 --file /etc/xdg/kdeglobals --group KDE --key DefaultDarkLookAndFeel org.nullos.dark.desktop
+kwriteconfig6 --file /etc/xdg/kdeglobals --group KDE --key DefaultLightLookAndFeel org.nullos.color.desktop
+# Null-Dark / Null-Color / Null-White icon themes: NullLine apps + tray and status icons in
+# the mode's accent instead of grey (built from the Breeze themes on this machine)
+python3 make-status-icons.py
+# keep null-mode in step with the mode picked in System Settings
+install -m644 systemd/nullos-mode-sync.path systemd/nullos-mode-sync.service /usr/lib/systemd/user/
+systemctl --global enable nullos-mode-sync.path >/dev/null 2>&1 || true
 echo "installed: Null Dark, Null Color, Null White"
 echo "now run (as yourself, not sudo):  null-mode dark   and   null-bar setup"
 echo "(after an update, restart the desktop once:  systemctl --user restart plasma-plasmashell)"

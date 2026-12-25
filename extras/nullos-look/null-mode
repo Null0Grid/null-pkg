@@ -2,8 +2,20 @@
 # null-mode: switch the nullos look between Dark (default), Color and White.
 # Run it as yourself, not with sudo:  null-mode dark | color | white | status
 # (the old names focus, fun and whiteout still work)
+#   null-mode sync   follow the mode picked in System Settings > Quick Settings (run by
+#                    the nullos-mode-sync user service whenever kdeglobals changes)
 set -e
 STATE="${XDG_CONFIG_HOME:-$HOME/.config}/nullos-mode"
+
+# Settings' Quick Settings page sets a Global Theme (org.nullos.<mode>.desktop); follow it
+if [ "$1" = sync ]; then
+  LNF=$(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage)
+  case "$LNF" in org.nullos.dark.desktop|org.nullos.color.desktop|org.nullos.white.desktop) ;; *) exit 0 ;; esac
+  WANT=${LNF#org.nullos.}; WANT=${WANT%.desktop}
+  [ -e "$STATE.busy" ] && exit 0                        # a switch is already running
+  [ "$(cat "$STATE" 2>/dev/null)" = "$WANT" ] && exit 0
+  exec "$0" "$WANT"
+fi
 
 # N is the mode's name; ART is the name null-os-art uses for its icons and wallpapers
 case "$1" in
@@ -14,6 +26,8 @@ case "$1" in
   *) echo "null-mode: unknown mode '$1' (dark, color or white)" >&2; exit 1 ;;
 esac
 [ "$(id -u)" -eq 0 ] && { echo "null-mode: run it as your own user, not with sudo" >&2; exit 1; }
+# while switching, the sync service leaves kdeglobals changes alone
+mkdir -p "$(dirname "$STATE")"; : > "$STATE.busy"; trap 'rm -f "$STATE.busy"' EXIT
 M=$(echo "$N" | tr 'A-Z' 'a-z')
 
 # 1. colors for every Qt/KDE window and the panel
@@ -56,7 +70,8 @@ for i in nullos-start nullos-task-view nullos-allapps; do
 done
 
 # 6. Icons and wallpaper, once null-art is installed (checklist steps 39 and 40)
-ICONS="NullLine-$ART"
+ICONS="Null-$N"                                     # NullLine apps + status icons in the accent
+[ -d "/usr/share/icons/$ICONS" ] || ICONS="NullLine-$ART"
 [ -d "/usr/share/icons/$ICONS" ] || ICONS=$(kreadconfig6 --file kdeglobals --group Icons --key Theme --default breeze)
 if [ -n "$ICONS" ]; then
   for c in /usr/libexec/plasma-changeicons /usr/lib/plasma-changeicons; do [ -x "$c" ] && { "$c" "$ICONS" >/dev/null 2>&1 || true; break; }; done
@@ -66,6 +81,9 @@ WP="/usr/share/wallpapers/Null-$ART-$WP"
 [ -d "$WP" ] || WP=$(ls -d /usr/share/wallpapers/Null-$ART-* 2>/dev/null | head -1 || true)
 [ -n "$WP" ] && { plasma-apply-wallpaperimage "$WP" >/dev/null 2>&1 || true; }
 
+# tell System Settings which mode this is (its Quick Settings page shows the Null modes)
+kwriteconfig6 --file kdeglobals --group KDE --key AutomaticLookAndFeel false
+kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage "org.nullos.$M.desktop"
 echo "$M" > "$STATE"
 # The desktop shell only reloads its icons on the following switch, so restart it now
 # (the bar blinks for a second) to show this mode's icons straight away.

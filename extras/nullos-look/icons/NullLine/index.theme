@@ -1,7 +1,7 @@
 [Icon Theme]
 Name=NullLine
-Comment=Base for NullLine Focus, Fun and Whiteout: anything they don't draw comes from Breeze, which recolors itself to the current color scheme
-Inherits=breeze,hicolor
+Comment=Base the NullLine themes name as their parent; null-os-art v1.0.0 has none. Inherits nothing, so each mode falls back to its own Breeze (breeze-dark for Dark)
+Inherits=hicolor
 Hidden=true
 Directories=scalable/apps
 
