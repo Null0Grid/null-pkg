@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="20" viewBox="0 0 192 20">
+
+<g id="active-center" transform="translate(0 0)"><rect width="20" height="20" fill="none"/><circle cx="10" cy="10" r="7" fill="#000000"/></g>
+<g id="hover-center" transform="translate(24 0)"><rect width="20" height="20" fill="none"/><circle cx="10" cy="10" r="7" fill="#000000"/><path d="M7 10h6" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g id="pressed-center" transform="translate(48 0)"><rect width="20" height="20" fill="none"/><circle cx="10" cy="10" r="7" fill="#000000"/><path d="M7 10h6" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g id="inactive-center" transform="translate(72 0)"><rect width="20" height="20" fill="none"/><circle cx="10" cy="10" r="6.25" fill="#ffffff" stroke="#000000" stroke-width="1.5"/></g>
+<g id="hover-inactive-center" transform="translate(96 0)"><rect width="20" height="20" fill="none"/><circle cx="10" cy="10" r="7" fill="#000000"/><path d="M7 10h6" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g id="pressed-inactive-center" transform="translate(120 0)"><rect width="20" height="20" fill="none"/><circle cx="10" cy="10" r="7" fill="#000000"/><path d="M7 10h6" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g id="deactivated-center" transform="translate(144 0)"><rect width="20" height="20" fill="none"/><circle cx="10" cy="10" r="6.25" fill="#ffffff" stroke="#000000" stroke-width="1.5"/></g>
+<g id="deactivated-inactive-center" transform="translate(168 0)"><rect width="20" height="20" fill="none"/><circle cx="10" cy="10" r="6.25" fill="#ffffff" stroke="#000000" stroke-width="1.5"/></g>
+</svg>

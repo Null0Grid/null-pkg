@@ -37,6 +37,9 @@ if [ -f /usr/share/applications/null-file-phosphor.desktop ]; then
 fi
 install -m755 bar/null-bar /usr/bin/null-bar
 gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+# window decorations (design #8: Neon Lab dots, quiet in background windows)
+install -d /usr/share/aurorae/themes
+for d in decorations/*/; do t=/usr/share/aurorae/themes/$(basename $d); rm -rf $t; cp -r $d $t; done
 # the three modes as Global Themes, so System Settings > Quick Settings offers them
 install -d /usr/share/plasma/look-and-feel
 for lnf in lookandfeel/*/; do d=/usr/share/plasma/look-and-feel/$(basename $lnf); rm -rf $d; cp -r $lnf $d; done

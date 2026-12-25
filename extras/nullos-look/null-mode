@@ -50,6 +50,14 @@ kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled "$on"
 kwriteconfig6 --file kwinrc --group Plugins --key contrastEnabled "$on"
 kwriteconfig6 --file breezerc --group Common --key ShadowSize "$([ $on = true ] && echo ShadowLarge || echo ShadowNone)"
 kwriteconfig6 --file breezerc --group Common --key OutlineCloseButton "$([ $on = true ] && echo false || echo true)"
+# window decoration: Neon Lab title bar with dots on the right (minimize, maximize, close) that
+# are lit in the active window and go quiet in background windows
+if [ -d "/usr/share/aurorae/themes/Null$N" ]; then
+  kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key library org.kde.kwin.aurorae.v2
+  kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme "__aurorae__svg__Null$N"
+  kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnLeft ""
+  kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnRight IAX
+fi
 dbus-send --session --type=method_call --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure 2>/dev/null || true
 
 # 5. The bar's own icons (start tile, Task View, All apps) in this mode's colors. Plasma
