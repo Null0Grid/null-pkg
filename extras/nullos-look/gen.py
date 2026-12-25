@@ -64,7 +64,7 @@ term = {
 for name,t in term.items():
     # see-through terminal with the wallpaper showing clearly behind it, like Kali (no blur,
     # which only smeared it into a dark haze); White stays solid
-    op = {"Dark": "0.55", "Color": "0.65"}.get(name, "1")
+    op = {"Dark": "0.68", "Color": "0.75"}.get(name, "1")
     blur = "false"
     L=[f"# nullos {name} mode terminal colors", "[General]", f"Description=Null {name}", f"Opacity={op}", f"Blur={blur}", "Wallpaper=", "",
        "[Background]", f"Color={rgb(t['bg'])}", "", "[BackgroundIntense]", f"Color={rgb(t['bg'])}", "", "[BackgroundFaint]", f"Color={rgb(t['bg'])}", "",
