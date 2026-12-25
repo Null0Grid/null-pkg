@@ -9,14 +9,28 @@ run() {   # evaluate a Plasma shell script in the running session; prints what i
   dbus-send --session --print-reply --type=method_call --dest=org.kde.plasmashell \
     /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$1" | sed -n 's/^ *string "\(.\+\)"$/\1/p'
 }
+# The tray keeps its items in an inner containment that Plasma's scripting can't reach,
+# so its hidden-items list is written straight into the config file, with the shell
+# stopped so it doesn't write over it.
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"
+HIDE="org.kde.plasma.networkmanagement,org.kde.plasma.volume,org.kde.plasma.battery,org.kde.plasma.brightness,org.kde.plasma.nightlight,org.kde.plasma.clipboard,org.kde.plasma.manage-inputmethod,org.kde.kscreen,org.kde.plasma.keyboardlayout"
+hide_tray_items() {
+  systemctl --user stop plasma-plasmashell
+  ids=$(awk -F'[][]' '/^\[Containments\]\[[0-9]+\]$/ {id=$4} /^plugin=org.kde.plasma.private.systemtray$/ {print id}' "$CFG")
+  for id in $ids; do
+    kwriteconfig6 --file "$CFG" --group Containments --group "$id" --group General --key hiddenItems "$HIDE"
+  done
+  systemctl --user start plasma-plasmashell
+  [ -n "$ids" ] && echo "tray: $(echo "$HIDE" | tr ',' '\n' | wc -l) items moved to the overflow" || echo "tray containment not found in $CFG"
+}
+
 case "$1" in
   setup)
     A="${2:-center}"
     case "$A" in left|center|right) ;; *) echo "null-bar: position is left, center or right" >&2; exit 1 ;; esac
     run "var ALIGN = \"$A\"; $(cat /usr/share/nullos/nullos-bar.js)"
-    sleep 2   # let Plasma create the tray before its second pass
-    run "$(cat /usr/share/nullos/nullos-tray.js)"
-    systemctl --user restart plasma-plasmashell 2>/dev/null || true   # the tray reads hiddenItems at start
+    sleep 2   # let Plasma create the tray and write it to its config
+    hide_tray_items
     echo "nullos bar set up ($A)" ;;
   left|center|right)
     run "panels().forEach(function (p) { if (p.location == \"bottom\") p.alignment = \"$1\"; });"

@@ -11,7 +11,8 @@ install -m644 konsole/*.colorscheme konsole/*.profile /usr/share/konsole/
 install -m755 null-mode /usr/bin/null-mode
 # the floating bar (step 38)
 install -d /usr/share/nullos /usr/share/icons/hicolor/scalable/apps /usr/share/applications
-install -m644 bar/nullos-bar.js bar/nullos-tray.js /usr/share/nullos/
+install -m644 bar/nullos-bar.js /usr/share/nullos/
+rm -f /usr/share/nullos/nullos-tray.js   # replaced by a config edit in null-bar
 rm -f /usr/share/icons/hicolor/scalable/apps/nullos-taskview.svg   # renamed to nullos-task-view
 install -m644 bar/*.desktop /usr/share/applications/
 # the bar's own widgets: Null Stats (2x2 readout) and Null Levels (vol / bri / bat)
