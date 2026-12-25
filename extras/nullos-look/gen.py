@@ -73,6 +73,6 @@ for name,t in term.items():
         L += [f"[Color{i}]", f"Color={rgb(t['c'][i])}", "", f"[Color{i}Intense]", f"Color={rgb(t['ci'][i])}", "", f"[Color{i}Faint]", f"Color={rgb(t['c'][i])}", ""]
     open(f"konsole/Null{name}.colorscheme","w").write("\n".join(L))
     open(f"konsole/Null {name}.profile","w").write("\n".join([
-      "[Appearance]", f"ColorScheme=Null{name}", "Font=JetBrains Mono,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1", "",
+      "[Appearance]", f"ColorScheme=Null{name}", "Font=Null Mono,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1", "",
       "[General]", "Command=/bin/zsh", f"Name=Null {name}", "Parent=FALLBACK/", "",
       "[Scrolling]", "HistorySize=10000", "ScrollBarPosition=2", ""]))   # 2 = no scrollbar, like Kali

@@ -1,6 +1,6 @@
 [Appearance]
 ColorScheme=NullDark
-Font=JetBrains Mono,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+Font=Null Mono,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 
 [General]
 Command=/bin/zsh

@@ -17,6 +17,15 @@ install -m755 null-mode /usr/bin/null-mode
 # copy here with a higher version replaces the built-in one for every user
 install -d /usr/share/kxmlgui5/konsole
 install -m644 konsole-ui/konsoleui.rc konsole-ui/sessionui.rc /usr/share/kxmlgui5/konsole/
+# Null Mono: JetBrains Mono plus the Null mark at U+E900 (built from Null OS's patch-font.py;
+# OFL), for the prompt and fastfetch
+install -d /usr/share/fonts/null-mono
+install -m644 fonts/NullMono-*.ttf fonts/OFL.txt /usr/share/fonts/null-mono/
+fc-cache -f /usr/share/fonts/null-mono >/dev/null 2>&1 || true
+# fastfetch with the Null logo (step 44)
+install -d /usr/share/nullos /etc/xdg/fastfetch
+install -m644 fastfetch/fastfetch-logo.txt /usr/share/nullos/
+install -m644 fastfetch/config.jsonc /etc/xdg/fastfetch/config.jsonc
 # the floating bar (step 38)
 install -d /usr/share/nullos /usr/share/icons/hicolor/scalable/apps /usr/share/applications
 install -m644 bar/nullos-bar.js /usr/share/nullos/

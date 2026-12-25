@@ -1,0 +1,37 @@
+// nullos default fastfetch config (from Null OS, with the Null mark logo).
+// Copy to ~/.config/fastfetch/config.jsonc to change it.
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "file",
+    "source": "/usr/share/nullos/fastfetch-logo.txt",
+    "color": { "1": "38;2;0;229;255" },
+    "padding": { "top": 1, "left": 1, "right": 4 }
+  },
+  "display": {
+    "separator": "  ",
+    "color": { "keys": "38;2;0;229;255", "title": "38;2;255;46;136" }
+  },
+  "modules": [
+    "title",
+    "separator",
+    { "type": "os", "key": "OS" },
+    "kernel",
+    "uptime",
+    { "type": "packages", "key": "Packages" },
+    "shell",
+    "de",
+    "wm",
+    "theme",
+    "icons",
+    "font",
+    "terminal",
+    "cpu",
+    "gpu",
+    "memory",
+    "disk",
+    "localip",
+    "break",
+    "colors"
+  ]
+}

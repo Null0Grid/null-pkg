@@ -39,7 +39,7 @@ kwriteconfig6 --file kdeglobals --group General --key menuFont "Space Grotesk,10
 kwriteconfig6 --file kdeglobals --group General --key toolBarFont "Space Grotesk,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
 kwriteconfig6 --file kdeglobals --group General --key smallestReadableFont "Space Grotesk,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
 kwriteconfig6 --file kdeglobals --group WM --key activeFont "Space Grotesk,10,-1,5,500,0,0,0,0,0,0,0,0,0,0,1"
-kwriteconfig6 --file kdeglobals --group General --key fixed "JetBrains Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+kwriteconfig6 --file kdeglobals --group General --key fixed "Null Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
 
 # 3. Konsole: new windows open with this mode's profile
 kwriteconfig6 --file konsolerc --group "Desktop Entry" --key DefaultProfile "Null $N.profile"
