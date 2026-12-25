@@ -1,0 +1,48 @@
+#!/bin/sh
+# null-mode: switch the nullos look between Focus (default), Fun and Whiteout.
+# Run it as yourself, not with sudo:  null-mode focus | fun | whiteout | status
+set -e
+STATE="${XDG_CONFIG_HOME:-$HOME/.config}/nullos-mode"
+
+case "$1" in
+  focus)    N=Focus ;;
+  fun)      N=Fun ;;
+  whiteout) N=Whiteout ;;
+  status|"") echo "mode: $(cat "$STATE" 2>/dev/null || echo 'not set (stock KDE)')"; echo "usage: null-mode focus | fun | whiteout"; exit 0 ;;
+  *) echo "null-mode: unknown mode '$1' (focus, fun or whiteout)" >&2; exit 1 ;;
+esac
+[ "$(id -u)" -eq 0 ] && { echo "null-mode: run it as your own user, not with sudo" >&2; exit 1; }
+M=$(echo "$N" | tr 'A-Z' 'a-z')
+
+# 1. colors for every Qt/KDE window and the panel
+plasma-apply-colorscheme "Null$N" >/dev/null
+
+# 2. fonts from the design: Space Grotesk for the UI, JetBrains Mono for fixed width
+kwriteconfig6 --file kdeglobals --group General --key font "Space Grotesk,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+kwriteconfig6 --file kdeglobals --group General --key menuFont "Space Grotesk,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+kwriteconfig6 --file kdeglobals --group General --key toolBarFont "Space Grotesk,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+kwriteconfig6 --file kdeglobals --group General --key smallestReadableFont "Space Grotesk,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+kwriteconfig6 --file kdeglobals --group WM --key activeFont "Space Grotesk,10,-1,5,500,0,0,0,0,0,0,0,0,0,0,1"
+kwriteconfig6 --file kdeglobals --group General --key fixed "JetBrains Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+
+# 3. Konsole: new windows open with this mode's profile
+kwriteconfig6 --file konsolerc --group "Desktop Entry" --key DefaultProfile "Null $N.profile"
+
+# 4. Effects: Whiteout has no blur, shadows or transparency; the other modes keep them
+if [ "$N" = Whiteout ]; then on=false; else on=true; fi
+kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled "$on"
+kwriteconfig6 --file kwinrc --group Plugins --key contrastEnabled "$on"
+kwriteconfig6 --file breezerc --group Common --key ShadowSize "$([ $on = true ] && echo ShadowLarge || echo ShadowNone)"
+kwriteconfig6 --file breezerc --group Common --key OutlineCloseButton "$([ $on = true ] && echo false || echo true)"
+dbus-send --session --type=method_call --dest=org.kde.KWin /KWin org.kde.KWin.reconfigure 2>/dev/null || true
+
+# 5. Icons and wallpaper, once null-art is installed (checklist steps 39 and 40)
+ICONS="NullLine-$N"
+if [ -d "/usr/share/icons/$ICONS" ]; then
+  for c in /usr/libexec/plasma-changeicons /usr/lib/plasma-changeicons; do [ -x "$c" ] && { "$c" "$ICONS" >/dev/null 2>&1 || true; break; }; done
+fi
+WP=$(ls -d /usr/share/wallpapers/null-$M-* 2>/dev/null | head -1 || true)
+[ -n "$WP" ] && plasma-apply-wallpaperimage "$WP" >/dev/null 2>&1 || true
+
+echo "$M" > "$STATE"
+echo "nullos is now in $N mode. Open apps pick up the colors right away; new Konsole windows use the Null $N profile."
