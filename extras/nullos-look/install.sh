@@ -25,9 +25,9 @@ install -m644 icons/*.svg /usr/share/icons/hicolor/scalable/apps/
 # base icon theme the NullLine themes inherit from (null-os-art v1.0.0 has none)
 install -d /usr/share/icons/NullLine/scalable/apps && install -m644 icons/NullLine/index.theme /usr/share/icons/NullLine/
 rm -f /usr/share/icons/NullLine/scalable/apps/org.kde.spectacle.svg   # moved into each mode's theme
-# Screenshot (Spectacle) drawn in each NullLine style; null-os-art v1.0.0 has no icon for it
+# icons NullLine doesn't draw (Screenshot, Home, Trash), in each theme's style (make-app-icons.py)
 for m in Focus Fun Whiteout; do
-  [ -d /usr/share/icons/NullLine-$m/scalable/apps ] && install -m644 icons/spectacle/NullLine-$m.svg /usr/share/icons/NullLine-$m/scalable/apps/org.kde.spectacle.svg
+  [ -d /usr/share/icons/NullLine-$m/scalable/apps ] && install -m644 icons/apps/NullLine-$m/*.svg /usr/share/icons/NullLine-$m/scalable/apps/
 done
 # Null File Phosphor asks for its own colored icon; on nullos it uses the mode's NullLine
 # null-file icon instead (/usr/local/share comes before /usr/share)

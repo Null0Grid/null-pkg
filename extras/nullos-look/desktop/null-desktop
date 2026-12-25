@@ -5,6 +5,7 @@
 #                               each shown once its app is installed; run it again after
 #                               installing one.
 # Run it as yourself inside Plasma (or over SSH with the session's environment).
+# After changing the screen size (or resizing the VM window), run it again.
 set -e
 [ "$(id -u)" -eq 0 ] && { echo "null-desktop: run it as your own user, not with sudo" >&2; exit 1; }
 DESK=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")
@@ -59,8 +60,25 @@ add_app "Steam"     steam.desktop com.valvesoftware.Steam.desktop
 add_app "Discord"   discord.desktop com.discordapp.Discord.desktop
 add_app "Settings"  systemsettings.desktop org.kde.systemsettings.desktop
 
+# --- the live screen size, in logical pixels (first enabled screen) ---
+SIZE=$(kscreen-doctor -j 2>/dev/null | python3 -c '
+import json, sys
+try:
+    for o in json.load(sys.stdin).get("outputs", []):
+        if not (o.get("enabled") and o.get("connected")):
+            continue
+        mode = next(m for m in o["modes"] if str(m["id"]) == str(o["currentModeId"]))
+        sc = o.get("scale") or 1
+        w, h = mode["size"]["width"], mode["size"]["height"]
+        if o.get("rotation") in (2, 8):
+            w, h = h, w
+        print(round(w / sc), round(h / sc)); break
+except Exception:
+    pass' 2>/dev/null)
+SW=${SIZE% *}; SH=${SIZE#* }; [ -n "$SIZE" ] || { SW=0; SH=0; }
+
 # --- the layout: one icon widget per shortcut, left and right columns ---
 dbus-send --session --print-reply --type=method_call --dest=org.kde.plasmashell /PlasmaShell \
-  org.kde.PlasmaShell.evaluateScript "string:var LEFT = [$LEFT]; var RIGHT = [$RIGHT]; $(cat /usr/share/nullos/nullos-desktop.js)" \
+  org.kde.PlasmaShell.evaluateScript "string:var SCREEN_W = $SW, SCREEN_H = $SH; var LEFT = [$LEFT]; var RIGHT = [$RIGHT]; $(cat /usr/share/nullos/nullos-desktop.js)" \
   | sed -n 's/^ *string "\(.\+\)"$/\1/p'
 echo "desktop: 5 system shortcuts on the left, $n app shortcut(s) on the right"
