@@ -1,0 +1,17 @@
+name = "kwin"
+version = "6.7.4"
+type = "source"
+source = "https://download.kde.org/stable/plasma/{version}/kwin-{version}.tar.xz"
+md5 = "b5b51b6b7568329a8cf1190bdeba6e4a"        # from the BLFS 13.1 book
+sha256 = "db7a7dba71aaca1e5218733b80f90a998d84e2ab36e4d62d0e3ea00376c5802d"   # checked against the book md5 before pinning
+depends = ["plasma-keyboard"]
+
+[build]
+# KDE Plasma 6.7.4, the book's loop for one package, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_QT5=OFF -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "kwin"

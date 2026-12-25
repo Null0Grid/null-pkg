@@ -1,0 +1,17 @@
+name = "kmenuedit"
+version = "6.7.4"
+type = "source"
+source = "https://download.kde.org/stable/plasma/{version}/kmenuedit-{version}.tar.xz"
+md5 = "f0b635c72c777d56f4d0e129f350304f"        # from the BLFS 13.1 book
+sha256 = "bc8daed5c859904e580ca8415b88836fcde198957fa672b5b28de4017398b0c3"   # checked against the book md5 before pinning
+depends = ["kde-gtk-config"]
+
+[build]
+# KDE Plasma 6.7.4, the book's loop for one package, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_QT5=OFF -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "kmenuedit"

@@ -1,0 +1,31 @@
+name = "sddm"
+version = "0.21.0"
+type = "source"
+source = "https://github.com/sddm/sddm/archive/v{version}/sddm-{version}.tar.gz"
+md5 = "e32a35c282d9be3360737eefbe25b5fa"        # from the BLFS 13.1 book
+sha256 = "f895de2683627e969e4849dbfbbb2b500787481ca5ba0de6d6dfdae5f1549abf"   # checked against the book md5 before pinning
+depends = ["qt6", "extra-cmake-modules", "linux-pam", "upower"]
+
+[build]
+# login screen; set up for Wayland (no Xorg server on nullos): the greeter runs on kwin_wayland.
+# Not enabled at boot by the recipe: after testing, run  sudo systemctl enable sddm
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D CMAKE_POLICY_VERSION_MINIMUM=3.5 -D RUNTIME_DIR=/run/sddm -D BUILD_MAN_PAGES=OFF -D BUILD_WITH_QT6=ON -D DATA_INSTALL_DIR=/usr/share/sddm -D DBUS_CONFIG_FILENAME=sddm_org.freedesktop.DisplayManager.conf ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[scripts]
+post_install = '''R=$NULL_ROOT
+grep -q '^sddm:' $R/etc/group || groupadd -R $R -g 64 sddm
+grep -q '^sddm:' $R/etc/passwd || useradd -R $R -c "sddm Daemon" -d /var/lib/sddm -u 64 -g sddm -s /bin/false sddm
+install -v -dm755 $R/var/lib/sddm && chown 64:64 $R/var/lib/sddm
+install -d -m755 $R/etc/sddm.conf.d
+[ -e $R/etc/sddm.conf.d/10-nullos-wayland.conf ] || printf '%s\n' '[General]' 'DisplayServer=wayland' 'Numlock=on' '' '[Theme]' 'Current=breeze' '' '[Wayland]' 'CompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --locale1' > $R/etc/sddm.conf.d/10-nullos-wayland.conf
+p=$R/etc/pam.d
+[ -e $p/sddm ] || printf '%s\n' '# Begin /etc/pam.d/sddm' 'auth     requisite      pam_nologin.so' 'auth     required       pam_env.so' 'auth     required       pam_succeed_if.so uid >= 1000 quiet' 'auth     include        system-auth' 'account  include        system-account' 'password include        system-password' 'session  required       pam_limits.so' 'session  include        system-session' '# End /etc/pam.d/sddm' > $p/sddm
+[ -e $p/sddm-autologin ] || printf '%s\n' '# Begin /etc/pam.d/sddm-autologin' 'auth     requisite      pam_nologin.so' 'auth     required       pam_env.so' 'auth     required       pam_succeed_if.so uid >= 1000 quiet' 'auth     required       pam_permit.so' 'account  include        system-account' 'password required       pam_deny.so' 'session  required       pam_limits.so' 'session  include        system-session' '# End /etc/pam.d/sddm-autologin' > $p/sddm-autologin
+[ -e $p/sddm-greeter ] || printf '%s\n' '# Begin /etc/pam.d/sddm-greeter' 'auth     required       pam_env.so' 'auth     required       pam_permit.so' 'account  required       pam_permit.so' 'password required       pam_deny.so' 'session  required       pam_unix.so' '-session optional       pam_systemd.so' '# End /etc/pam.d/sddm-greeter' > $p/sddm-greeter
+true'''
+
+[upstream]
+github = "sddm/sddm"

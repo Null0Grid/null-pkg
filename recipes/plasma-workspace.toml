@@ -1,0 +1,24 @@
+name = "plasma-workspace"
+version = "6.7.4"
+type = "source"
+source = "https://download.kde.org/stable/plasma/{version}/plasma-workspace-{version}.tar.xz"
+md5 = "05560389f2f05f669e009c2fd0ebe59f"        # from the BLFS 13.1 book
+sha256 = "21ec3c002929eb65377a1ae0eb105b9ab6f608049dac5493e188f51bd50398d5"   # checked against the book md5 before pinning
+depends = ["kpipewire"]
+
+[build]
+# KDE Plasma 6.7.4, the book's loop for one package, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_QT5=OFF -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[scripts]
+post_install = '''f=$NULL_ROOT/etc/pam.d; install -d -m755 $f
+[ -e $f/kde ] || printf '%s\n' '# Begin /etc/pam.d/kde' 'auth     requisite      pam_nologin.so' 'auth     required       pam_env.so' 'auth     required       pam_succeed_if.so uid >= 1000 quiet' 'auth     include        system-auth' 'account  include        system-account' 'password include        system-password' 'session  include        system-session' '# End /etc/pam.d/kde' > $f/kde
+[ -e $f/kde-np ] || printf '%s\n' '# Begin /etc/pam.d/kde-np' 'auth     requisite      pam_nologin.so' 'auth     required       pam_env.so' 'auth     required       pam_succeed_if.so uid >= 1000 quiet' 'auth     required       pam_permit.so' 'account  include        system-account' 'password include        system-password' 'session  include        system-session' '# End /etc/pam.d/kde-np' > $f/kde-np
+[ -e $f/kscreensaver ] || printf '%s\n' '# Begin /etc/pam.d/kscreensaver' 'auth    include system-auth' 'account include system-account' '# End /etc/pam.d/kscreensaver' > $f/kscreensaver
+true'''
+
+[upstream]
+anitya_name = "plasma-workspace"

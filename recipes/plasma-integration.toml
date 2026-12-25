@@ -1,0 +1,17 @@
+name = "plasma-integration"
+version = "6.7.4"
+type = "source"
+source = "https://download.kde.org/stable/plasma/{version}/plasma-integration-{version}.tar.xz"
+md5 = "270a34cd1483afba2295c18ee09c5da7"        # from the BLFS 13.1 book
+sha256 = "54e65b1170499ccc567f9bb7586809d4739ea728efcf1bc877d1709db6e7347a"   # checked against the book md5 before pinning
+depends = ["kactivitymanagerd"]
+
+[build]
+# KDE Plasma 6.7.4, the book's loop for one package, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_QT5=OFF -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "plasma-integration"

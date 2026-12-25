@@ -1,0 +1,19 @@
+name = "kdeplasma-addons"
+version = "6.7.4"
+type = "source"
+source = "https://download.kde.org/stable/plasma/{version}/kdeplasma-addons-{version}.tar.xz"
+md5 = "fface9f4ea1a88a2e37b01edd8757db5"        # from the BLFS 13.1 book
+sha256 = "5098c28b7e4e0c1c9320db28c2e778f3ecd5c62d655c95983993f66003980ec1"   # checked against the book md5 before pinning
+depends = ["oxygen-sounds"]
+
+[build]
+# KDE Plasma 6.7.4, the book's loop for one package, into /usr
+# the keyboard-lighting helper (kameleon QMK) needs Rust via corrosion; it is switched off so no Rust toolchain is needed
+prepare = '''sed -i '/find_package(Corrosion REQUIRED)/d' CMakeLists.txt && sed -i 's/if(NOT CMAKE_SYSTEM_NAME MATCHES FreeBSD)/if(FALSE)/' kdeds/kameleon/CMakeLists.txt'''
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_QT5=OFF -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "kdeplasma-addons"

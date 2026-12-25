@@ -1,0 +1,17 @@
+name = "plasma-systemmonitor"
+version = "6.7.4"
+type = "source"
+source = "https://download.kde.org/stable/plasma/{version}/plasma-systemmonitor-{version}.tar.xz"
+md5 = "71e9c21163c2304bea2cbf1c013811d1"        # from the BLFS 13.1 book
+sha256 = "80694f9d683a3720116197f7899e47a0b10f01a46a66af65ee079e2145897a8d"   # checked against the book md5 before pinning
+depends = ["systemsettings"]
+
+[build]
+# KDE Plasma 6.7.4, the book's loop for one package, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_QT5=OFF -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "plasma-systemmonitor"

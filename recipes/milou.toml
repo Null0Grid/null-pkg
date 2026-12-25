@@ -1,0 +1,17 @@
+name = "milou"
+version = "6.7.4"
+type = "source"
+source = "https://download.kde.org/stable/plasma/{version}/milou-{version}.tar.xz"
+md5 = "3060fbba5172818f9020cb58d4954ec4"        # from the BLFS 13.1 book
+sha256 = "88ed9119b777c7107657b47b68af34a2c2de422f709d1409b7c2d7721463e247"   # checked against the book md5 before pinning
+depends = ["kwrited"]
+
+[build]
+# KDE Plasma 6.7.4, the book's loop for one package, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_QT5=OFF -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "milou"

@@ -1,0 +1,17 @@
+name = "kscreen"
+version = "6.7.4"
+type = "source"
+source = "https://download.kde.org/stable/plasma/{version}/kscreen-{version}.tar.xz"
+md5 = "4ac0f5f96942c954bb1e2c5d9022775e"        # from the BLFS 13.1 book
+sha256 = "8918c970ae363c7c1b8db76b21dc969162b5f41353fd88bde8667b46536eb8a6"   # checked against the book md5 before pinning
+depends = ["kmenuedit"]
+
+[build]
+# KDE Plasma 6.7.4, the book's loop for one package, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_QT5=OFF -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "kscreen"

@@ -1,0 +1,17 @@
+name = "qqc2-breeze-style"
+version = "6.7.4"
+type = "source"
+source = "https://download.kde.org/stable/plasma/{version}/qqc2-breeze-style-{version}.tar.xz"
+md5 = "97bd995296967e15827b872e7d8d2466"        # from the BLFS 13.1 book
+sha256 = "3ae0c98d3bdbe3d1909f866e731b4a0971f90b8c274353d67e581d231474ca98"   # checked against the book md5 before pinning
+depends = ["plasma-systemmonitor"]
+
+[build]
+# KDE Plasma 6.7.4, the book's loop for one package, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_QT5=OFF -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "qqc2-breeze-style"

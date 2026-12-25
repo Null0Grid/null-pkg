@@ -1,0 +1,17 @@
+name = "powerdevil"
+version = "6.7.4"
+type = "source"
+source = "https://download.kde.org/stable/plasma/{version}/powerdevil-{version}.tar.xz"
+md5 = "b22d49f39d68c06fa0dccd1f0b020d0b"        # from the BLFS 13.1 book
+sha256 = "cfd53172f168b5a80cba7ab85e7b929f6d7c7e0fa80ed0d48da140b5a7d698e3"   # checked against the book md5 before pinning
+depends = ["polkit-kde-agent-1"]
+
+[build]
+# KDE Plasma 6.7.4, the book's loop for one package, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_QT5=OFF -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "powerdevil"

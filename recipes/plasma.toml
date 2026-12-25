@@ -1,0 +1,5 @@
+name = "plasma"
+title = "Stage 6 step 34: KDE Plasma 6.7.4 on Wayland (52 packages) + SDDM login screen"
+version = "6.7.4"
+type = "group"
+depends = ["kdecoration", "libkscreen", "libksysguard", "breeze", "breeze-gtk", "layer-shell-qt", "plasma-activities", "libplasma", "kscreenlocker", "kglobalacceld", "kwayland", "aurorae", "knighttime", "plasma-keyboard", "kwin", "plasma5support", "plasma-activities-stats", "kpipewire", "plasma-workspace", "plasma-disks", "bluedevil", "kde-gtk-config", "kmenuedit", "kscreen", "kwallet-pam", "kwrited", "milou", "plasma-nm", "plasma-pa", "plasma-workspace-wallpapers", "polkit-kde-agent-1", "powerdevil", "plasma-desktop", "ksshaskpass", "sddm-kcm", "kactivitymanagerd", "plasma-integration", "xdg-desktop-portal-kde", "plasma-vault", "kde-cli-tools", "systemsettings", "plasma-systemmonitor", "qqc2-breeze-style", "ksystemstats", "oxygen-sounds", "kdeplasma-addons", "plasma-welcome", "ocean-sound-theme", "oxygen", "spectacle", "plasma-setup", "kinfocenter", "sddm"]

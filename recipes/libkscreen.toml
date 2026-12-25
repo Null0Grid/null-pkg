@@ -1,0 +1,17 @@
+name = "libkscreen"
+version = "6.7.4"
+type = "source"
+source = "https://download.kde.org/stable/plasma/{version}/libkscreen-{version}.tar.xz"
+md5 = "227422d0896d13924d99a74707b3e05c"        # from the BLFS 13.1 book
+sha256 = "f40bfbd83147a7c7ff387ffe5053cc2ea000bdb21555a0b3d06da3c59d7b4977"   # checked against the book md5 before pinning
+depends = ["kdecoration"]
+
+[build]
+# KDE Plasma 6.7.4, the book's loop for one package, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_QT5=OFF -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "libkscreen"

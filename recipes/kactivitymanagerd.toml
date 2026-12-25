@@ -1,0 +1,17 @@
+name = "kactivitymanagerd"
+version = "6.7.4"
+type = "source"
+source = "https://download.kde.org/stable/plasma/{version}/kactivitymanagerd-{version}.tar.xz"
+md5 = "4fac322a8f29f9368c2dc4df8ac1550a"        # from the BLFS 13.1 book
+sha256 = "b2e9c2537ddcc243774d41355428335167c2bb8e9fc48143c4e467528536c87f"   # checked against the book md5 before pinning
+depends = ["sddm-kcm"]
+
+[build]
+# KDE Plasma 6.7.4, the book's loop for one package, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_QT5=OFF -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "kactivitymanagerd"

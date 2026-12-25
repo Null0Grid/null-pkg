@@ -1,0 +1,17 @@
+name = "spectacle"
+version = "6.7.4"
+type = "source"
+source = "https://download.kde.org/stable/plasma/{version}/spectacle-{version}.tar.xz"
+md5 = "49398c5c4d5cef31ffb07b4cc36a4a8e"        # from the BLFS 13.1 book
+sha256 = "5c61ffd9b37ca6384b754d44a051c8f979ab77984f92e7ddf3a1c15156d65665"   # checked against the book md5 before pinning
+depends = ["oxygen"]
+
+[build]
+# KDE Plasma 6.7.4, the book's loop for one package, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_QT5=OFF -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "spectacle"

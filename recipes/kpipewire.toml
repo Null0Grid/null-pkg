@@ -1,0 +1,17 @@
+name = "kpipewire"
+version = "6.7.4"
+type = "source"
+source = "https://download.kde.org/stable/plasma/{version}/kpipewire-{version}.tar.xz"
+md5 = "4d1b0c26f8b55e117388ccf8c48a6f14"        # from the BLFS 13.1 book
+sha256 = "2020a6a94bb7726ec68004c7946ad7f6ed450dcee8f4e8b710c3680755afb1ab"   # checked against the book md5 before pinning
+depends = ["plasma-activities-stats"]
+
+[build]
+# KDE Plasma 6.7.4, the book's loop for one package, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_QT5=OFF -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "kpipewire"

@@ -1,0 +1,17 @@
+name = "plasma5support"
+version = "6.7.4"
+type = "source"
+source = "https://download.kde.org/stable/plasma/{version}/plasma5support-{version}.tar.xz"
+md5 = "649967c3120b2eacf73969528d7f6191"        # from the BLFS 13.1 book
+sha256 = "793fd67604547f34c6ecc89104c9d39c56d388b6b73181302e5c8d775782e6dd"   # checked against the book md5 before pinning
+depends = ["kwin"]
+
+[build]
+# KDE Plasma 6.7.4, the book's loop for one package, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_QT5=OFF -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "plasma5support"

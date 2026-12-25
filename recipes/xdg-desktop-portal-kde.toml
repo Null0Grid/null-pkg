@@ -1,0 +1,17 @@
+name = "xdg-desktop-portal-kde"
+version = "6.7.4"
+type = "source"
+source = "https://download.kde.org/stable/plasma/{version}/xdg-desktop-portal-kde-{version}.tar.xz"
+md5 = "3973cb7ade619898813fbb17a6dd39a1"        # from the BLFS 13.1 book
+sha256 = "bb4b955e2f52a832f221d3fb7182cebf920653a0ad1e3201abd29f134d4c33f3"   # checked against the book md5 before pinning
+depends = ["plasma-integration"]
+
+[build]
+# KDE Plasma 6.7.4, the book's loop for one package, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_QT5=OFF -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "xdg-desktop-portal-kde"

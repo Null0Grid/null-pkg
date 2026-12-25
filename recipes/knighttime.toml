@@ -1,0 +1,17 @@
+name = "knighttime"
+version = "6.7.4"
+type = "source"
+source = "https://download.kde.org/stable/plasma/{version}/knighttime-{version}.tar.xz"
+md5 = "b035d3a464916c60a21b8a57d0698612"        # from the BLFS 13.1 book
+sha256 = "df367488f087897156523ea98cd239297642de10e5e053b8e7255e94e7935ede"   # checked against the book md5 before pinning
+depends = ["aurorae"]
+
+[build]
+# KDE Plasma 6.7.4, the book's loop for one package, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_QT5=OFF -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "knighttime"

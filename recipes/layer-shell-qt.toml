@@ -1,0 +1,17 @@
+name = "layer-shell-qt"
+version = "6.7.4"
+type = "source"
+source = "https://download.kde.org/stable/plasma/{version}/layer-shell-qt-{version}.tar.xz"
+md5 = "34f89e74bc586c7e280ac512f8474691"        # from the BLFS 13.1 book
+sha256 = "6a5b064619739c6f4a2de70c56abfbadfc334dcb626152a1e8188a807ca86567"   # checked against the book md5 before pinning
+depends = ["breeze-gtk"]
+
+[build]
+# KDE Plasma 6.7.4, the book's loop for one package, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_QT5=OFF -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "layer-shell-qt"

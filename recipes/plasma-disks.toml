@@ -1,0 +1,17 @@
+name = "plasma-disks"
+version = "6.7.4"
+type = "source"
+source = "https://download.kde.org/stable/plasma/{version}/plasma-disks-{version}.tar.xz"
+md5 = "a8cc96ebd2c5151d36d442ccc11a8733"        # from the BLFS 13.1 book
+sha256 = "232d7f6343e5c8a5c5cfcff4e0f80fdfd0063e4aba79ebd8a431c66d9a58c13a"   # checked against the book md5 before pinning
+depends = ["plasma-workspace"]
+
+[build]
+# KDE Plasma 6.7.4, the book's loop for one package, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_QT5=OFF -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "plasma-disks"

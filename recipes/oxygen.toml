@@ -1,0 +1,17 @@
+name = "oxygen"
+version = "6.7.4"
+type = "source"
+source = "https://download.kde.org/stable/plasma/{version}/oxygen-{version}.tar.xz"
+md5 = "360d670ed2bb8aa1286d466539011106"        # from the BLFS 13.1 book
+sha256 = "9e64ac80a01ed904110b88232e509c7ae920d6d8b1202880ff557e5c621919af"   # checked against the book md5 before pinning
+depends = ["ocean-sound-theme"]
+
+[build]
+# KDE Plasma 6.7.4, the book's loop for one package, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_QT5=OFF -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "oxygen"

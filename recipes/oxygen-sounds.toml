@@ -1,0 +1,17 @@
+name = "oxygen-sounds"
+version = "6.7.4"
+type = "source"
+source = "https://download.kde.org/stable/plasma/{version}/oxygen-sounds-{version}.tar.xz"
+md5 = "a3673682283357c8f04e89606af11d93"        # from the BLFS 13.1 book
+sha256 = "4e7b942544e5ebdecda5eb23a6858ac2a9429c0c54ffba8a2455f1ff4b9ca9de"   # checked against the book md5 before pinning
+depends = ["ksystemstats"]
+
+[build]
+# KDE Plasma 6.7.4, the book's loop for one package, into /usr
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_QT5=OFF -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "oxygen-sounds"
