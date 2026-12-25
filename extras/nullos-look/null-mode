@@ -65,4 +65,9 @@ WP="/usr/share/wallpapers/Null-$N-$WP"
 [ -n "$WP" ] && { plasma-apply-wallpaperimage "$WP" >/dev/null 2>&1 || true; }
 
 echo "$M" > "$STATE"
+# The desktop shell only reloads its icons on the following switch, so restart it now
+# (the bar blinks for a second) to show this mode's icons straight away.
+if systemctl --user -q is-active plasma-plasmashell 2>/dev/null; then
+  systemctl --user restart plasma-plasmashell
+fi
 echo "nullos is now in $N mode. Open apps pick up the colors right away; new Konsole windows use the Null $N profile."
