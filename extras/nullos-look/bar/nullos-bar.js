@@ -21,8 +21,9 @@ function add(plugin, groups) {
 }
 function stat(title, sensor) {
   return add("org.kde.plasma.systemmonitor", {
-    Appearance: { chartFace: "org.kde.ksysguard.textonly", title: title, showTitle: true },
-    Sensors: { highPrioritySensorIds: JSON.stringify([sensor]) }
+    Appearance: { chartFace: "org.kde.ksysguard.textonly", title: title, showTitle: false },
+    Sensors: { highPrioritySensorIds: JSON.stringify([sensor]) },
+    SensorLabels: (function () { var l = {}; l[sensor] = title; return l; })()   // "cpu 0.3%", not "Total Usage"
   });
 }
 
