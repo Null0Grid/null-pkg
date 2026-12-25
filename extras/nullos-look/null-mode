@@ -41,8 +41,10 @@ ICONS="NullLine-$N"
 if [ -d "/usr/share/icons/$ICONS" ]; then
   for c in /usr/libexec/plasma-changeicons /usr/lib/plasma-changeicons; do [ -x "$c" ] && { "$c" "$ICONS" >/dev/null 2>&1 || true; break; }; done
 fi
-WP=$(ls -d /usr/share/wallpapers/null-$M-* 2>/dev/null | head -1 || true)
-[ -n "$WP" ] && plasma-apply-wallpaperimage "$WP" >/dev/null 2>&1 || true
+case "$N" in Focus) WP=Grid-Horizon ;; Fun) WP=Pastel-Horizon ;; Whiteout) WP=Mono-Horizon ;; esac
+WP="/usr/share/wallpapers/Null-$N-$WP"
+[ -d "$WP" ] || WP=$(ls -d /usr/share/wallpapers/Null-$N-* 2>/dev/null | head -1 || true)
+[ -n "$WP" ] && { plasma-apply-wallpaperimage "$WP" >/dev/null 2>&1 || true; }
 
 echo "$M" > "$STATE"
 echo "nullos is now in $N mode. Open apps pick up the colors right away; new Konsole windows use the Null $N profile."
