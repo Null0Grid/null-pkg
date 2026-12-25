@@ -20,7 +20,15 @@ for w in plasmoids/*/; do d=/usr/share/plasma/plasmoids/$(basename $w); rm -rf $
 install -m644 icons/*.svg /usr/share/icons/hicolor/scalable/apps/
 # base icon theme the NullLine themes inherit from (null-os-art v1.0.0 has none)
 install -d /usr/share/icons/NullLine/scalable/apps && install -m644 icons/NullLine/index.theme /usr/share/icons/NullLine/
+install -m644 icons/NullLine/*.svg /usr/share/icons/NullLine/scalable/apps/   # app icons NullLine is missing (Screenshot)
+# Null File Phosphor asks for its own colored icon; on nullos it uses the mode's NullLine
+# null-file icon instead (/usr/local/share comes before /usr/share)
+if [ -f /usr/share/applications/null-file-phosphor.desktop ]; then
+  install -d /usr/local/share/applications
+  sed 's/^Icon=.*/Icon=null-file/' /usr/share/applications/null-file-phosphor.desktop > /usr/local/share/applications/null-file-phosphor.desktop
+fi
 install -m755 bar/null-bar /usr/bin/null-bar
 gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
 echo "installed: Null Focus, Null Fun, Null Whiteout"
 echo "now run (as yourself, not sudo):  null-mode focus   and   null-bar setup"
+echo "(after an update, restart the desktop once:  systemctl --user restart plasma-plasmashell)"

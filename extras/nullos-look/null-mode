@@ -52,7 +52,6 @@ for i in nullos-start nullos-task-view nullos-allapps; do
       -e "s/\.ColorScheme-HighlightedText{color:#[0-9a-fA-F]*}/.ColorScheme-HighlightedText{color:$HLT}/" \
       "/usr/share/icons/hicolor/scalable/apps/$i.svg" > "$MINE/$i.svg"
 done
-rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/icon-cache.kcache"
 
 # 6. Icons and wallpaper, once null-art is installed (checklist steps 39 and 40)
 ICONS="NullLine-$N"
