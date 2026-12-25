@@ -2,6 +2,8 @@
 # null-bar: set up the nullos floating bar, or move it.
 #   null-bar setup [left|center|right]   build the bar (replaces the current panels)
 #   null-bar left | center | right       move the bar
+#   null-bar dodge | autohide | always   hiding: slide down when a window covers it (default),
+#                                        whenever the pointer leaves it, or never
 # Run it as yourself inside Plasma (or over SSH with the session's environment).
 set -e
 [ "$(id -u)" -eq 0 ] && { echo "null-bar: run it as your own user, not with sudo" >&2; exit 1; }
@@ -40,5 +42,9 @@ case "$1" in
   left|center|right)
     run "panels().forEach(function (p) { if (p.location == \"bottom\") p.alignment = \"$1\"; });"
     echo "bar moved to the $1" ;;
-  *) echo "usage: null-bar setup [left|center|right] | null-bar left|center|right" >&2; exit 1 ;;
+  dodge|autohide|always)
+    case "$1" in dodge) H=dodgewindows ;; autohide) H=autohide ;; always) H=none ;; esac
+    run "panels().forEach(function (p) { if (p.location == \"bottom\") p.hiding = \"$H\"; });"
+    echo "bar hiding: $1" ;;
+  *) echo "usage: null-bar setup [left|center|right] | null-bar left|center|right | null-bar dodge|autohide|always" >&2; exit 1 ;;
 esac

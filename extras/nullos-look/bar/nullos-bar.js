@@ -9,7 +9,7 @@ bar.height = 56;
 bar.floating = true;
 bar.lengthMode = "fit";
 bar.alignment = ALIGN;
-bar.hiding = "none";
+bar.hiding = "dodgewindows";   // slides down when a window covers it (full screen, maximized)
 
 function add(plugin, groups) {
   var w = bar.addWidget(plugin);
