@@ -56,9 +56,14 @@ kwriteconfig6 --file /etc/xdg/kdeglobals --group KDE --key DefaultLightLookAndFe
 # Null-Dark / Null-Color / Null-White icon themes: NullLine apps + tray and status icons in
 # the mode's accent instead of grey (built from the Breeze themes on this machine)
 python3 make-status-icons.py
+# animations stay on in VMs (KWin turns them off with software OpenGL): for the systemd
+# user session and for Plasma's own start script
+install -d /usr/lib/environment.d /etc/xdg/plasma-workspace/env
+install -m644 session/90-nullos-kwin.conf /usr/lib/environment.d/
+install -m644 session/nullos-kwin.sh /etc/xdg/plasma-workspace/env/
 # keep null-mode in step with the mode picked in System Settings
 install -m644 systemd/nullos-mode-sync.path systemd/nullos-mode-sync.service /usr/lib/systemd/user/
 systemctl --global enable nullos-mode-sync.path >/dev/null 2>&1 || true
 echo "installed: Null Dark, Null Color, Null White"
 echo "now run (as yourself, not sudo):  null-mode dark,  null-bar setup  and  null-desktop"
-echo "(after an update, restart the desktop once:  systemctl --user restart plasma-plasmashell)"
+echo "(after an update, restart the desktop once:  systemctl --user restart plasma-plasmashell; animations need a log out and back in)"

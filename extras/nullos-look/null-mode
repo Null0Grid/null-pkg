@@ -51,6 +51,10 @@ kwriteconfig6 --file konsolerc --group MainWindow --key MenuBar Disabled
 # 4. Effects: White has no blur, shadows or transparency; the other modes keep them
 if [ "$N" = White ]; then on=false; else on=true; fi
 kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled "$on"
+# the bar and popups slide in and out (250 ms) in every mode
+kwriteconfig6 --file kwinrc --group Plugins --key slidingpopupsEnabled true
+kwriteconfig6 --file kwinrc --group Effect-slidingpopups --key SlideInTime 250
+kwriteconfig6 --file kwinrc --group Effect-slidingpopups --key SlideOutTime 250
 kwriteconfig6 --file kwinrc --group Plugins --key contrastEnabled "$on"
 kwriteconfig6 --file breezerc --group Common --key ShadowSize "$([ $on = true ] && echo ShadowLarge || echo ShadowNone)"
 kwriteconfig6 --file breezerc --group Common --key OutlineCloseButton "$([ $on = true ] && echo false || echo true)"
