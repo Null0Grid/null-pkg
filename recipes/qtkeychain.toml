@@ -1,0 +1,16 @@
+name = "qtkeychain"
+version = "0.16.0"
+type = "source"
+source = "https://github.com/frankosterfeld/qtkeychain/archive/{version}/qtkeychain-{version}.tar.gz"
+md5 = "f97ec6ec37a465abdea63c2def01f280"        # from the BLFS 13.1 book
+sha256 = "3be26ec4ae30eecf0c2ff7572ba83799791b157c76e15a05ef35f23dc25e4054"   # checked against the book md5 before pinning
+depends = ["qt6", "libsecret"]
+
+[build]
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D BUILD_WITH_QT6=ON -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+github = "frankosterfeld/qtkeychain"

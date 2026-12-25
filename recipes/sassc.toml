@@ -1,0 +1,16 @@
+name = "sassc"
+version = "3.6.2"
+type = "source"
+source = "https://github.com/sass/sassc/archive/{version}/sassc-{version}.tar.gz"
+md5 = "4c3b06ce2979f2a9f0a35093e501d8bb"        # from the BLFS 13.1 book
+sha256 = "608dc9002b45a91d11ed59e352469ecc05e4f58fc1259fc9a9f5b8f0f8348a03"   # checked against the book md5 before pinning
+depends = ["libsass"]
+
+[build]
+prepare = '''autoreconf -fi'''
+configure = '''./configure --prefix=/usr'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+github = "sass/sassc"

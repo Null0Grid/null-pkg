@@ -1,0 +1,15 @@
+name = "hwdata"
+version = "0.410"
+type = "source"
+source = "https://github.com/vcrhonek/hwdata/archive/v{version}/hwdata-{version}.tar.gz"
+md5 = "07f1de937ff5b830280f6157221164eb"        # from the BLFS 13.1 book
+sha256 = "2864b061b179b8ad8cb6a7339ca07678240a183d9cedce8677a4950acaf798e0"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+configure = '''./configure --prefix=/usr --disable-blacklist'''
+make = ''''''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "hwdata"

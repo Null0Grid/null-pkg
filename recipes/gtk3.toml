@@ -1,0 +1,19 @@
+name = "gtk3"
+version = "3.24.52"
+type = "source"
+source = "https://download.gnome.org/sources/gtk/3.24/gtk-{version}.tar.xz"
+md5 = "4dfad1e56bf8ad25dfab58add17e7146"        # from the BLFS 13.1 book
+sha256 = "80931fa472a77b9a164f6740e3c0b444fac6770054632d35a7ff9d679e5e7b9f"   # checked against the book md5 before pinning
+depends = ["at-spi2-core", "gdk-pixbuf", "libepoxy", "pango", "libxkbcommon", "wayland", "wayland-protocols", "libXi", "libXrandr", "libXcursor", "libXdamage", "libXinerama", "libXcomposite"]
+
+[build]
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D man=false -D introspection=false -D broadway_backend=false -D examples=false -D tests=false -D demos=false'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[scripts]
+post_install = '''gtk-query-immodules-3.0 --update-cache; glib-compile-schemas $NULL_ROOT/usr/share/glib-2.0/schemas'''
+
+[upstream]
+anitya_name = "gtk3"

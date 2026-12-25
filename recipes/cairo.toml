@@ -1,0 +1,16 @@
+name = "cairo"
+version = "1.18.4"
+type = "source"
+source = "https://www.cairographics.org/releases/cairo-{version}.tar.xz"
+md5 = "db575fb41bbda127e0147e401f36f8ac"        # from the BLFS 13.1 book
+sha256 = "445ed8208a6e4823de1226a74ca319d3600e83f6369f99b14265006599c32ccb"   # checked against the book md5 before pinning
+depends = ["libpng", "pixman", "fontconfig", "glib", "libX11", "libXrender", "libXext"]
+
+[build]
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D tests=disabled'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "cairo"

@@ -1,0 +1,16 @@
+name = "kirigami-addons"
+version = "1.13.1"
+type = "source"
+source = "https://download.kde.org/stable/kirigami-addons/kirigami-addons-{version}.tar.xz"
+md5 = "d3a1944cb0dddcea3f441f04ee54c0d0"        # from the BLFS 13.1 book
+sha256 = "76026f0abe8c948208ce75a02a9ecac60c618ac5288ca546e09da64bc4af7050"   # checked against the book md5 before pinning
+depends = ["kf6"]
+
+[build]
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D CMAKE_SKIP_INSTALL_RPATH=ON -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "kirigami-addons"

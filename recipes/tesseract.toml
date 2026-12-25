@@ -1,0 +1,16 @@
+name = "tesseract"
+version = "5.5.3"
+type = "source"
+source = "https://github.com/tesseract-ocr/tesseract/archive/{version}/tesseract-{version}.tar.gz"
+md5 = "561b6b104238fffa1d00362ac72ea397"        # from the BLFS 13.1 book
+sha256 = "9218e62793116d42a9f6d14cd9348518b27f382096eea3d0f2d1a24616bb5884"   # checked against the book md5 before pinning
+depends = ["leptonica", "curl", "icu", "libarchive", "pango"]
+
+[build]
+prepare = '''./autogen.sh'''
+configure = '''./configure --prefix=/usr --disable-static'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+github = "tesseract-ocr/tesseract"

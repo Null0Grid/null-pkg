@@ -1,0 +1,16 @@
+name = "pulseaudio-qt"
+version = "1.8.1"
+type = "source"
+source = "https://download.kde.org/stable/pulseaudio-qt/pulseaudio-qt-{version}.tar.xz"
+md5 = "fa37fbba12097a6ff276f0a29ddec20f"        # from the BLFS 13.1 book
+sha256 = "79619c55b94808aa7d307fb234ad39a1096d088f21f806be0e788be79a76b3c9"   # checked against the book md5 before pinning
+depends = ["kf6", "pulseaudio"]
+
+[build]
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D CMAKE_SKIP_INSTALL_RPATH=ON -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "pulseaudio-qt"

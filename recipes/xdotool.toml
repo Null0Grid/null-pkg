@@ -1,0 +1,15 @@
+name = "xdotool"
+version = "4.20260303.1"
+type = "source"
+source = "https://github.com/jordansissel/xdotool/archive/v{version}/xdotool-{version}.tar.gz"
+md5 = "fc6864ebb381f8b50c37e2d46dbd37b1"        # from the BLFS 13.1 book
+sha256 = "c1f971a384da588eb99ca0755fc4300316d49c1e612537e3f1de52215e104fa3"   # checked against the book md5 before pinning
+depends = ["libXtst", "libXinerama", "libxkbcommon"]
+
+[build]
+configure = ''''''
+make = '''make WITHOUT_RPATH_FIX=1 PREFIX=/usr'''
+install = '''make PREFIX=/usr INSTALLMAN=/usr/share/man DESTDIR=$DESTDIR install'''
+
+[upstream]
+github = "jordansissel/xdotool"

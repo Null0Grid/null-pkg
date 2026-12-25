@@ -1,0 +1,16 @@
+name = "fribidi"
+version = "1.0.16"
+type = "source"
+source = "https://github.com/fribidi/fribidi/releases/download/v{version}/fribidi-{version}.tar.xz"
+md5 = "333ad150991097a627755b752b87f9ff"        # from the BLFS 13.1 book
+sha256 = "1b1cde5b235d40479e91be2f0e88a309e3214c8ab470ec8a2744d82a5a9ea05c"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D docs=false'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "fribidi"

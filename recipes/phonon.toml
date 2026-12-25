@@ -1,0 +1,17 @@
+name = "phonon"
+version = "4.12.0"
+type = "source"
+source = "https://download.kde.org/stable/phonon/{version}/phonon-{version}.tar.xz"
+md5 = "e80e9c73967080016bdb3c0ee514ceab"        # from the BLFS 13.1 book
+sha256 = "3287ffe0fbcc2d4aa1363f9e15747302d0b080090fe76e5f211d809ecb43f39a"   # checked against the book md5 before pinning
+depends = ["qt6", "extra-cmake-modules", "glib"]
+
+[build]
+# no backend yet (phonon-backend-vlc needs VLC); Plasma only needs the library to build
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D PHONON_BUILD_QT5=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "phonon"

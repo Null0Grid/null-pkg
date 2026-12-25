@@ -1,0 +1,16 @@
+name = "leptonica"
+version = "1.87.0"
+type = "source"
+source = "https://github.com/DanBloomberg/leptonica/releases/download/{version}/leptonica-{version}.tar.gz"
+md5 = "d523d2c883b71850a46af2517d8915bf"        # from the BLFS 13.1 book
+sha256 = "c73363397f96eb1295602bf44d708a994ad42046c791bf03ea0505d829bdb6a7"   # checked against the book md5 before pinning
+depends = ["libjpeg-turbo", "libpng", "libwebp", "tiff"]
+
+[build]
+prepare = '''./autogen.sh'''
+configure = '''./configure --prefix=/usr --disable-static'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "leptonica"

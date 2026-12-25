@@ -1,0 +1,15 @@
+name = "boost"
+version = "1.92.0"
+type = "source"
+source = "https://github.com/boostorg/boost/releases/download/boost-{version}/boost-{version}-b2-nodocs.tar.xz"
+md5 = "01f7ba6534c21e1b49dc9f69524bf5e4"        # from the BLFS 13.1 book
+sha256 = "ea7b982002cc9dfbe59b0b217b206f470dc75f3de0bb2973d844118934d82411"   # checked against the book md5 before pinning
+depends = ["which", "python", "icu"]
+
+[build]
+configure = '''./bootstrap.sh --prefix=/usr --with-python=python3'''
+make = '''./b2 stage -j$(nproc) threading=multi link=shared'''
+install = '''./b2 install --prefix=$DESTDIR/usr threading=multi link=shared'''
+
+[upstream]
+anitya_name = "boost"

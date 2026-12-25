@@ -1,0 +1,17 @@
+name = "pulseaudio"
+version = "17.0"
+type = "source"
+source = "https://www.freedesktop.org/software/pulseaudio/releases/pulseaudio-{version}.tar.xz"
+md5 = "c4a3596a26ff4b9dcd0c394dd1d4f8ee"        # from the BLFS 13.1 book
+sha256 = "053794d6671a3e397d849e478a80b82a63cb9d8ca296bd35b73317bb5ceb87b5"   # checked against the book md5 before pinning
+depends = ["libsndfile", "alsa-lib", "glib", "libX11"]
+
+[build]
+# client libraries only (daemon=false): PipeWire stays the sound server and answers the PulseAudio protocol
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D daemon=false -D database=simple -D doxygen=false -D man=false -D bluez5=disabled -D tests=false'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "pulseaudio"

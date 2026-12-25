@@ -1,0 +1,16 @@
+name = "utfcpp"
+version = "4.1.1"
+type = "source"
+source = "https://github.com/nemtrif/utfcpp/archive/v{version}/utfcpp-{version}.tar.gz"
+md5 = "2b439bf8f222cd85bac0d2603265a246"        # from the BLFS 13.1 book
+sha256 = "1ca68016f0abc24172998e39ce0d8f8e2b7a26f7579a0ff85d4e1b9a7aea56f8"   # checked against the book md5 before pinning
+depends = ["cmake"]
+
+[build]
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr ..'''
+make = ''''''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+github = "nemtrif/utfcpp"

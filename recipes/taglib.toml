@@ -1,0 +1,16 @@
+name = "taglib"
+version = "2.3.1"
+type = "source"
+source = "https://taglib.org/releases/taglib-{version}.tar.gz"
+md5 = "b189dcfcf284179c04b97a89887e0ce6"        # from the BLFS 13.1 book
+sha256 = "a19d90e6fd41d09a0281ec0fe762d51491d7a6ccffc923c4f7868c5e647ca230"   # checked against the book md5 before pinning
+depends = ["cmake", "utfcpp", "zlib"]
+
+[build]
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D BUILD_SHARED_LIBS=ON ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "taglib"

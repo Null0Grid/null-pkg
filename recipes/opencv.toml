@@ -1,0 +1,17 @@
+name = "opencv"
+version = "4.13.0"
+type = "source"
+source = "https://github.com/opencv/opencv/archive/{version}/opencv-{version}.tar.gz"
+md5 = "f33c0ace3add57aba7b9d3fe3c41feb4"        # from the BLFS 13.1 book
+sha256 = "1d40ca017ea51c533cf9fd5cbde5b5fe7ae248291ddf2af99d4c17cf8e13017d"   # checked against the book md5 before pinning
+depends = ["libarchive", "cmake", "libjpeg-turbo", "libpng", "tiff", "libwebp"]
+
+[build]
+# IPP and ADE are off because OpenCV would download them unverified during cmake; no FFmpeg/GTK/xine backends (not needed by Plasma)
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D ENABLE_CXX11=ON -D BUILD_PERF_TESTS=OFF -D BUILD_TESTS=OFF -D BUILD_EXAMPLES=OFF -D ENABLE_PRECOMPILED_HEADERS=OFF -D CMAKE_SKIP_INSTALL_RPATH=ON -D BUILD_WITH_DEBUG_INFO=OFF -D OPENCV_GENERATE_PKGCONFIG=ON -D WITH_IPP=OFF -D WITH_ADE=OFF -D BUILD_opencv_gapi=OFF -D WITH_FFMPEG=OFF -D WITH_GSTREAMER=OFF -D WITH_GTK=OFF -D WITH_XINE=OFF -D BUILD_opencv_python3=OFF -D BUILD_JAVA=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "opencv"

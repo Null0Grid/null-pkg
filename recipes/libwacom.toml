@@ -1,0 +1,17 @@
+name = "libwacom"
+version = "2.19.1"
+type = "source"
+source = "https://github.com/linuxwacom/libwacom/releases/download/libwacom-{version}/libwacom-{version}.tar.xz"
+md5 = "83baa1eb388d506b670d13a8a18ff224"        # from the BLFS 13.1 book
+sha256 = "a1e5b1e7ef60fa70ed05b55d888d980ec7e86bd15594857f3c48c529b661bf32"   # checked against the book md5 before pinning
+depends = ["libevdev", "libgudev", "libxml2"]
+
+[build]
+# recommended by the book; plasma-desktop requires it for the tablet settings
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D tests=disabled'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "libwacom"

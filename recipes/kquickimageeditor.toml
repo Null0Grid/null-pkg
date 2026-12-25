@@ -1,0 +1,16 @@
+name = "kquickimageeditor"
+version = "0.6.2.1"
+type = "source"
+source = "https://github.com/KDE/kquickimageeditor/archive/v{version}/kquickimageeditor-{version}.tar.gz"
+md5 = "3ae93b786dfb9e2586f3142cb859d5d8"        # from the BLFS 13.1 book
+sha256 = "1e3f3639d3282a0a4b1734dd9f7700b95328899a4619eaeb5672a57c62cedc50"   # checked against the book md5 before pinning
+depends = ["kf6"]
+
+[build]
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D CMAKE_SKIP_INSTALL_RPATH=ON -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+github = "KDE/kquickimageeditor"

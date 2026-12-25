@@ -1,0 +1,24 @@
+name = "cracklib"
+version = "2.10.3"
+type = "source"
+source = "https://github.com/cracklib/cracklib/releases/download/v{version}/cracklib-{version}.tar.xz"
+md5 = "e8ea2b86de774fc09fdd0f2829680b19"        # from the BLFS 13.1 book
+sha256 = "1d1b83676b5673051b9373e1ca0db81c1fa88faf9a195a3c1af984fd9c250d66"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+# the word list comes in as a second download ([[patch]]); the dictionary is packed on the real system after install
+configure = '''./configure --prefix=/usr --disable-static --with-default-dict=/usr/lib/cracklib/pw_dict'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install && install -v -m755 -d $DESTDIR/usr/share/dict $DESTDIR/usr/lib/cracklib && xzcat $PATCHES/cracklib-words-2.10.3.xz > $DESTDIR/usr/share/dict/cracklib-words'''
+
+[scripts]
+post_install = '''create-cracklib-dict $NULL_ROOT/usr/share/dict/cracklib-words'''
+
+[upstream]
+anitya_name = "cracklib"
+
+[[patch]]
+url = "https://github.com/cracklib/cracklib/releases/download/v2.10.3/cracklib-words-2.10.3.xz"
+md5 = "f27804022dbf2682a7f7c353317f9a53"        # from the BLFS 13.1 book
+sha256 = "b3d1e0e0ae9bc7ffed65c0042d7c68bdb903368aa6b918f94572453c6ea874dc"   # checked against the book md5 before pinning

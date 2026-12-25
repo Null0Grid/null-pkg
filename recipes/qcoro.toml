@@ -1,0 +1,16 @@
+name = "qcoro"
+version = "0.13.0"
+type = "source"
+source = "https://github.com/danvratil/qcoro/archive/v{version}/qcoro-{version}.tar.gz"
+md5 = "1cc2b522b90d8d0842523f751e75c99b"        # from the BLFS 13.1 book
+sha256 = "4bff7513c5c8e301b66308df05795043b1792ed16381a484e5c990171b8ff19e"   # checked against the book md5 before pinning
+depends = ["qt6"]
+
+[build]
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D QCORO_BUILD_EXAMPLES=OFF -D BUILD_SHARED_LIBS=ON ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+github = "danvratil/qcoro"

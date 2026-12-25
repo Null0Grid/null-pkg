@@ -1,0 +1,15 @@
+name = "libqalculate"
+version = "5.12.0"
+type = "source"
+source = "https://github.com/Qalculate/libqalculate/releases/download/v{version}/libqalculate-{version}.tar.gz"
+md5 = "46f93f638b6ce747f17dba955f95c9cf"        # from the BLFS 13.1 book
+sha256 = "f3dfdcf97d5a9e3a5bc0ebe66afd184721b606276eee3ba0ada8c92a5e71d44c"   # checked against the book md5 before pinning
+depends = ["curl", "icu", "libxml2"]
+
+[build]
+configure = '''./configure --prefix=/usr --disable-static --docdir=/usr/share/doc/libqalculate-5.12.0'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install && rm -fv $DESTDIR/usr/lib/libqalculate.la'''
+
+[upstream]
+anitya_name = "libqalculate"

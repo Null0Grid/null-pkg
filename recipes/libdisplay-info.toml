@@ -1,0 +1,16 @@
+name = "libdisplay-info"
+version = "0.4.0"
+type = "source"
+source = "https://gitlab.freedesktop.org/emersion/libdisplay-info/-/releases/{version}/downloads/libdisplay-info-{version}.tar.xz"
+md5 = "af9f07493bd5ff560a98b95ea4c5c129"        # from the BLFS 13.1 book
+sha256 = "43b180baa143e2035654759d84e2b2f5ee77d5fe817c423838c7fe59c0d68459"   # checked against the book md5 before pinning
+depends = ["hwdata"]
+
+[build]
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "libdisplay-info"
