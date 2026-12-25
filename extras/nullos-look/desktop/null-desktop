@@ -8,8 +8,11 @@
 set -e
 [ "$(id -u)" -eq 0 ] && { echo "null-desktop: run it as your own user, not with sudo" >&2; exit 1; }
 DESK=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")
-APPS="${XDG_DATA_HOME:-$HOME/.local/share}/nullos/desktop-apps"
-mkdir -p "$DESK" "$APPS"
+L="${XDG_DATA_HOME:-$HOME/.local/share}/nullos/desktop-launchers"
+mkdir -p "$L"
+# an earlier version put launchers in ~/Desktop and an apps folder: tidy those away
+rm -f "$DESK/nullos.desktop" "$DESK/home.desktop" "$DESK/null-file.desktop" "$DESK/terminal.desktop" "$DESK/trash.desktop"
+rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/nullos/desktop-apps"
 
 launcher() {   # file  name  icon  exec-or-url  [link]
   f="$1"; shift
@@ -21,12 +24,14 @@ launcher() {   # file  name  icon  exec-or-url  [link]
   chmod 755 "$f"   # Plasma only runs desktop launchers that are executable
 }
 
-# --- left: system ---
-launcher "$DESK/nullos.desktop"    "nullos"    nullos-start   "kinfocenter"
-launcher "$DESK/home.desktop"      "Home"      user-home      "file://$HOME" link
-launcher "$DESK/null-file.desktop" "Null File" null-file      "konsole -e nf"
-launcher "$DESK/terminal.desktop"  "Terminal"  utilities-terminal "konsole"
-launcher "$DESK/trash.desktop"     "Trash"     user-trash     "trash:/" link
+# --- left: system, in the design's order ---
+rm -f "$L"/*.desktop
+launcher "$L/1-nullos.desktop"    "nullos"    nullos-start   "kinfocenter"
+launcher "$L/2-home.desktop"      "Home"      user-home      "file://$HOME" link
+launcher "$L/3-null-file.desktop" "Null File" null-file      "konsole -e nf"
+launcher "$L/4-terminal.desktop"  "Terminal"  utilities-terminal "konsole"
+launcher "$L/5-trash.desktop"     "Trash"     user-trash     "trash:/" link
+LEFT="\"file://$L/1-nullos.desktop\",\"file://$L/2-home.desktop\",\"file://$L/3-null-file.desktop\",\"file://$L/4-terminal.desktop\",\"file://$L/5-trash.desktop\""
 
 # --- right: apps that are installed ---
 find_app() {   # print the first installed .desktop file among the given names
@@ -38,13 +43,14 @@ find_app() {   # print the first installed .desktop file among the given names
   done
   return 1
 }
-rm -f "$APPS"/*.desktop
-n=0
+n=0; RIGHT=""
 add_app() {   # label  desktop-file-names...
   label="$1"; shift
   src=$(find_app "$@") || return 0
-  sed -e "s/^Name=.*/Name=$label/" -e '/^Name\[/d' "$src" > "$APPS/$1"
-  chmod 755 "$APPS/$1"; n=$((n + 1))
+  n=$((n + 1)); f="$L/app$n-$1"
+  sed -e "s/^Name=.*/Name=$label/" -e '/^Name\[/d' "$src" > "$f"
+  chmod 755 "$f"
+  RIGHT="$RIGHT${RIGHT:+,}\"file://$f\""
 }
 add_app "Null Grid" null-grid.desktop
 add_app "VS Code"   code.desktop com.visualstudio.code.desktop
@@ -53,8 +59,8 @@ add_app "Steam"     steam.desktop com.valvesoftware.Steam.desktop
 add_app "Discord"   discord.desktop com.discordapp.Discord.desktop
 add_app "Settings"  systemsettings.desktop org.kde.systemsettings.desktop
 
-# --- the layout: columns, 64 px icons, the apps column on the right edge ---
+# --- the layout: one icon widget per shortcut, left and right columns ---
 dbus-send --session --print-reply --type=method_call --dest=org.kde.plasmashell /PlasmaShell \
-  org.kde.PlasmaShell.evaluateScript "string:var APPS = \"file://$APPS\"; $(cat /usr/share/nullos/nullos-desktop.js)" \
+  org.kde.PlasmaShell.evaluateScript "string:var LEFT = [$LEFT]; var RIGHT = [$RIGHT]; $(cat /usr/share/nullos/nullos-desktop.js)" \
   | sed -n 's/^ *string "\(.\+\)"$/\1/p'
 echo "desktop: 5 system shortcuts on the left, $n app shortcut(s) on the right"

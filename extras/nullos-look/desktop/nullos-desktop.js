@@ -1,32 +1,25 @@
-// The nullos desktop layout (desktop handoff): system shortcuts in a column on the left
-// (the desktop's own icons), app shortcuts in a column on the right (a frameless folder
-// widget showing APPS). APPS is put in front of this script by null-desktop.
+// The nullos desktop layout (desktop handoff): one icon widget per shortcut, system on the
+// left, apps on the right, in the design's order. LEFT and RIGHT (lists of launcher file
+// URLs) are put in front of this script by null-desktop.
+var TILE_W = 96, TILE_H = 104, PAD = 16;
 desktops().forEach(function (d) {
-  d.currentConfigGroup = ["General"];
-  d.writeConfig("arrangement", 1);      // columns, top to bottom
-  d.writeConfig("alignment", 0);        // left
-  d.writeConfig("iconSize", 3);         // 64 px, the design's 60 px tiles
-  d.writeConfig("labelWidth", 1);
-  d.writeConfig("textLines", 1);
-
-  // replace an earlier apps column
-  d.widgets("org.kde.plasma.folder").forEach(function (w) {
+  // replace what an earlier run made: icon widgets for our launchers, the old apps column
+  d.widgets().forEach(function (w) {
     w.currentConfigGroup = ["General"];
-    if (String(w.readConfig("url", "")).indexOf("nullos/desktop-apps") >= 0) w.remove();
+    var url = String(w.readConfig("url", ""));
+    if (url.indexOf("nullos/desktop-launchers") >= 0 || url.indexOf("nullos/desktop-apps") >= 0) w.remove();
   });
-
   var g = screenGeometry(d.screen);
-  var width = 130, height = Math.max(400, g.height - 150);   // stays clear of the bar
-  var w = d.addWidget("org.kde.plasma.folder", g.width - width - 12, 12, width, height);
-  w.userBackgroundHints = "NoBackground";
-  w.currentConfigGroup = ["General"];
-  w.writeConfig("url", APPS);
-  w.writeConfig("arrangement", 1);
-  w.writeConfig("alignment", 1);        // right
-  w.writeConfig("iconSize", 3);
-  w.writeConfig("labelMode", 0);        // no header
-  w.writeConfig("viewMode", 0);         // icons
-  w.writeConfig("textLines", 1);
-  w.locked = true;
-  print("desktop " + d.screen + ": apps column at x=" + (g.width - width - 12));
+  function column(list, x) {
+    list.forEach(function (u, i) {
+      var w = d.addWidget("org.kde.plasma.icon", x, PAD + i * TILE_H, TILE_W, TILE_H);
+      w.userBackgroundHints = "NoBackground";
+      w.currentConfigGroup = ["General"];
+      w.writeConfig("url", u);
+      w.locked = true;
+    });
+  }
+  column(LEFT, PAD);
+  column(RIGHT, g.width - TILE_W - PAD);
+  print("desktop " + d.screen + ": " + LEFT.length + " left, " + RIGHT.length + " right (screen " + g.width + "x" + g.height + ")");
 });
