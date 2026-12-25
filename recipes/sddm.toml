@@ -16,8 +16,8 @@ install = '''make DESTDIR=$DESTDIR install'''
 
 [scripts]
 post_install = '''R=$NULL_ROOT
-grep -q '^sddm:' $R/etc/group || groupadd -R $R -g 64 sddm
-grep -q '^sddm:' $R/etc/passwd || useradd -R $R -c "sddm Daemon" -d /var/lib/sddm -u 64 -g sddm -s /bin/false sddm
+grep -q '^sddm:' $R/etc/group || groupadd ${R:+-R "$R"} -g 64 sddm
+grep -q '^sddm:' $R/etc/passwd || useradd ${R:+-R "$R"} -c "sddm Daemon" -d /var/lib/sddm -u 64 -g sddm -s /bin/false sddm
 install -v -dm755 $R/var/lib/sddm && chown 64:64 $R/var/lib/sddm
 install -d -m755 $R/etc/sddm.conf.d
 [ -e $R/etc/sddm.conf.d/10-nullos-wayland.conf ] || printf '%s\n' '[General]' 'DisplayServer=wayland' 'Numlock=on' '' '[Theme]' 'Current=breeze' '' '[Wayland]' 'CompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --locale1' > $R/etc/sddm.conf.d/10-nullos-wayland.conf
