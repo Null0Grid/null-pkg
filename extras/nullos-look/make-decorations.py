@@ -6,9 +6,9 @@
 import os
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "decorations")
 MODES = {
- "NullDark":  dict(name="Null Dark", bg="#0c0e16", bg_a=0.75, border="#ffffff", border_a=0.10, bw=1, text="201,207,220", itext="139,146,168",
+ "NullDark":  dict(name="Null Dark", bg="#0c0e16", bg_a=0.55, border="#ffffff", border_a=0.10, bw=1, text="201,207,220", itext="139,146,168",
                    pink="#ff2e88", amber="#ffb547", green="#39ff88", glow=True, off="#3a4152", offring=None, glyph="#0a0a0f"),
- "NullColor": dict(name="Null Color", bg="#ffffff", bg_a=0.8, border="#1d2b3a", border_a=0.12, bw=1, text="52,72,92", itext="91,111,134",
+ "NullColor": dict(name="Null Color", bg="#ffffff", bg_a=0.65, border="#1d2b3a", border_a=0.12, bw=1, text="52,72,92", itext="91,111,134",
                    pink="#ff6fae", amber="#ffc24d", green="#3ed68a", glow=False, off="#d3dbe4", offring=None, glyph="#1d2b3a"),
  "NullWhite": dict(name="Null White", bg="#ffffff", border="#000000", border_a=1.0, bw=2, text="0,0,0", itext="0,0,0",
                    pink="#000000", amber="#000000", green="#000000", glow=False, off="#ffffff", offring="#000000", glyph="#ffffff"),
