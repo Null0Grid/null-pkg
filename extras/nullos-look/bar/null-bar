@@ -16,6 +16,7 @@ case "$1" in
     run "var ALIGN = \"$A\"; $(cat /usr/share/nullos/nullos-bar.js)"
     sleep 2   # let Plasma create the tray before its second pass
     run "$(cat /usr/share/nullos/nullos-tray.js)"
+    systemctl --user restart plasma-plasmashell 2>/dev/null || true   # the tray reads hiddenItems at start
     echo "nullos bar set up ($A)" ;;
   left|center|right)
     run "panels().forEach(function (p) { if (p.location == \"bottom\") p.alignment = \"$1\"; });"
