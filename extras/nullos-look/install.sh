@@ -13,6 +13,10 @@ rm -f /usr/share/konsole/NullFocus.colorscheme /usr/share/konsole/NullFun.colors
 rm -f "/usr/share/konsole/Null Focus.profile" "/usr/share/konsole/Null Fun.profile" "/usr/share/konsole/Null Whiteout.profile"
 install -m644 konsole/*.colorscheme konsole/*.profile /usr/share/konsole/
 install -m755 null-mode /usr/bin/null-mode
+# Konsole without toolbars: its menus and toolbars come from these layout files, and a
+# copy here with a higher version replaces the built-in one for every user
+install -d /usr/share/kxmlgui5/konsole
+install -m644 konsole-ui/konsoleui.rc konsole-ui/sessionui.rc /usr/share/kxmlgui5/konsole/
 # the floating bar (step 38)
 install -d /usr/share/nullos /usr/share/icons/hicolor/scalable/apps /usr/share/applications
 install -m644 bar/nullos-bar.js /usr/share/nullos/
