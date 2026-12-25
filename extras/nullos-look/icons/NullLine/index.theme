@@ -1,0 +1,13 @@
+[Icon Theme]
+Name=NullLine
+Comment=Base for NullLine Focus, Fun and Whiteout: anything they don't draw comes from Breeze, which recolors itself to the current color scheme
+Inherits=breeze,hicolor
+Hidden=true
+Directories=scalable/apps
+
+[scalable/apps]
+Size=48
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Applications

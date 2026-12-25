@@ -18,6 +18,8 @@ install -m644 bar/*.desktop /usr/share/applications/
 # the bar's own widgets: Null Stats (2x2 readout) and Null Levels (vol / bri / bat)
 for w in plasmoids/*/; do d=/usr/share/plasma/plasmoids/$(basename $w); rm -rf $d; cp -r $w $d; done
 install -m644 icons/*.svg /usr/share/icons/hicolor/scalable/apps/
+# base icon theme the NullLine themes inherit from (null-os-art v1.0.0 has none)
+install -d /usr/share/icons/NullLine/scalable/apps && install -m644 icons/NullLine/index.theme /usr/share/icons/NullLine/
 install -m755 bar/null-bar /usr/bin/null-bar
 gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
 echo "installed: Null Focus, Null Fun, Null Whiteout"
