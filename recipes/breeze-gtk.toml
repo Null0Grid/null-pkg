@@ -4,7 +4,7 @@ type = "source"
 source = "https://download.kde.org/stable/plasma/{version}/breeze-gtk-{version}.tar.xz"
 md5 = "a6501aa2fbd1b520e3cdb3122e7f3a60"        # from the BLFS 13.1 book
 sha256 = "f30fc5ae6080037ad8e402e59087f76aa5270aebc7fa0d5d1bb7440abab4b2ce"   # checked against the book md5 before pinning
-depends = ["breeze"]
+depends = ["breeze", "pycairo", "sassc", "gtk3"]   # renders its assets with Python cairo and SassC
 
 [build]
 # KDE Plasma 6.7.4, the book's loop for one package, into /usr

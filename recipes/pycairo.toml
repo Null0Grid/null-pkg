@@ -1,0 +1,17 @@
+name = "pycairo"
+version = "1.29.1"
+type = "source"
+source = "https://github.com/pygobject/pycairo/releases/download/v{version}/pycairo-{version}.tar.gz"
+md5 = "fc7c3b4104e88df7dea34af4314b9d12"        # from the BLFS 13.1 book
+sha256 = "4fbd26b4af24c9787d84cf5448e34eb8dca064b732479aaecd03109520eebd5f"   # checked against the book md5 before pinning
+depends = ["cairo", "python"]
+
+[build]
+# Python bindings for cairo; breeze-gtk uses them to render its theme images
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "pycairo"

@@ -2,4 +2,4 @@ name = "plasma-deps"
 title = "Stage 6 step 34, batch 1: libraries Plasma 6.7 needs (GTK 3, Boost, OpenCV, Tesseract, Phonon, PulseAudio client, ...)"
 version = "13.1"
 type = "group"
-depends = ["ffmpeg", "boost", "gsettings-desktop-schemas", "at-spi2-core", "gdk-pixbuf", "fribidi", "cairo", "pango", "gtk3", "kirigami-addons", "kquickimageeditor", "hwdata", "libdisplay-info", "cracklib", "libpwquality", "libqalculate", "libarchive", "opencv", "phonon", "pulseaudio", "pulseaudio-qt", "qcoro", "qtkeychain", "libsass", "sassc", "utfcpp", "taglib", "leptonica", "tesseract", "xdotool", "lcms2", "libwacom"]
+depends = ["ffmpeg", "pycairo", "boost", "gsettings-desktop-schemas", "at-spi2-core", "gdk-pixbuf", "fribidi", "cairo", "pango", "gtk3", "kirigami-addons", "kquickimageeditor", "hwdata", "libdisplay-info", "cracklib", "libpwquality", "libqalculate", "libarchive", "opencv", "phonon", "pulseaudio", "pulseaudio-qt", "qcoro", "qtkeychain", "libsass", "sassc", "utfcpp", "taglib", "leptonica", "tesseract", "xdotool", "lcms2", "libwacom"]
