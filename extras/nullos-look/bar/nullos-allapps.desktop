@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=All apps
+Comment=Open the start menu
+Icon=nullos-allapps
+Exec=dbus-send --session --type=method_call --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.activateLauncherMenu
+NoDisplay=true

@@ -1,0 +1,14 @@
+{
+    "KPlugin": {
+        "Authors": [{ "Name": "Null Labs" }],
+        "Category": "System Information",
+        "Description": "cpu, ram and temperatures as a 2x2 grid, like the nullos design",
+        "Icon": "utilities-system-monitor",
+        "Id": "org.nullos.stats",
+        "License": "GPL-3.0-only",
+        "Name": "Null Stats",
+        "Version": "1.0"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

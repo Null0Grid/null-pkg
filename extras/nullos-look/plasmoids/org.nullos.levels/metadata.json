@@ -1,0 +1,14 @@
+{
+    "KPlugin": {
+        "Authors": [{ "Name": "Null Labs" }],
+        "Category": "System Information",
+        "Description": "Volume, brightness and battery stacked with small bars, like the nullos design",
+        "Icon": "audio-volume-high",
+        "Id": "org.nullos.levels",
+        "License": "GPL-3.0-only",
+        "Name": "Null Levels",
+        "Version": "1.0"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

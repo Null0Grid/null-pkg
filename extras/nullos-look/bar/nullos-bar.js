@@ -1,6 +1,6 @@
-// The nullos floating bar (desktop handoff): Null start, Task View, pinned apps,
-// cpu / ram / temperature, system tray (network, volume, brightness, battery), clock.
-// Replaces any existing panels. ALIGN is put in front of this script by null-bar.
+// The nullos floating bar, laid out like the desktop mockup:
+// Null start, Task View | Terminal, Null File, All apps, Screenshot | cpu/ram/temps 2x2 |
+// network, vol/bri/bat stacked, tray | clock.  ALIGN is put in front of this script by null-bar.
 panels().forEach(function (p) { p.remove(); });
 
 var bar = new Panel;
@@ -19,25 +19,34 @@ function add(plugin, groups) {
   }
   return w;
 }
-function stat(title, sensor) {
-  return add("org.kde.plasma.systemmonitor", {
-    Appearance: { chartFace: "org.kde.ksysguard.textonly", title: title, showTitle: false },
-    Sensors: { highPrioritySensorIds: JSON.stringify([sensor]) },
-    SensorLabels: (function () { var l = {}; l[sensor] = title; return l; })()   // "cpu 0.3%", not "Total Usage"
-  });
-}
+function sep() { add("org.kde.plasma.marginsseparator", {}); }
 
 add("org.kde.plasma.kickoff", { General: { icon: "nullos-start" } });
 add("org.kde.plasma.icon", { General: { url: "file:///usr/share/applications/nullos-taskview.desktop" } });
+sep();
 add("org.kde.plasma.icontasks", { General: {
   launchers: ["applications:org.kde.konsole.desktop",
               "applications:null-file-phosphor.desktop",
+              "applications:nullos-allapps.desktop",
               "applications:org.kde.spectacle.desktop"],
   showOnlyCurrentDesktop: false } });
-stat("cpu", "cpu/all/usage");
-stat("ram", "memory/physical/usedPercent");
-stat("temp", "cpu/all/averageTemperature");
-add("org.kde.plasma.systemtray", {});
+sep();
+add("org.nullos.stats", {});
+sep();
+add("org.kde.plasma.networkmanagement", {});
+add("org.nullos.levels", {});
+
+// The tray stays for notifications and other status icons, but the items the bar now
+// shows itself move into its overflow popup.
+var tray = add("org.kde.plasma.systemtray", {});
+var trayBox = desktopById(tray.readConfig("SystrayContainmentId"));
+if (trayBox) {
+  trayBox.currentConfigGroup = ["General"];
+  trayBox.writeConfig("hiddenItems", ["org.kde.plasma.networkmanagement", "org.kde.plasma.volume",
+    "org.kde.plasma.battery", "org.kde.plasma.brightness", "org.kde.plasma.clipboard",
+    "org.kde.plasma.manage-inputmethod", "org.kde.kscreen"]);
+}
+sep();
 add("org.kde.plasma.digitalclock", { Appearance: {
   showDate: true, dateDisplayFormat: "BelowTime", dateFormat: "custom", customDateFormat: "dd / MM",
   use24hFormat: 2, autoFontAndSize: false, fontFamily: "JetBrains Mono", fontWeight: 700 } });
