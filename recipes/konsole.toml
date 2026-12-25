@@ -1,0 +1,24 @@
+name = "konsole"
+title = "Konsole (KDE's terminal)"
+version = "26.04.3"
+type = "source"
+source = "https://download.kde.org/stable/release-service/{version}/src/konsole-{version}.tar.xz"
+md5 = "4b71ab15411e01ba88c94017731221cd"        # from the BLFS 13.1 book
+sha256 = "fe54d0297c24a52b2ec8ebf45bf75b22736f65301663846b8f3539044943e1ac"   # checked against the book md5 before pinning
+depends = ["kf6", "plasma"]
+
+[build]
+# The book's build, into /usr. Its patch fixes the scrollbar position.
+prepare = '''patch -Np1 -i $PATCHES/konsole-adjust_scrollbar-1.patch'''
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[[patch]]
+url = "https://www.linuxfromscratch.org/patches/blfs/13.1/konsole-adjust_scrollbar-1.patch"
+md5 = "55a1d034ed4437adea09e2095c60fa9e"
+sha256 = "075d212260c73e226a4da3b2b84c6ae5a5b956f2e7bc18e4c6bd05cb7c8f34b2"   # from the book's own patch server (the book lists no md5 for it); applies cleanly to 26.04.3
+
+[upstream]
+anitya_name = "konsole"
