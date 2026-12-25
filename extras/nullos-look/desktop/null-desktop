@@ -1,0 +1,60 @@
+#!/bin/sh
+# null-desktop: set up the nullos desktop shortcuts (checklist step 41).
+#   Left column (the desktop):  nullos, Home, Null File, Terminal, Trash
+#   Right column (a widget):    Null Grid, VS Code, Obsidian, Steam, Discord, Settings,
+#                               each shown once its app is installed; run it again after
+#                               installing one.
+# Run it as yourself inside Plasma (or over SSH with the session's environment).
+set -e
+[ "$(id -u)" -eq 0 ] && { echo "null-desktop: run it as your own user, not with sudo" >&2; exit 1; }
+DESK=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")
+APPS="${XDG_DATA_HOME:-$HOME/.local/share}/nullos/desktop-apps"
+mkdir -p "$DESK" "$APPS"
+
+launcher() {   # file  name  icon  exec-or-url  [link]
+  f="$1"; shift
+  if [ "$4" = link ]; then
+    printf '[Desktop Entry]\nType=Link\nName=%s\nIcon=%s\nURL=%s\n' "$1" "$2" "$3" > "$f"
+  else
+    printf '[Desktop Entry]\nType=Application\nName=%s\nIcon=%s\nExec=%s\n' "$1" "$2" "$3" > "$f"
+  fi
+  chmod 755 "$f"   # Plasma only runs desktop launchers that are executable
+}
+
+# --- left: system ---
+launcher "$DESK/nullos.desktop"    "nullos"    nullos-start   "kinfocenter"
+launcher "$DESK/home.desktop"      "Home"      user-home      "file://$HOME" link
+launcher "$DESK/null-file.desktop" "Null File" null-file      "konsole -e nf"
+launcher "$DESK/terminal.desktop"  "Terminal"  utilities-terminal "konsole"
+launcher "$DESK/trash.desktop"     "Trash"     user-trash     "trash:/" link
+
+# --- right: apps that are installed ---
+find_app() {   # print the first installed .desktop file among the given names
+  for n in "$@"; do
+    for d in "${XDG_DATA_HOME:-$HOME/.local/share}/applications" /usr/local/share/applications /usr/share/applications \
+             /var/lib/flatpak/exports/share/applications "$HOME/.local/share/flatpak/exports/share/applications"; do
+      [ -f "$d/$n" ] && { echo "$d/$n"; return 0; }
+    done
+  done
+  return 1
+}
+rm -f "$APPS"/*.desktop
+n=0
+add_app() {   # label  desktop-file-names...
+  label="$1"; shift
+  src=$(find_app "$@") || return 0
+  sed -e "s/^Name=.*/Name=$label/" -e '/^Name\[/d' "$src" > "$APPS/$1"
+  chmod 755 "$APPS/$1"; n=$((n + 1))
+}
+add_app "Null Grid" null-grid.desktop
+add_app "VS Code"   code.desktop com.visualstudio.code.desktop
+add_app "Obsidian"  obsidian.desktop md.obsidian.Obsidian.desktop
+add_app "Steam"     steam.desktop com.valvesoftware.Steam.desktop
+add_app "Discord"   discord.desktop com.discordapp.Discord.desktop
+add_app "Settings"  systemsettings.desktop org.kde.systemsettings.desktop
+
+# --- the layout: columns, 64 px icons, the apps column on the right edge ---
+dbus-send --session --print-reply --type=method_call --dest=org.kde.plasmashell /PlasmaShell \
+  org.kde.PlasmaShell.evaluateScript "string:var APPS = \"file://$APPS\"; $(cat /usr/share/nullos/nullos-desktop.js)" \
+  | sed -n 's/^ *string "\(.\+\)"$/\1/p'
+echo "desktop: 5 system shortcuts on the left, $n app shortcut(s) on the right"

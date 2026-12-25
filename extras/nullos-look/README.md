@@ -39,3 +39,10 @@ is active, so both stay in step.
 `make-status-icons.py` (run by install.sh) builds the icon themes Null-Dark, Null-Color and
 Null-White: the mode's NullLine app icons plus Breeze's status, applet and device icons (tray,
 network, volume, battery) redrawn in the accent, cyan, blue or black, instead of grey.
+
+## Desktop shortcuts (step 41)
+
+`null-desktop` puts the system shortcuts (nullos, Home, Null File, Terminal, Trash) in a
+column on the left and the app shortcuts (Null Grid, VS Code, Obsidian, Steam, Discord,
+Settings) in a frameless column on the right edge, at 64 px. An app's shortcut appears once
+the app is installed: run `null-desktop` again after installing one.

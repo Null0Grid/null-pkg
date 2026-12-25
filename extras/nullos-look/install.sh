@@ -36,6 +36,9 @@ if [ -f /usr/share/applications/null-file-phosphor.desktop ]; then
   sed 's/^Icon=.*/Icon=null-file/' /usr/share/applications/null-file-phosphor.desktop > /usr/local/share/applications/null-file-phosphor.desktop
 fi
 install -m755 bar/null-bar /usr/bin/null-bar
+# desktop shortcuts (step 41)
+install -m644 desktop/nullos-desktop.js /usr/share/nullos/
+install -m755 desktop/null-desktop /usr/bin/null-desktop
 gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
 # window decorations (design #8: Neon Lab dots, quiet in background windows)
 install -d /usr/share/aurorae/themes
@@ -53,5 +56,5 @@ python3 make-status-icons.py
 install -m644 systemd/nullos-mode-sync.path systemd/nullos-mode-sync.service /usr/lib/systemd/user/
 systemctl --global enable nullos-mode-sync.path >/dev/null 2>&1 || true
 echo "installed: Null Dark, Null Color, Null White"
-echo "now run (as yourself, not sudo):  null-mode dark   and   null-bar setup"
+echo "now run (as yourself, not sudo):  null-mode dark,  null-bar setup  and  null-desktop"
 echo "(after an update, restart the desktop once:  systemctl --user restart plasma-plasmashell)"
