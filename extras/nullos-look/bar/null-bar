@@ -16,12 +16,17 @@ CFG="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"
 HIDE="org.kde.plasma.networkmanagement,org.kde.plasma.volume,org.kde.plasma.battery,org.kde.plasma.brightness,org.kde.plasma.nightlight,org.kde.plasma.clipboard,org.kde.plasma.manage-inputmethod,org.kde.kscreen,org.kde.plasma.keyboardlayout"
 hide_tray_items() {
   systemctl --user stop plasma-plasmashell
-  ids=$(awk -F'[][]' '/^\[Containments\]\[[0-9]+\]$/ {id=$4} /^plugin=org.kde.plasma.private.systemtray$/ {print id}' "$CFG")
-  for id in $ids; do
-    kwriteconfig6 --file "$CFG" --group Containments --group "$id" --group General --key hiddenItems "$HIDE"
+  # Plasma 6.7: the tray is the applet whose plugin is org.kde.plasma.systemtray, e.g.
+  # [Containments][232][Applets][242]; it holds its own items and its General settings.
+  heads=$(awk '/^\[/ {head=$0} /^plugin=org.kde.plasma.systemtray$/ {print head}' "$CFG")
+  for h in $heads; do
+    set --
+    for g in $(echo "$h" | sed 's/^\[//; s/\]$//; s/\]\[/ /g'); do set -- "$@" --group "$g"; done
+    kwriteconfig6 --file "$CFG" "$@" --group General --key hiddenItems "$HIDE"
+    kwriteconfig6 --file "$CFG" "$@" --group Configuration --group General --key hiddenItems "$HIDE"
   done
   systemctl --user start plasma-plasmashell
-  [ -n "$ids" ] && echo "tray: $(echo "$HIDE" | tr ',' '\n' | wc -l) items moved to the overflow" || echo "tray containment not found in $CFG"
+  [ -n "$heads" ] && echo "tray: $(echo "$HIDE" | tr ',' '\n' | wc -l) items moved to the overflow" || echo "tray not found in $CFG"
 }
 
 case "$1" in
