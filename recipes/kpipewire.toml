@@ -4,7 +4,7 @@ type = "source"
 source = "https://download.kde.org/stable/plasma/{version}/kpipewire-{version}.tar.xz"
 md5 = "4d1b0c26f8b55e117388ccf8c48a6f14"        # from the BLFS 13.1 book
 sha256 = "2020a6a94bb7726ec68004c7946ad7f6ed450dcee8f4e8b710c3680755afb1ab"   # checked against the book md5 before pinning
-depends = ["plasma-activities-stats"]
+depends = ["plasma-activities-stats", "libva", "ffmpeg", "pipewire"]   # requires libva (VA-API) for hardware video encoding
 
 [build]
 # KDE Plasma 6.7.4, the book's loop for one package, into /usr
