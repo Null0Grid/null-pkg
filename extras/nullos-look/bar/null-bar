@@ -5,15 +5,17 @@
 # Run it as yourself inside Plasma (or over SSH with the session's environment).
 set -e
 [ "$(id -u)" -eq 0 ] && { echo "null-bar: run it as your own user, not with sudo" >&2; exit 1; }
-run() {   # evaluate a Plasma shell script in the running session
+run() {   # evaluate a Plasma shell script in the running session; prints what it print()s
   dbus-send --session --print-reply --type=method_call --dest=org.kde.plasmashell \
-    /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$1" >/dev/null
+    /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$1" | sed -n 's/^ *string "\(.\+\)"$/\1/p'
 }
 case "$1" in
   setup)
     A="${2:-center}"
     case "$A" in left|center|right) ;; *) echo "null-bar: position is left, center or right" >&2; exit 1 ;; esac
     run "var ALIGN = \"$A\"; $(cat /usr/share/nullos/nullos-bar.js)"
+    sleep 2   # let Plasma create the tray before its second pass
+    run "$(cat /usr/share/nullos/nullos-tray.js)"
     echo "nullos bar set up ($A)" ;;
   left|center|right)
     run "panels().forEach(function (p) { if (p.location == \"bottom\") p.alignment = \"$1\"; });"

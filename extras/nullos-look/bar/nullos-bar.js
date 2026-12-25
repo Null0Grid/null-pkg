@@ -36,16 +36,9 @@ sep();
 add("org.kde.plasma.networkmanagement", {});
 add("org.nullos.levels", {});
 
-// The tray stays for notifications and other status icons, but the items the bar now
-// shows itself move into its overflow popup.
-var tray = add("org.kde.plasma.systemtray", {});
-var trayBox = desktopById(tray.readConfig("SystrayContainmentId"));
-if (trayBox) {
-  trayBox.currentConfigGroup = ["General"];
-  trayBox.writeConfig("hiddenItems", ["org.kde.plasma.networkmanagement", "org.kde.plasma.volume",
-    "org.kde.plasma.battery", "org.kde.plasma.brightness", "org.kde.plasma.clipboard",
-    "org.kde.plasma.manage-inputmethod", "org.kde.kscreen"]);
-}
+// The tray stays for notifications; null-bar hides the items the bar shows itself
+// (in a second pass, once Plasma has created the tray's inner containment).
+add("org.kde.plasma.systemtray", {});
 sep();
 add("org.kde.plasma.digitalclock", { Appearance: {
   showDate: true, dateDisplayFormat: "BelowTime", dateFormat: "custom", customDateFormat: "dd / MM",

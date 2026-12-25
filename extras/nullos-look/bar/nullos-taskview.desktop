@@ -2,6 +2,6 @@
 Type=Application
 Name=Task View
 Comment=Show open windows and desktops
-Icon=nullos-taskview
+Icon=nullos-task-view
 Exec=dbus-send --session --type=method_call --dest=org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut string:Overview
 NoDisplay=true
