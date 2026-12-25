@@ -1,0 +1,18 @@
+name = "aspell-en"
+title = "English dictionary for Aspell"
+version = "2020.12.07-0"
+type = "source"
+source = "https://ftp.gnu.org/gnu/aspell/dict/en/aspell6-en-{version}.tar.bz2"
+# the book lists no md5 for the dictionary: pinned from an HTTPS download from ftp.gnu.org
+pin = "https"
+sha256 = "4c8f734a28a088b88bb6481fcf972d0b2c3dc8da944f7673283ce487eac49fb3"
+depends = ["aspell", "which"]
+
+[build]
+# not autoconf: this configure asks the installed aspell where dictionaries go
+configure = '''./configure'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "aspell-en"

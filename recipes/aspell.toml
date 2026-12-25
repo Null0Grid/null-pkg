@@ -1,0 +1,20 @@
+name = "aspell"
+title = "GNU Aspell spell checker (a backend for KDE's Sonnet)"
+version = "0.60.8.2"
+type = "source"
+source = "https://ftp.gnu.org/gnu/aspell/aspell-0.60.8.2.tar.gz"
+md5 = "bc3f30321db5d44f112ab66084421225"        # from the BLFS 13.1 book
+sha256 = "57fe4863eae6048f72245a8575b44b718fb85ca14b9f8c0afc41b254dfd76919"   # checked against the book md5 before pinning
+depends = ["which"]
+
+[build]
+configure = '''./configure --prefix=/usr'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install &&
+ln -svfn aspell-0.60 $DESTDIR/usr/lib/aspell &&
+install -v -m755 -d $DESTDIR/usr/share/doc/aspell-0.60.8.2/aspell{,-dev}.html &&
+install -v -m644 manual/aspell.html/* $DESTDIR/usr/share/doc/aspell-0.60.8.2/aspell.html &&
+install -v -m644 manual/aspell-dev.html/* $DESTDIR/usr/share/doc/aspell-0.60.8.2/aspell-dev.html'''
+
+[upstream]
+anitya_name = "aspell"
