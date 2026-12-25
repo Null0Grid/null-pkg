@@ -14,3 +14,11 @@ Install: `sudo ./install.sh`, then `null-mode focus` (or `fun`, `whiteout`, `sta
 `null-mode` sets the Plasma color scheme, the UI fonts (Space Grotesk, JetBrains Mono),
 the default Konsole profile and KWin effects. Once null-art is installed it also switches
 the NullLine icon theme and the wallpaper. `gen.py` regenerates the color files.
+
+## Floating bar (step 38)
+
+`null-bar setup` replaces the current panel with the nullos bar: Null start button, Task View,
+pinned Konsole / Null File / Spectacle, cpu / ram / temp readouts, the system tray (network,
+volume, brightness, battery) and the clock (`HH:MM` over `dd / MM`). It floats and fits its
+content. `null-bar left`, `null-bar center` (default) and `null-bar right` move it.
+The start and Task View icons take their colors from the current mode.

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Installs the nullos look (checklist step 37): three Plasma color schemes, three
-# Konsole profiles and the null-mode switch. Run from this folder:  sudo ./install.sh
+# Konsole profiles, the null-mode switch and the floating bar (null-bar). Run from this folder:  sudo ./install.sh
 # Then, as yourself:  null-mode focus
 set -e
 cd "$(dirname "$0")"
@@ -9,5 +9,12 @@ install -d /usr/share/color-schemes /usr/share/konsole
 install -m644 color-schemes/*.colors /usr/share/color-schemes/
 install -m644 konsole/*.colorscheme konsole/*.profile /usr/share/konsole/
 install -m755 null-mode /usr/bin/null-mode
+# the floating bar (step 38)
+install -d /usr/share/nullos /usr/share/icons/hicolor/scalable/apps /usr/share/applications
+install -m644 bar/nullos-bar.js /usr/share/nullos/
+install -m644 bar/nullos-taskview.desktop /usr/share/applications/
+install -m644 icons/*.svg /usr/share/icons/hicolor/scalable/apps/
+install -m755 bar/null-bar /usr/bin/null-bar
+gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
 echo "installed: Null Focus, Null Fun, Null Whiteout"
-echo "now run (as yourself, not sudo):  null-mode focus"
+echo "now run (as yourself, not sudo):  null-mode focus   and   null-bar setup"

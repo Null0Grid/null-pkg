@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Null mark on an accent tile; Plasma recolors the classes to the current mode -->
+  <style id="current-color-scheme">.ColorScheme-Highlight{color:#00e5ff}.ColorScheme-HighlightedText{color:#0a0a0f}</style>
+  <rect class="ColorScheme-Highlight" fill="currentColor" x="2" y="2" width="60" height="60" rx="14"/>
+  <g class="ColorScheme-HighlightedText" fill="currentColor" transform="translate(32 32) scale(0.0859) translate(-256 -256)">
+    <path fill-rule="evenodd" d="M256 70a186 186 0 1 1 0 372a186 186 0 1 1 0-372ZM256 98a158 158 0 1 0 0 316a158 158 0 1 0 0-316ZM249 170h32L196 342h-32ZM316 170h32L263 342h-32Z"/>
+  </g>
+</svg>
