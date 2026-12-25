@@ -2,7 +2,7 @@
 # Generates the nullos window decorations (KWin Aurorae SVG themes) NullDark, NullColor and
 # NullWhite: Neon Lab title bar, Mac-style dots on the right (pink close, amber minimize, green
 # maximize) that are lit in the active window and go quiet in background windows (design #8).
-# Hovering a dot shows its glyph. Run here; the output is committed under decorations/.
+# Hovering a dot shows its glyph. No window title in the bar (Luke, Dec 25). Run here; the output is committed under decorations/.
 import os
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "decorations")
 MODES = {
@@ -90,8 +90,8 @@ def button(c, kind):
 def rc(c):
     b = c["bw"]
     return f"""[General]
-ActiveTextColor={c['text']}
-InactiveTextColor={c['itext']}
+ActiveTextColor=0,0,0,0
+InactiveTextColor=0,0,0,0
 TitleAlignment=Center
 TitleVerticalAlignment=Center
 Animation=120
