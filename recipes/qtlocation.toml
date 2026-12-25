@@ -1,0 +1,20 @@
+name = "qtlocation"
+title = "Qt Location (maps and places module, built on its own after qt6)"
+version = "6.11.2"
+type = "source"
+source = "https://download.qt.io/archive/qt/6.11/{version}/submodules/qtlocation-everywhere-src-{version}.tar.xz"
+md5 = "2c982212f10098928bbb6f3edf6e541d"        # from Qt's own md5sums.txt (the book builds it inside qt-everywhere)
+sha256 = "4d50a7ece01fbd76f6ec17c650236cb56ea60f987c52fc391dac72f13f65c23a"   # matches Qt's published .sha256 file
+depends = ["qt6"]
+
+[build]
+# qt6 was built without qtlocation to save disk; plasma-workspace requires it.
+# It needs only qtbase, qtdeclarative and qtpositioning, which qt6 has.
+subdir = "build"
+configure = '''cmake -G Ninja -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -D QT_BUILD_EXAMPLES=OFF -D QT_BUILD_TESTS=OFF ..'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install &&
+find $DESTDIR/usr -name '*.prl' -exec sed -i -e '/^QMAKE_PRL_BUILD_DIR/d' {} \;'''
+
+[upstream]
+anitya_name = "qt"
