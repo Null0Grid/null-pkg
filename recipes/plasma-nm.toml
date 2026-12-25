@@ -4,7 +4,7 @@ type = "source"
 source = "https://download.kde.org/stable/plasma/{version}/plasma-nm-{version}.tar.xz"
 md5 = "2dd1ab12f435d709e055b635629f5c14"        # from the BLFS 13.1 book
 sha256 = "c4d49e08072510ed1d2ea9e124dcf493a86458391c756d14aaac28c2c0a7e484"   # checked against the book md5 before pinning
-depends = ["milou"]
+depends = ["milou", "modemmanager-qt"]   # requires ModemManager-Qt
 
 [build]
 # KDE Plasma 6.7.4, the book's loop for one package, into /usr

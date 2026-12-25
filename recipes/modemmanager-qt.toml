@@ -1,0 +1,17 @@
+name = "modemmanager-qt"
+version = "6.29.0"
+type = "source"
+source = "https://download.kde.org/stable/frameworks/6.29/modemmanager-qt-{version}.tar.xz"
+md5 = "3bbc95743bf4670bdd23d3c092483bf9"        # from the BLFS 13.1 book
+sha256 = "4af60497e5331b41a3b34e194c1fb4293cd5eae7b50b5ecf5959a9718b223b47"   # checked against the book md5 before pinning
+depends = ["kwindowsystem", "modemmanager"]
+
+[build]
+# KDE Frameworks 6.29, the book's loop for one framework, into /usr. plasma-nm requires it.
+subdir = "build"
+configure = '''cmake -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_INSTALL_LIBEXECDIR=libexec -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -D BUILD_PYTHON_BINDINGS=OFF -W no-author ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "modemmanager-qt"

@@ -1,0 +1,21 @@
+name = "modemmanager"
+title = "ModemManager (mobile broadband modem service)"
+version = "1.24.2"
+type = "source"
+source = "https://gitlab.freedesktop.org/mobile-broadband/ModemManager/-/archive/{version}/ModemManager-{version}.tar.gz"
+md5 = "b72860c54670f362e947edba160fa98e"        # from the BLFS 13.1 book
+sha256 = "fbc75adcc0d7b0565f256e7ff4e8872b0a37c4413ff576665f7470932d9c1b68"   # checked against the book md5 before pinning
+depends = ["glib", "libgudev", "libxslt", "polkit"]
+
+[build]
+# Needed to build ModemManager-Qt, which plasma-nm requires. MBIM/QMI/QRTR modem
+# protocols are off (they need libmbim/libqmi; nullos runs in a VM with no modem).
+# The service is installed but not enabled: `sudo systemctl enable ModemManager` if a
+# USB modem is ever plugged in.
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D bash_completion=false -D qrtr=false -D mbim=false -D qmi=false -D introspection=false -D tests=false -D examples=false'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "ModemManager"
