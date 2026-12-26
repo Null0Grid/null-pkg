@@ -13,10 +13,8 @@ rm -f /usr/share/konsole/NullFocus.colorscheme /usr/share/konsole/NullFun.colors
 rm -f "/usr/share/konsole/Null Focus.profile" "/usr/share/konsole/Null Fun.profile" "/usr/share/konsole/Null Whiteout.profile"
 install -m644 konsole/*.colorscheme konsole/*.profile /usr/share/konsole/
 install -m755 null-mode /usr/bin/null-mode
-# Konsole without toolbars: its menus and toolbars come from these layout files, and a
-# copy here with a higher version replaces the built-in one for every user
-install -d /usr/share/kxmlgui5/konsole
-install -m644 konsole-ui/konsoleui.rc konsole-ui/sessionui.rc /usr/share/kxmlgui5/konsole/
+# Konsole keeps its own toolbars (an earlier version replaced its layout files to hide them)
+rm -f /usr/share/kxmlgui5/konsole/konsoleui.rc /usr/share/kxmlgui5/konsole/sessionui.rc
 # Null Mono: JetBrains Mono plus the Null mark at U+E900 (built from Null OS's patch-font.py;
 # OFL), for the prompt and fastfetch
 install -d /usr/share/fonts/null-mono

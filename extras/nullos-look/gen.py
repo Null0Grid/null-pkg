@@ -75,4 +75,4 @@ for name,t in term.items():
     open(f"konsole/Null {name}.profile","w").write("\n".join([
       "[Appearance]", f"ColorScheme=Null{name}", "Font=Null Mono,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1", "",
       "[General]", "Command=/bin/zsh", f"Name=Null {name}", "Parent=FALLBACK/", "",
-      "[Scrolling]", "HistorySize=10000", "ScrollBarPosition=2", ""]))   # 2 = no scrollbar, like Kali
+      "[Scrolling]", "HistorySize=10000", ""]))

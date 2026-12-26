@@ -9,4 +9,3 @@ Parent=FALLBACK/
 
 [Scrolling]
 HistorySize=10000
-ScrollBarPosition=2
