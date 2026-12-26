@@ -47,13 +47,14 @@ if [ -f /usr/share/applications/null-file-phosphor.desktop ]; then
   sed 's/^Icon=.*/Icon=null-file/' /usr/share/applications/null-file-phosphor.desktop > /usr/local/share/applications/null-file-phosphor.desktop
 fi
 install -m755 bar/null-bar /usr/bin/null-bar
-# the nullos page in System Settings > Appearance & Style (step 45): mode and bar, built here
+# nullos Settings, our own settings app (step 45): mode and taskbar, built here
+find /usr/lib /usr/lib64 -name kcm_nullos.so -delete 2>/dev/null || true   # an earlier version was a System Settings page
 B=$(mktemp -d)
-cmake -S kcm -B "$B" -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_SKIP_INSTALL_RPATH=ON -D CMAKE_BUILD_TYPE=Release -D BUILD_TESTING=OFF -W no-author >/dev/null
+cmake -S settings -B "$B" -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -W no-dev >/dev/null
 cmake --build "$B" -j"$(nproc)" >/dev/null
 cmake --install "$B" >/dev/null
 rm -rf "$B"
-echo "System Settings page installed (Appearance & Style > nullos)"
+echo "nullos Settings installed (null-settings)"
 # desktop shortcuts (step 41)
 install -m644 desktop/nullos-desktop.js /usr/share/nullos/
 install -m755 desktop/null-desktop /usr/bin/null-desktop

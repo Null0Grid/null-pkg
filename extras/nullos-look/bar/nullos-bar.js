@@ -1,15 +1,16 @@
 // The nullos floating bar, laid out like the desktop mockup:
 // Null start, Task View | Terminal, Null File, All apps, Screenshot | cpu/ram/temps 2x2 |
-// network, vol/bri/bat stacked, tray | clock.  ALIGN is put in front of this script by null-bar.
+// network, vol/bri/bat stacked, tray | clock.  EDGE (bottom, left or right), STYLE (float or
+// full) and HIDING are put in front of this script by null-bar.
 panels().forEach(function (p) { p.remove(); });
 
 var bar = new Panel;
-bar.location = "bottom";
-bar.height = 56;
-bar.floating = true;
-bar.lengthMode = "fit";
-bar.alignment = ALIGN;
-bar.hiding = "dodgewindows";   // slides down when a window covers it (full screen, maximized)
+bar.location = EDGE;                       // bottom, or up the left or right wall
+bar.height = (EDGE == "bottom") ? 56 : 68;  // thickness; the side walls stack the readouts
+bar.floating = (STYLE == "float");
+bar.lengthMode = (STYLE == "full") ? "fill" : "fit";   // full: the whole wall, like Windows
+bar.alignment = "center";
+bar.hiding = HIDING;   // dodgewindows: slides away when a window covers it (full screen, maximized)
 
 function add(plugin, groups) {
   var w = bar.addWidget(plugin);
@@ -21,6 +22,8 @@ function add(plugin, groups) {
 }
 function sep() { add("org.kde.plasma.marginsseparator", {}); }
 
+// a full bar keeps its icons in the middle of the wall: a stretching spacer at each end
+if (STYLE == "full") add("org.kde.plasma.panelspacer", {});
 add("org.kde.plasma.kickoff", { General: { icon: "nullos-start" } });
 add("org.kde.plasma.icon", { General: { url: "file:///usr/share/applications/nullos-taskview.desktop" } });
 sep();
@@ -43,3 +46,4 @@ sep();
 add("org.kde.plasma.digitalclock", { Appearance: {
   showDate: true, dateDisplayFormat: "BelowTime", dateFormat: "custom", customDateFormat: "dd / MM",
   use24hFormat: 2, autoFontAndSize: false, fontFamily: "JetBrains Mono", fontWeight: 700 } });
+if (STYLE == "full") add("org.kde.plasma.panelspacer", {});

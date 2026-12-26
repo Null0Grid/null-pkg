@@ -1,10 +1,12 @@
 #!/bin/sh
-# null-bar: set up the nullos floating bar, or move it.
-#   null-bar setup [left|center|right]   build the bar (replaces the current panels)
-#   null-bar left | center | right       move the bar
-#   null-bar dodge | autohide | always   hiding: slide down when a window covers it (default),
+# null-bar: set up the nullos bar, or move it.
+#   null-bar setup                       build the bar (replaces the current panels)
+#   null-bar place bottom|left|right [float|full]
+#                                        put the bar on a wall: floating in the middle of it,
+#                                        or full length (icons still in the middle)
+#   null-bar dodge | autohide | always   hiding: slide away when a window covers it (default),
 #                                        whenever the pointer leaves it, or never
-#   null-bar status                      print the position and hiding, e.g. "center dodge"
+#   null-bar status                      print wall, style and hiding, e.g. "bottom float dodge"
 # Run it as yourself inside Plasma (or over SSH with the session's environment).
 set -e
 [ "$(id -u)" -eq 0 ] && { echo "null-bar: run it as your own user, not with sudo" >&2; exit 1; }
@@ -32,26 +34,38 @@ hide_tray_items() {
   [ -n "$heads" ] && echo "tray: $(echo "$HIDE" | tr ',' '\n' | wc -l) items moved to the overflow" || echo "tray not found in $CFG"
 }
 
+# where the bar is: "wall style hiding", e.g. "bottom float dodge"
+STATE="${XDG_CONFIG_HOME:-$HOME/.config}/nullos-bar"
+EDGE=bottom STYLE=float HIDE_MODE=dodge
+[ -f "$STATE" ] && read -r EDGE STYLE HIDE_MODE < "$STATE"
+save() { mkdir -p "$(dirname "$STATE")"; echo "$EDGE $STYLE $HIDE_MODE" > "$STATE"; }
+plasma_hiding() {
+  case "$1" in autohide) echo autohide ;; always) echo none ;; *) echo dodgewindows ;; esac
+}
+build() {   # (re)build the bar on $EDGE in $STYLE, then tidy the tray and the desktop icons
+  run "var EDGE = \"$EDGE\", STYLE = \"$STYLE\", HIDING = \"$(plasma_hiding "$HIDE_MODE")\"; $(cat /usr/share/nullos/nullos-bar.js)"
+  save
+  sleep 2   # let Plasma create the tray and write it to its config
+  hide_tray_items
+  sleep 3   # the shell is back: move the desktop shortcuts clear of the bar
+  if command -v null-desktop >/dev/null; then null-desktop >/dev/null 2>&1 || true; fi
+}
+
 case "$1" in
   setup)
-    A="${2:-center}"
-    case "$A" in left|center|right) ;; *) echo "null-bar: position is left, center or right" >&2; exit 1 ;; esac
-    run "var ALIGN = \"$A\"; $(cat /usr/share/nullos/nullos-bar.js)"
-    sleep 2   # let Plasma create the tray and write it to its config
-    hide_tray_items
-    echo "nullos bar set up ($A)" ;;
-  left|center|right)
-    run "panels().forEach(function (p) { if (p.location == \"bottom\") p.alignment = \"$1\"; });"
-    echo "bar moved to the $1" ;;
+    build
+    echo "nullos bar set up ($EDGE, $STYLE)" ;;
+  place)
+    case "$2" in bottom|left|right) EDGE=$2 ;; *) echo "null-bar: the wall is bottom, left or right" >&2; exit 1 ;; esac
+    case "${3:-$STYLE}" in float|full) STYLE=${3:-$STYLE} ;; *) echo "null-bar: the style is float or full" >&2; exit 1 ;; esac
+    build
+    echo "bar on the $EDGE wall ($STYLE)" ;;
   dodge|autohide|always)
-    case "$1" in dodge) H=dodgewindows ;; autohide) H=autohide ;; always) H=none ;; esac
-    run "panels().forEach(function (p) { if (p.location == \"bottom\") p.hiding = \"$H\"; });"
+    HIDE_MODE=$1
+    run "panels().forEach(function (p) { p.hiding = \"$(plasma_hiding "$1")\"; });"
+    save
     echo "bar hiding: $1" ;;
   status)
-    out=$(run 'var o = ""; panels().forEach(function (p) { if (p.location == "bottom") o = p.alignment + " " + p.hiding; }); print(o);')
-    [ -n "$out" ] || { echo "null-bar: no bar found" >&2; exit 1; }
-    set -- $out
-    case "$2" in dodgewindows) H=dodge ;; autohide) H=autohide ;; none) H=always ;; *) H="$2" ;; esac
-    echo "$1 $H" ;;
-  *) echo "usage: null-bar setup [left|center|right] | null-bar left|center|right | null-bar dodge|autohide|always | null-bar status" >&2; exit 1 ;;
+    echo "$EDGE $STYLE $HIDE_MODE" ;;
+  *) echo "usage: null-bar setup | null-bar place bottom|left|right [float|full] | null-bar dodge|autohide|always | null-bar status" >&2; exit 1 ;;
 esac

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+GenericName=nullos Settings
+Comment=Mode, taskbar and more
+Icon=preferences-system
+Exec=null-settings
+Categories=Qt;KDE;Settings;
+Keywords=nullos;mode;dark;color;white;taskbar;bar;panel;appearance;

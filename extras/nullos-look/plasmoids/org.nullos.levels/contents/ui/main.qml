@@ -2,12 +2,15 @@
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasma5support as P5
 
 PlasmoidItem {
     id: root
     preferredRepresentation: fullRepresentation
+    // on a left or right wall: "vol 62" over a full-width level, so it fits the narrow bar
+    readonly property bool side: Plasmoid.formFactor === PlasmaCore.Types.Vertical
     Plasmoid.backgroundHints: "NoBackground"
 
     Loader { id: vol; source: "Volume.qml" }      // blank (--) if the volume module is missing
@@ -24,15 +27,33 @@ PlasmoidItem {
         spacing: 0
         Layout.minimumWidth: implicitWidth
         Layout.preferredWidth: implicitWidth
-        component Level: Row {
+        spacing: root.side ? 4 : 0
+        component Level: Item {
+            id: lv
             property string label; property real value; property color fill: Kirigami.Theme.highlightColor
-            spacing: 6
-            Text { text: label; width: 22; font.family: "JetBrains Mono"; font.pixelSize: 11; color: Kirigami.Theme.disabledTextColor; anchors.verticalCenter: parent.verticalCenter }
-            Rectangle { width: 34; height: 4; radius: 2; anchors.verticalCenter: parent.verticalCenter
+            readonly property string shown: isNaN(value) ? "--" : String(Math.round(value))
+            implicitWidth: root.side ? 48 : 90
+            implicitHeight: root.side ? 18 : 14
+            Layout.alignment: Qt.AlignHCenter
+            component Track: Rectangle {
+                height: 4; radius: 2
                 color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.15)
-                Rectangle { height: parent.height; radius: 2; color: fill
-                    width: isNaN(value) ? 0 : parent.width * Math.max(0, Math.min(100, value)) / 100 } }
-            Text { text: isNaN(value) ? "--" : Math.round(value); width: 22; font.family: "JetBrains Mono"; font.pixelSize: 11; color: Kirigami.Theme.textColor; anchors.verticalCenter: parent.verticalCenter }
+                Rectangle { height: parent.height; radius: 2; color: lv.fill
+                    width: isNaN(lv.value) ? 0 : parent.width * Math.max(0, Math.min(100, lv.value)) / 100 }
+            }
+            Row {   // on the bottom bar:  vol ▬ 62
+                visible: !root.side; spacing: 6; anchors.verticalCenter: parent.verticalCenter
+                Text { text: lv.label; width: 22; font.family: "JetBrains Mono"; font.pixelSize: 11; color: Kirigami.Theme.disabledTextColor; anchors.verticalCenter: parent.verticalCenter }
+                Track { width: 34; anchors.verticalCenter: parent.verticalCenter }
+                Text { text: lv.shown; width: 22; font.family: "JetBrains Mono"; font.pixelSize: 11; color: Kirigami.Theme.textColor; anchors.verticalCenter: parent.verticalCenter }
+            }
+            Column {   // on a side wall:  vol 62 / ▬▬▬
+                visible: root.side; spacing: 2; width: parent.width
+                Row { spacing: 4; anchors.horizontalCenter: parent.horizontalCenter
+                    Text { text: lv.label; font.family: "JetBrains Mono"; font.pixelSize: 10; color: Kirigami.Theme.disabledTextColor }
+                    Text { text: lv.shown; font.family: "JetBrains Mono"; font.pixelSize: 10; color: Kirigami.Theme.textColor } }
+                Track { width: parent.width }
+            }
         }
         Level { label: "vol"; value: root.volume }
         Level { label: "bri"; value: root.brightness }

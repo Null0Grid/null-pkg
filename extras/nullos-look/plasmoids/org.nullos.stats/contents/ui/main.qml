@@ -2,12 +2,15 @@
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
 import org.kde.ksysguard.sensors as Sensors
 
 PlasmoidItem {
     id: root
     preferredRepresentation: fullRepresentation
+    // on a left or right wall the bar is narrow: one column, smaller type
+    readonly property bool side: Plasmoid.formFactor === PlasmaCore.Types.Vertical
     Plasmoid.backgroundHints: "NoBackground"
 
     // the board sensor differs per machine; the first one that answers wins
@@ -30,16 +33,17 @@ PlasmoidItem {
     }
 
     fullRepresentation: GridLayout {
-        columns: 2
+        columns: root.side ? 1 : 2
         rowSpacing: 0
         columnSpacing: Kirigami.Units.gridUnit
+        Layout.alignment: Qt.AlignHCenter
         Layout.minimumWidth: implicitWidth
         Layout.preferredWidth: implicitWidth
         component Cell: Row {
             property string label; property string value
-            spacing: 6
-            Text { text: label; font.family: "JetBrains Mono"; font.pixelSize: 13; color: Kirigami.Theme.disabledTextColor }
-            Text { text: value; font.family: "JetBrains Mono"; font.pixelSize: 13; font.weight: Font.Medium; color: Kirigami.Theme.textColor }
+            spacing: root.side ? 4 : 6
+            Text { text: label; font.family: "JetBrains Mono"; font.pixelSize: root.side ? 11 : 13; color: Kirigami.Theme.disabledTextColor }
+            Text { text: value; font.family: "JetBrains Mono"; font.pixelSize: root.side ? 11 : 13; font.weight: Font.Medium; color: Kirigami.Theme.textColor }
         }
         Cell { label: "cpu"; value: root.two(cpu.value) + "%" }
         Cell { label: "cpu"; value: root.temp(cpuT.value) }

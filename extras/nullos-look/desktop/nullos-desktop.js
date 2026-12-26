@@ -1,7 +1,8 @@
 // The nullos desktop layout (desktop handoff): one icon widget per shortcut, system on the
 // left, apps on the right, in the design's order. LEFT and RIGHT (lists of launcher file
-// URLs), SCREEN_W and SCREEN_H are put in front of this script by null-desktop.
+// URLs), SCREEN_W, SCREEN_H and BAR_EDGE are put in front of this script by null-desktop.
 var TILE_W = 96, TILE_H = 104, PAD = 16;
+var BAR = 84;   // a bar on the left or right wall: keep the shortcuts this far in from it
 desktops().forEach(function (d) {
   // replace what an earlier run made: icon widgets for our launchers, the old apps column
   d.widgets().forEach(function (w) {
@@ -21,7 +22,7 @@ desktops().forEach(function (d) {
       w.locked = true;
     });
   }
-  column(LEFT, PAD);
-  column(RIGHT, g.width - TILE_W - PAD);
+  column(LEFT, PAD + (BAR_EDGE == "left" ? BAR : 0));
+  column(RIGHT, g.width - TILE_W - PAD - (BAR_EDGE == "right" ? BAR : 0));
   print("desktop " + d.screen + ": " + LEFT.length + " left, " + RIGHT.length + " right (screen " + g.width + "x" + g.height + ")");
 });

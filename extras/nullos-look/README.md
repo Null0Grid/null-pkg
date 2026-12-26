@@ -22,7 +22,7 @@ the NullLine icon theme and the wallpaper. `gen.py` regenerates the color files.
 `null-bar setup` replaces the current panel with the nullos bar: Null start button, Task View,
 pinned Konsole / Null File / Spectacle, cpu / ram / temp readouts, the system tray (network,
 volume, brightness, battery) and the clock (`HH:MM` over `dd / MM`). It floats and fits its
-content. `null-bar left`, `null-bar center` (default) and `null-bar right` move it.
+content. `null-bar place bottom|left|right [float|full]` moves it (see nullos Settings below).
 The start and Task View icons take their colors from the current mode.
 
 ## System Settings (Quick Settings)
@@ -34,13 +34,17 @@ icons; the `nullos-mode-sync` user service then runs `null-mode sync`, which doe
 (wallpaper, Konsole profile, effects, bar icons). `null-mode` in turn tells Settings which mode
 is active, so both stay in step.
 
-## nullos page in System Settings (step 45)
+## nullos Settings (step 45)
 
-`kcm/` is a System Settings page under **Appearance & Style > nullos**. It shows the three
-modes as cards, plus the bar's position (Left, Center, Right) and its hiding (slide away,
-autohide, always show). A click applies at once by running `null-mode` or `null-bar`, so
-the page has no Apply button. `install.sh` builds it with cmake and installs the plugin.
-`null-bar status` prints what the page reads, e.g. `center dodge`.
+`settings/` is our own settings app, `null-settings` (the desktop's Settings shortcut opens
+it). **Appearance** picks the mode; **Taskbar** picks the wall (left, bottom, right), the
+style (floating in the middle of the wall, or full length with the icons still centred) and
+the hiding. A click applies at once through `null-mode` or `null-bar`. **More settings**
+opens KDE's System Settings for Wi-Fi, displays and the rest. `install.sh` builds it with cmake.
+
+`null-bar place bottom|left|right [float|full]` moves the bar; it keeps where the bar is in
+`~/.config/nullos-bar` (`null-bar status` prints it), and `null-desktop` keeps the desktop
+shortcuts clear of a bar on a side wall.
 
 ## Status icons in the accent
 

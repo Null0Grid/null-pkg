@@ -58,7 +58,7 @@ add_app "VS Code"   code.desktop com.visualstudio.code.desktop
 add_app "Obsidian"  obsidian.desktop md.obsidian.Obsidian.desktop
 add_app "Steam"     steam.desktop com.valvesoftware.Steam.desktop
 add_app "Discord"   discord.desktop com.discordapp.Discord.desktop
-add_app "Settings"  systemsettings.desktop org.kde.systemsettings.desktop
+add_app "Settings"  nullos-settings.desktop systemsettings.desktop org.kde.systemsettings.desktop
 
 # --- the live screen size, in logical pixels (first enabled screen) ---
 SIZE=$(kscreen-doctor -j 2>/dev/null | python3 -c '
@@ -77,8 +77,12 @@ except Exception:
     pass' 2>/dev/null)
 SW=${SIZE% *}; SH=${SIZE#* }; [ -n "$SIZE" ] || { SW=0; SH=0; }
 
+# --- which wall the bar is on (null-bar keeps it), so the shortcuts stay clear of it ---
+BAR_EDGE=bottom
+[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/nullos-bar" ] && read -r BAR_EDGE _ < "${XDG_CONFIG_HOME:-$HOME/.config}/nullos-bar"
+
 # --- the layout: one icon widget per shortcut, left and right columns ---
 dbus-send --session --print-reply --type=method_call --dest=org.kde.plasmashell /PlasmaShell \
-  org.kde.PlasmaShell.evaluateScript "string:var SCREEN_W = $SW, SCREEN_H = $SH; var LEFT = [$LEFT]; var RIGHT = [$RIGHT]; $(cat /usr/share/nullos/nullos-desktop.js)" \
+  org.kde.PlasmaShell.evaluateScript "string:var SCREEN_W = $SW, SCREEN_H = $SH, BAR_EDGE = \"$BAR_EDGE\"; var LEFT = [$LEFT]; var RIGHT = [$RIGHT]; $(cat /usr/share/nullos/nullos-desktop.js)" \
   | sed -n 's/^ *string "\(.\+\)"$/\1/p'
 echo "desktop: 5 system shortcuts on the left, $n app shortcut(s) on the right"
