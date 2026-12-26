@@ -19,6 +19,14 @@ run() {   # evaluate a Plasma shell script in the running session; prints what i
 # stopped so it doesn't write over it.
 CFG="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"
 HIDE="org.kde.plasma.networkmanagement,org.kde.plasma.volume,org.kde.plasma.battery,org.kde.plasma.brightness,org.kde.plasma.nightlight,org.kde.plasma.clipboard,org.kde.plasma.manage-inputmethod,org.kde.kscreen,org.kde.plasma.keyboardlayout"
+wait_shell() {   # until the restarted shell answers on D-Bus (up to 15 s)
+  i=0
+  while [ $i -lt 30 ] && ! dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \
+      org.freedesktop.DBus.NameHasOwner string:org.kde.plasmashell 2>/dev/null | grep -q true; do
+    sleep 0.5; i=$((i + 1))
+  done
+  sleep 1   # it owns the name a moment before it has loaded the panels
+}
 hide_tray_items() {
   systemctl --user stop plasma-plasmashell
   # Plasma 6.7: the tray is the applet whose plugin is org.kde.plasma.systemtray, e.g.
@@ -30,7 +38,11 @@ hide_tray_items() {
     kwriteconfig6 --file "$CFG" "$@" --group General --key hiddenItems "$HIDE"
     kwriteconfig6 --file "$CFG" "$@" --group Configuration --group General --key hiddenItems "$HIDE"
   done
+  # systemd refuses a unit restarted several times in a row ("start request repeated too
+  # quickly"); clear that count, since each move or mode switch restarts the shell once
+  systemctl --user reset-failed plasma-plasmashell 2>/dev/null || true
   systemctl --user start plasma-plasmashell
+  wait_shell
   [ -n "$heads" ] && echo "tray: $(echo "$HIDE" | tr ',' '\n' | wc -l) items moved to the overflow" || echo "tray not found in $CFG"
 }
 
@@ -47,7 +59,7 @@ build() {   # (re)build the bar on $EDGE in $STYLE, then tidy the tray and the d
   save
   sleep 2   # let Plasma create the tray and write it to its config
   hide_tray_items
-  sleep 3   # the shell is back: move the desktop shortcuts clear of the bar
+  # the shell is back: move the desktop shortcuts clear of the bar
   if command -v null-desktop >/dev/null; then null-desktop >/dev/null 2>&1 || true; fi
 }
 
