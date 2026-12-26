@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "Switch between Dark, Color and White, and place the bar",
+        "Icon": "preferences-desktop-theme-global",
+        "Name": "nullos"
+    },
+    "X-KDE-Keywords": "nullos,mode,dark,color,white,neon lab,bar,taskbar,panel,dock",
+    "X-KDE-System-Settings-Parent-Category": "appearance",
+    "X-KDE-Weight": 1
+}

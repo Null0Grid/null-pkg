@@ -34,6 +34,14 @@ icons; the `nullos-mode-sync` user service then runs `null-mode sync`, which doe
 (wallpaper, Konsole profile, effects, bar icons). `null-mode` in turn tells Settings which mode
 is active, so both stay in step.
 
+## nullos page in System Settings (step 45)
+
+`kcm/` is a System Settings page under **Appearance & Style > nullos**. It shows the three
+modes as cards, plus the bar's position (Left, Center, Right) and its hiding (slide away,
+autohide, always show). A click applies at once by running `null-mode` or `null-bar`, so
+the page has no Apply button. `install.sh` builds it with cmake and installs the plugin.
+`null-bar status` prints what the page reads, e.g. `center dodge`.
+
 ## Status icons in the accent
 
 `make-status-icons.py` (run by install.sh) builds the icon themes Null-Dark, Null-Color and

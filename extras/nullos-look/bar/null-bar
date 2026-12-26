@@ -4,6 +4,7 @@
 #   null-bar left | center | right       move the bar
 #   null-bar dodge | autohide | always   hiding: slide down when a window covers it (default),
 #                                        whenever the pointer leaves it, or never
+#   null-bar status                      print the position and hiding, e.g. "center dodge"
 # Run it as yourself inside Plasma (or over SSH with the session's environment).
 set -e
 [ "$(id -u)" -eq 0 ] && { echo "null-bar: run it as your own user, not with sudo" >&2; exit 1; }
@@ -46,5 +47,11 @@ case "$1" in
     case "$1" in dodge) H=dodgewindows ;; autohide) H=autohide ;; always) H=none ;; esac
     run "panels().forEach(function (p) { if (p.location == \"bottom\") p.hiding = \"$H\"; });"
     echo "bar hiding: $1" ;;
-  *) echo "usage: null-bar setup [left|center|right] | null-bar left|center|right | null-bar dodge|autohide|always" >&2; exit 1 ;;
+  status)
+    out=$(run 'var o = ""; panels().forEach(function (p) { if (p.location == "bottom") o = p.alignment + " " + p.hiding; }); print(o);')
+    [ -n "$out" ] || { echo "null-bar: no bar found" >&2; exit 1; }
+    set -- $out
+    case "$2" in dodgewindows) H=dodge ;; autohide) H=autohide ;; none) H=always ;; *) H="$2" ;; esac
+    echo "$1 $H" ;;
+  *) echo "usage: null-bar setup [left|center|right] | null-bar left|center|right | null-bar dodge|autohide|always | null-bar status" >&2; exit 1 ;;
 esac
