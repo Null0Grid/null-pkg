@@ -498,8 +498,40 @@ def status_of(row, up):
         return pink(f"-> {up['latest']}")
     return green("up to date")
 
+def list_json(con, available):
+    """null list --json (for nullos Settings): one object per package, no colors."""
+    recipes = load_recipes()
+    if available:
+        installed = {r["name"] for r in con.execute("SELECT name FROM packages")}
+        out = [{"name": n, "version": r["version"],
+                "kind": "app" if is_app(r) else r.get("type", "source"),
+                "description": r.get("description", ""),
+                "ready": r.get("type") == "group" or bool(r.get("source") and r.get("sha256"))}
+               for n, r in sorted(recipes.items()) if n not in installed]
+    else:
+        ups = {u["name"]: u for u in con.execute("SELECT * FROM upstream")}
+        out = []
+        for r in con.execute("SELECT * FROM packages ORDER BY name"):
+            rec, up = recipes.get(r["name"]), ups.get(r["name"])
+            latest = up["latest"] if up else None
+            out.append({"name": r["name"], "version": r["version"],
+                        "kind": row_get(r, "kind") or "source", "source": r["source"],
+                        "description": (rec or {}).get("description", ""),
+                        "core": r["name"] in CORE,
+                        "recipe_version": rec["version"] if rec else None,
+                        # a newer recipe is waiting: null upgrade builds it now
+                        "upgradable": bool(rec and r["source"] == "null" and r["name"] not in CORE
+                                           and is_newer(rec["version"], r["version"])),
+                        # upstream has released more than the recipe has caught up with
+                        "latest": latest,
+                        "upstream_newer": bool(latest and is_newer(latest, rec["version"] if rec else r["version"])),
+                        "checked_at": up["checked_at"] if up else None})
+    print(json.dumps(out))
+
 def cmd_list(args):
     con = open_db(readonly=True)
+    if getattr(args, "json", False):
+        return list_json(con, args.available)
     if args.available:
         installed = {r["name"] for r in con.execute("SELECT name FROM packages")}
         avail = [r for n, r in sorted(load_recipes().items()) if n not in installed]
@@ -1449,6 +1481,7 @@ def main():
     sub.add_parser("init", help="start tracking the packages in the recipe folder")
     ls = sub.add_parser("list", help="show tracked packages and their status")
     ls.add_argument("--available", action="store_true", help="show recipes not installed yet")
+    ls.add_argument("--json", action="store_true", help="print JSON (for nullos Settings)")
 
     up = sub.add_parser("update", help="check upstream for newer versions")
     up.add_argument("-j", "--jobs", type=int, default=2,

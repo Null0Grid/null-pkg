@@ -36,6 +36,37 @@ is active, so both stay in step.
 
 ## nullos Settings (step 45)
 
+`settings/` is our own settings app, `null-settings` (the desktop's Settings shortcut;
+`null-settings --page about` opens one page). It replaces KDE's System Settings in the menus.
+
+| Page | What it does | Through |
+|---|---|---|
+| Wi-Fi & Network | nearby networks, connect, join with a password, forget; wired status | nmcli; NetworkManager over D-Bus for passwords |
+| Display | resolution, refresh rate, scale, brightness | kscreen-doctor |
+| Sound | output and input device, volume, mute | pactl (PipeWire) |
+| Appearance | Dark / Color / White | null-mode |
+| Taskbar | wall (left, bottom, right), floating or full, hiding | null-bar |
+| Apps & Updates | check, install updates, install and remove apps | null (pkexec; builds run as the null-build service, log in /var/log/null-build.log) |
+| Users | picture (~/.face.icon), full name, password | chfn, chpasswd (pkexec; the password goes on stdin) |
+| About | nullos, kernel, Plasma, Qt and null versions; hardware; rename the computer | hostnamectl (pkexec) |
+
+Every change applies at once. `install.sh` builds it with cmake. `null list --json` gives the
+Apps page its data.
+
+`null-bar place bottom|left|right [float|full]` moves it (see nullos Settings below).
+The start and Task View icons take their colors from the current mode.
+
+## System Settings (Quick Settings)
+
+The modes are also Global Themes (`lookandfeel/org.nullos.{dark,color,white}.desktop`), and the
+`plasma-desktop` recipe patches Quick Settings so its three theme boxes are Null Dark, Null Color
+and Null White instead of Light / Dark / Automatic. Picking one there applies the colors and
+icons; the `nullos-mode-sync` user service then runs `null-mode sync`, which does the rest
+(wallpaper, Konsole profile, effects, bar icons). `null-mode` in turn tells Settings which mode
+is active, so both stay in step.
+
+## nullos Settings (step 45)
+
 `settings/` is our own settings app, `null-settings` (the desktop's Settings shortcut opens
 it). **Appearance** picks the mode; **Taskbar** picks the wall (left, bottom, right), the
 style (floating in the middle of the wall, or full length with the icons still centred) and

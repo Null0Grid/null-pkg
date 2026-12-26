@@ -55,6 +55,12 @@ cmake --build "$B" -j"$(nproc)" >/dev/null
 cmake --install "$B" >/dev/null
 rm -rf "$B"
 echo "nullos Settings installed (null-settings)"
+# nullos Settings replaces KDE's System Settings in the menus and search; KDE's stays
+# installed underneath, since parts of Plasma still open its pages directly
+install -d /usr/local/share/applications
+for f in systemsettings.desktop org.kde.systemsettings.desktop kdesystemsettings.desktop; do
+  [ -f /usr/share/applications/$f ] && { sed '/^NoDisplay=/d' /usr/share/applications/$f; echo NoDisplay=true; } > /usr/local/share/applications/$f
+done
 # desktop shortcuts (step 41)
 install -m644 desktop/nullos-desktop.js /usr/share/nullos/
 install -m755 desktop/null-desktop /usr/bin/null-desktop
