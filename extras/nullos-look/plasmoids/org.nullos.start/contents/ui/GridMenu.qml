@@ -10,6 +10,8 @@ Rectangle {
     required property var k
     property bool allApps: false
     property bool powerOpen: false
+    property alias searchField: search      // the centred window sends typing here
+    function reset() { allApps = false; powerOpen = false; search.text = ""; }
     implicitWidth: 560
     implicitHeight: 600
     color: menu.k.bg

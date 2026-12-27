@@ -31,7 +31,7 @@ Settings > Taskbar > Start menu, or `null-bar start terminal|grid|rail|hud|kicko
 | Look | What it is |
 |---|---|
 | Terminal | a prompt (`admin@nullos $`), pinned apps as key caps (Alt + the letter), recent files as lines, power as words |
-| Grid | a search bar, pinned apps as tiles, All apps, recent files, you and a power button |
+| Grid | a search bar, pinned apps as tiles, All apps, recent files, you and a power button; opens in the middle of the screen above the bar, like Windows |
 | Rail | a slim rail (all apps, pinned, recent files, your files, you, power) beside an A–Z list |
 | HUD | covers the screen: pinned apps on a ring around the Null mark, search in the middle, power at the top of the ring (lock, sleep, restart, shut down), every app a click away |
 | KDE menu | Plasma's own Kickoff, as before (the default) |
@@ -149,7 +149,7 @@ Settings > Taskbar > Start menu, or `null-bar start terminal|grid|rail|hud|kicko
 | Look | What it is |
 |---|---|
 | Terminal | a prompt (`admin@nullos $`), pinned apps as key caps (Alt + the letter), recent files as lines, power as words |
-| Grid | a search bar, pinned apps as tiles, All apps, recent files, you and a power button |
+| Grid | a search bar, pinned apps as tiles, All apps, recent files, you and a power button; opens in the middle of the screen above the bar, like Windows |
 | Rail | a slim rail (all apps, pinned, recent files, your files, you, power) beside an A–Z list |
 | HUD | covers the screen: pinned apps on a ring around the Null mark, search in the middle, power at the top of the ring (lock, sleep, restart, shut down), every app a click away |
 | KDE menu | Plasma's own Kickoff, as before (the default) |

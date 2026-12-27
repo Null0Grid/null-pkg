@@ -21,6 +21,9 @@ PlasmoidItem {
 
     readonly property string style: ["terminal", "grid", "rail", "hud"].includes(Plasmoid.configuration.style) ? Plasmoid.configuration.style : "grid"
     readonly property bool isHud: style === "hud"
+    // Grid and HUD open in their own window over the screen (Grid centred above the bar, like
+    // Windows); Terminal and Rail open beside the button like a normal Plasma menu
+    readonly property bool windowed: isHud || style === "grid"
 
     // the nullos look, from the mode's color scheme
     readonly property bool dark: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
@@ -52,8 +55,9 @@ PlasmoidItem {
     }
     function close() {
         query = "";
-        if (isHud && hudWindow) hudWindow.visible = false;
-        else start.expanded = false;
+        if (hudWindow) hudWindow.visible = false;
+        if (gridWindow) gridWindow.visible = false;
+        start.expanded = false;
     }
     function togglePin(favoriteId) {
         if (!favoriteId) return;
@@ -149,7 +153,7 @@ PlasmoidItem {
         hoverEnabled: true
         onPressed: wasExpanded = start.expanded
         onClicked: {
-            if (start.isHud) start.toggleHud(button);
+            if (start.windowed) start.toggleWindow(button);
             else start.expanded = !wasExpanded;
         }
         Kirigami.Icon {
@@ -159,18 +163,27 @@ PlasmoidItem {
         }
     }
 
-    // the HUD: a window over the whole screen, like Plasma's own dashboard
+    // the HUD and the centred Grid: windows over the whole screen, like Plasma's own dashboard
     property var hudWindow: null
+    property var gridWindow: null
     Component { id: hudComponent; HudWindow { k: start } }
-    function toggleHud(visualParent) {
-        if (!hudWindow) hudWindow = hudComponent.createObject(start, { visualParent: visualParent });
+    Component { id: gridComponent; CenterWindow { k: start } }
+    function toggleWindow(visualParent) {
+        let w;
+        if (isHud) {
+            if (!hudWindow) hudWindow = hudComponent.createObject(start, { visualParent: visualParent });
+            w = hudWindow;
+        } else {
+            if (!gridWindow) gridWindow = gridComponent.createObject(start, { visualParent: visualParent });
+            w = gridWindow;
+        }
         query = "";
-        hudWindow.toggle();
+        w.toggle();
     }
     Connections {
         target: Plasmoid
-        enabled: start.isHud
-        function onActivated() { start.toggleHud(start.compactRepresentationItem) }
+        enabled: start.windowed
+        function onActivated() { start.toggleWindow(start.compactRepresentationItem) }
     }
 
     fullRepresentation: Item {
@@ -183,16 +196,15 @@ PlasmoidItem {
         Loader {
             id: menu
             anchors.fill: parent
-            active: !start.isHud
-            sourceComponent: start.style === "terminal" ? terminalMenu : start.style === "rail" ? railMenu : gridMenu
+            active: !start.windowed
+            sourceComponent: start.style === "rail" ? railMenu : terminalMenu
         }
         Component { id: terminalMenu; TerminalMenu { k: start } }
-        Component { id: gridMenu; GridMenu { k: start } }
         Component { id: railMenu; RailMenu { k: start } }
     }
     onExpandedChanged: if (!expanded) query = ""
 
     Component.onCompleted: {
-        if (Plasmoid.hasOwnProperty("activationTogglesExpanded")) Plasmoid.activationTogglesExpanded = Qt.binding(() => !start.isHud);
+        if (Plasmoid.hasOwnProperty("activationTogglesExpanded")) Plasmoid.activationTogglesExpanded = Qt.binding(() => !start.windowed);
     }
 }
