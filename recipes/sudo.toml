@@ -15,6 +15,10 @@ configure = '''./configure --prefix=/usr --libexecdir=/usr/lib --with-secure-pat
 # when it copies). /etc, /run and /var are dropped: your sudoers files stay.
 install = "make DESTDIR=$DESTDIR INSTALL_OWNER= install && rm -rf $DESTDIR/etc $DESTDIR/run $DESTDIR/var"
 
+[scripts]
+# sudo must be setuid root; a build as the unprivileged nullbuild user drops the bit
+post_install = "chmod 4755 \"$NULL_ROOT/usr/bin/sudo\""
+
 [upstream]
 anitya_name = "sudo"
 anitya_id = 4906          # release-monitoring.org project (pinned)
