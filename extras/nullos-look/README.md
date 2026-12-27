@@ -49,7 +49,7 @@ Pages are grouped like KDE's, with a search box.
 | | Sound | output and input device, volume, mute | pactl (PipeWire) |
 | Look | Appearance | Dark / Color / White | null-mode |
 | | Taskbar | wall, floating or full, hiding | null-bar |
-| | Login & Loading | login screen theme (nullos or any SDDM theme) and its nullos look, follow the mode or fixed; loading screen (follow the mode, a fixed splash, KDE's, none); test and preview | /etc/sddm.conf.d via pkexec tee, nullos-login-look; ksplashrc; ~/.config/nullos-login tells null-mode what's pinned |
+| | Login & Loading | login screen theme (nullos or any SDDM theme) and its nullos look, follow the mode or fixed; loading screen (follow the mode, a fixed splash, KDE's, none) and its animation (Horizon, Terminal, Pulse, Scan, Minimal, as live tiles); test and preview | /etc/sddm.conf.d via pkexec tee, nullos-login-look; ksplashrc; ~/.config/nullos-login tells null-mode what's pinned |
 | Apps | Default Apps | browser, email, files, terminal, text, pictures, video, music, PDF | ~/.config/mimeapps.list, kdeglobals |
 | | Apps & Updates | check, install updates, install and remove apps | null via pkexec (builds as the null-build service, log in /var/log/null-build.log) |
 | | Autostart | apps that open at sign-in; switch off system ones | ~/.config/autostart |
@@ -127,6 +127,11 @@ its look through `nullos-login-look`. Test it in a window (nothing really signs 
 Back to KDE's login screen: `sudo rm /etc/sddm.conf.d/20-nullos-theme.conf`
 
 ## Sign-in screen (splash)
+
+`splash/Splash.qml` loads one of the animations in `splash/animations/` (Horizon, Terminal,
+Pulse, Scan, Minimal; they share `Progress.qml`), chosen in Settings > Login & Loading and kept
+in `~/.config/nullos-splash.conf` (`[Splash] animation=`). `make-splash.py` copies `splash/`
+into each mode's Global Theme.
 
 Between the login screen and the desktop, nullos shows its own splash instead of KDE's logo.
 The mark glitches in, and the horizon line is the loading bar: it draws outwards as Plasma

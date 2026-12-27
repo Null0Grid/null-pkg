@@ -22,6 +22,15 @@ SettingsPage {
     property string splashTheme: ""
     property string splashEngine: ""
     property var splashes: []              // Global Themes that have a splash: {id, name}
+    property string animation: "horizon"   // which nullos loading animation (~/.config/nullos-splash.conf)
+    readonly property var animations: [
+        { id: "horizon",  file: "Horizon.qml",  name: "Horizon",  blurb: "The horizon line draws outwards while the mark glitches in" },
+        { id: "terminal", file: "Terminal.qml", name: "Terminal", blurb: "The boot log types itself under your prompt" },
+        { id: "pulse",    file: "Pulse.qml",    name: "Pulse",    blurb: "The mark breathes inside a ring that fills" },
+        { id: "scan",     file: "Scan.qml",     name: "Scan",     blurb: "A scanline sweeps down and draws the mark" },
+        { id: "minimal",  file: "Minimal.qml",  name: "Minimal",  blurb: "The mark and a thin bar; no effects" }
+    ]
+    readonly property bool nullSplash: splashEngine !== "none" && splashTheme.indexOf("org.nullos.") === 0
 
     function pref(key) {
         var m = nullos.readFile(prefsFile).match(new RegExp("^" + key + "=(.*)$", "m"))
@@ -48,6 +57,7 @@ SettingsPage {
         loginPref = pref("login"); splashPref = pref("splash")
         splashTheme = Kcfg.get(nullos, "ksplashrc", ["KSplash"], "Theme", "org.nullos.dark.desktop")
         splashEngine = Kcfg.get(nullos, "ksplashrc", ["KSplash"], "Engine", "KSplashQML")
+        animation = Kcfg.get(nullos, "nullos-splash.conf", ["Splash"], "animation", "horizon")
         var sp = []
         nullos.read("ls", ["/usr/share/plasma/look-and-feel"]).split("\n").forEach(function (d) {
             if (!d || !nullos.exists("/usr/share/plasma/look-and-feel/" + d + "/contents/splash")) return
@@ -90,7 +100,7 @@ SettingsPage {
     Connections {
         target: nullos
         function onDone(tag, code, out) {
-            if (tag !== "login" && tag !== "splash" && tag !== "prefs") return
+            if (tag !== "login" && tag !== "splash" && tag !== "prefs" && tag !== "anim") return
             if (code !== 0 && code !== 126) pg.message = out
             pg.refresh()
         }
@@ -160,10 +170,49 @@ SettingsPage {
                 onActivated: function (i) { pg.setSplash(pg.splashChoices[i].v) }
             }
         }
+        // ---- the animation, for the nullos loading screens: live tiles, hover one to play it
+        QQC2.Label { visible: pg.nullSplash; text: "Animation"; font.bold: true; Layout.topMargin: Kirigami.Units.smallSpacing }
+        GridLayout {
+            visible: pg.nullSplash
+            Layout.fillWidth: true
+            columns: 3
+            columnSpacing: Kirigami.Units.largeSpacing
+            rowSpacing: Kirigami.Units.largeSpacing
+            Repeater {
+                model: pg.nullSplash ? pg.animations : []
+                delegate: Choice {
+                    id: tile
+                    required property var modelData
+                    name: modelData.name
+                    blurb: modelData.blurb
+                    current: pg.animation === modelData.id
+                    onClicked: nullos.start("anim", "kwriteconfig6", Kcfg.set("nullos-splash.conf", ["Splash"], "animation", modelData.id))
+                    // plays while you hover it (and the chosen one), from the start each time
+                    readonly property bool playing: hovered || current
+                    property int step: 3
+                    Timer {
+                        interval: 650; repeat: true; running: tile.playing
+                        onTriggered: {
+                            if (tile.step >= 6) { live.active = false; tile.step = 0; live.active = true }
+                            else tile.step++
+                        }
+                        onRunningChanged: if (running) { live.active = false; tile.step = 0; live.active = true } else tile.step = 3
+                    }
+                    Loader {
+                        id: live
+                        anchors.fill: parent
+                        asynchronous: true
+                        source: "file:///usr/share/plasma/look-and-feel/" + pg.splashTheme + "/contents/splash/animations/" + tile.modelData.file
+                    }
+                    Binding { target: live.item; property: "stage"; value: Math.min(tile.step, 5); when: live.status === Loader.Ready }
+                }
+            }
+        }
         RowLayout {
             visible: pg.splashEngine !== "none"
             spacing: Kirigami.Units.largeSpacing
             Image {
+                visible: !pg.nullSplash
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 16
                 Layout.preferredHeight: width * 9 / 16
                 fillMode: Image.PreserveAspectCrop
@@ -171,7 +220,7 @@ SettingsPage {
                 source: "file:///usr/share/plasma/look-and-feel/" + pg.splashTheme + "/contents/previews/splash.png"
             }
             QQC2.Button {
-                text: "Preview"; icon.name: "media-playback-start"
+                text: "Preview full screen"; icon.name: "media-playback-start"
                 onClicked: nullos.start("test", "ksplashqml", ["--test", "--window", pg.splashTheme])
             }
         }
