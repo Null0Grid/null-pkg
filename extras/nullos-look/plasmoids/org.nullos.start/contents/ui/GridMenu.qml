@@ -147,11 +147,17 @@ Rectangle {
                     Layout.topMargin: 4
                     Text { text: "Recent"; color: menu.k.ink; font.family: menu.k.sansFont; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.fillWidth: true }
                 }
+                Text {
+                    visible: !menu.k.recent || menu.k.recent.count === 0
+                    text: "Files you open show up here"
+                    color: menu.k.quiet; font.family: menu.k.sansFont; font.pixelSize: 13
+                }
                 GridLayout {
                     columns: 2
                     columnSpacing: 6; rowSpacing: 6
                     Layout.fillWidth: true
                     Repeater {
+                        id: recentRepeater
                         model: menu.k.recent
                         delegate: MouseArea {
                             id: doc

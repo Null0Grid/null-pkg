@@ -8,6 +8,7 @@
 */
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 import QtCore
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
@@ -161,20 +162,43 @@ PlasmoidItem {
             source: Plasmoid.icon
             active: button.containsMouse
         }
+        // where the middle of this screen is, for the Grid popup's marker
+        readonly property real screenMidX: Screen.virtualX + Screen.width / 2
+        readonly property real screenMidY: Screen.virtualY + Screen.height / 2
+        Item { id: marker; width: 1; height: 1 }
+        Component.onCompleted: { start.centerMarker = marker; start.barButton = button; }
+    }
+    property Item centerMarker: null
+    property Item barButton: null
+    // put the marker in the middle of the bar: across the bar it spans the button, along it
+    // it sits at the middle of the screen (it can lie outside the button: only its place counts)
+    function placeCenterMarker() {
+        if (!centerMarker || !barButton) return;
+        const g = barButton.mapToGlobal(0, 0);
+        if (vertical) {
+            centerMarker.x = 0; centerMarker.width = barButton.width; centerMarker.height = 1;
+            centerMarker.y = Math.round(barButton.screenMidY - g.y);
+        } else {
+            centerMarker.y = 0; centerMarker.height = barButton.height; centerMarker.width = 1;
+            centerMarker.x = Math.round(barButton.screenMidX - g.x);
+        }
     }
 
-    // the HUD and the centred Grid: windows over the whole screen, like Plasma's own dashboard
+    // the HUD: a window over the whole screen, like Plasma's own dashboard; Grid: a popup
+    // centred on the bar (CenterPopup)
     property var hudWindow: null
     property var gridWindow: null
     Component { id: hudComponent; HudWindow { k: start } }
-    Component { id: gridComponent; CenterWindow { k: start } }
+    Component { id: gridComponent; CenterPopup { k: start } }
     function toggleWindow(visualParent) {
         let w;
         if (isHud) {
             if (!hudWindow) hudWindow = hudComponent.createObject(start, { visualParent: visualParent });
             w = hudWindow;
         } else {
-            if (!gridWindow) gridWindow = gridComponent.createObject(start, { visualParent: visualParent });
+            // Grid: a normal popup that thinks it belongs to a marker in the middle of the bar
+            if (!gridWindow) gridWindow = gridComponent.createObject(start, { visualParent: start.centerMarker });
+            start.placeCenterMarker();
             w = gridWindow;
         }
         query = "";
