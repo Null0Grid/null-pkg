@@ -38,7 +38,9 @@ SettingsPage {
     function bars(rssi) { return rssi === undefined ? -1 : rssi >= -55 ? 4 : rssi >= -67 ? 3 : rssi >= -75 ? 2 : rssi >= -85 ? 1 : 0 }
 
     Component.onCompleted: { refreshBt(); scanWifi() }
-    Timer { interval: 3000; repeat: true; running: true; onTriggered: pg.refreshBt() }   // RSSI moves while scanning
+    // RSSI moves while scanning, so look every 3 s then; otherwise every 15 s (a device may appear
+    // or connect). No adapter: only check now and then whether one arrived.
+    Timer { interval: pg.adapter.discovering ? 3000 : 15000; repeat: true; running: true; onTriggered: pg.refreshBt() }
     Timer { interval: 20000; repeat: true; running: true; onTriggered: pg.scanWifi() }
     Component.onDestruction: if (adapter.discovering) nullos.btScan(false)              // don't leave a scan running
 

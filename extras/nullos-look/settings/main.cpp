@@ -9,7 +9,6 @@
 #include <QDBusConnectionInterface>
 #include <QDBusVariant>
 #include <QHash>
-#include <QDBusInterface>
 #include <QDBusMetaType>
 #include <QDBusObjectPath>
 #include <QDBusPendingCallWatcher>
@@ -67,6 +66,21 @@ class Backend : public QObject
 
 public:
     Backend() { reload(); }
+
+    // A D-Bus call that never starts a stopped service and gives up after 3 s, so a page
+    // can't freeze the window: QDBusInterface would introspect first and could wait 25 s.
+    static QDBusMessage msg(const QString &service, const QString &path, const QString &iface, const QString &method, const QVariantList &args = {})
+    {
+        QDBusMessage m = QDBusMessage::createMethodCall(service, path, iface, method);
+        m.setArguments(args);
+        m.setAutoStartService(false);
+        return m;
+    }
+    static bool running(const QDBusConnection &bus, const QString &service)
+    {
+        return bus.interface() && bus.interface()->isServiceRegistered(service).value();
+    }
+
 
     QString userName() const { return qEnvironmentVariable("USER"); }
     QString home() const { return QDir::homePath(); }
@@ -140,16 +154,15 @@ public:
     // password is never on a command line. Ends with done("wifi", 0 or 1, message).
     Q_INVOKABLE void joinWifi(const QString &iface, const QString &ssid, const QString &password)
     {
-        QDBusInterface nm(QStringLiteral("org.freedesktop.NetworkManager"), QStringLiteral("/org/freedesktop/NetworkManager"),
-                          QStringLiteral("org.freedesktop.NetworkManager"), QDBusConnection::systemBus());
-        QDBusReply<QDBusObjectPath> dev = nm.call(QStringLiteral("GetDeviceByIpIface"), iface);
+        const QString svc = QStringLiteral("org.freedesktop.NetworkManager"), path = QStringLiteral("/org/freedesktop/NetworkManager");
+        QDBusReply<QDBusObjectPath> dev = QDBusConnection::systemBus().call(msg(svc, path, svc, QStringLiteral("GetDeviceByIpIface"), {iface}), QDBus::Block, 3000);
         if (!dev.isValid()) { Q_EMIT done(QStringLiteral("wifi"), 1, dev.error().message()); return; }
         NMSettings s;
         s[QStringLiteral("connection")] = {{QStringLiteral("id"), ssid}, {QStringLiteral("type"), QStringLiteral("802-11-wireless")}};
         s[QStringLiteral("802-11-wireless")] = {{QStringLiteral("ssid"), ssid.toUtf8()}, {QStringLiteral("mode"), QStringLiteral("infrastructure")}};
         s[QStringLiteral("802-11-wireless-security")] = {{QStringLiteral("key-mgmt"), QStringLiteral("wpa-psk")}, {QStringLiteral("psk"), password}};
-        QDBusPendingCall call = nm.asyncCall(QStringLiteral("AddAndActivateConnection"), QVariant::fromValue(s),
-                                             QVariant::fromValue(dev.value()), QVariant::fromValue(QDBusObjectPath(QStringLiteral("/"))));
+        QDBusPendingCall call = QDBusConnection::systemBus().asyncCall(msg(svc, path, svc, QStringLiteral("AddAndActivateConnection"),
+            {QVariant::fromValue(s), QVariant::fromValue(dev.value()), QVariant::fromValue(QDBusObjectPath(QStringLiteral("/")))}), 30000);
         auto *w = new QDBusPendingCallWatcher(call, this);
         connect(w, &QDBusPendingCallWatcher::finished, this, [this, w] {
             QDBusPendingReply<QDBusObjectPath, QDBusObjectPath> r = *w;
@@ -280,13 +293,19 @@ public:
     Q_INVOKABLE QVariantList permissions(const QStringList &tables)
     {
         QVariantList out;
-        QDBusInterface ps(QStringLiteral("org.freedesktop.impl.portal.PermissionStore"), QStringLiteral("/org/freedesktop/impl/portal/PermissionStore"),
-                          QStringLiteral("org.freedesktop.impl.portal.PermissionStore"), QDBusConnection::sessionBus());
+        const QDBusConnection bus = QDBusConnection::sessionBus();
+        const QString svc = QStringLiteral("org.freedesktop.impl.portal.PermissionStore"), path = QStringLiteral("/org/freedesktop/impl/portal/PermissionStore");
+        // the store is started on demand by the portals; starting it here is fine, but only once and briefly
         for (const QString &table : tables) {
-            QDBusReply<QStringList> ids = ps.call(QStringLiteral("List"), table);
-            if (!ids.isValid()) continue;
+            QDBusMessage listMsg = msg(svc, path, svc, QStringLiteral("List"), {table});
+            listMsg.setAutoStartService(true);
+            QDBusReply<QStringList> ids = bus.call(listMsg, QDBus::Block, 3000);
+            if (!ids.isValid()) {
+                if (ids.error().type() == QDBusError::NoReply || ids.error().type() == QDBusError::ServiceUnknown) break;   // no store: stop asking
+                continue;
+            }
             for (const QString &id : ids.value()) {
-                const QDBusMessage r = ps.call(QStringLiteral("Lookup"), table, id);
+                const QDBusMessage r = bus.call(msg(svc, path, svc, QStringLiteral("Lookup"), {table, id}), QDBus::Block, 3000);
                 if (r.type() != QDBusMessage::ReplyMessage || r.arguments().isEmpty()) continue;
                 AppPermissions perms;
                 r.arguments().at(0).value<QDBusArgument>() >> perms;
@@ -300,16 +319,16 @@ public:
     // allow or deny: values like ["yes"] / ["no"]; ends with done("perm", 0 or 1, message)
     Q_INVOKABLE void setPermission(const QString &table, const QString &id, const QString &app, const QStringList &value)
     {
-        QDBusInterface ps(QStringLiteral("org.freedesktop.impl.portal.PermissionStore"), QStringLiteral("/org/freedesktop/impl/portal/PermissionStore"),
-                          QStringLiteral("org.freedesktop.impl.portal.PermissionStore"), QDBusConnection::sessionBus());
-        permCall(ps.asyncCall(QStringLiteral("SetPermission"), table, true, id, app, value));
+        const QString svc = QStringLiteral("org.freedesktop.impl.portal.PermissionStore");
+        permCall(QDBusConnection::sessionBus().asyncCall(msg(svc, QStringLiteral("/org/freedesktop/impl/portal/PermissionStore"), svc,
+                                                              QStringLiteral("SetPermission"), {table, true, id, app, value}), 5000));
     }
     // forget: the app asks again next time
     Q_INVOKABLE void resetPermission(const QString &table, const QString &id, const QString &app)
     {
-        QDBusInterface ps(QStringLiteral("org.freedesktop.impl.portal.PermissionStore"), QStringLiteral("/org/freedesktop/impl/portal/PermissionStore"),
-                          QStringLiteral("org.freedesktop.impl.portal.PermissionStore"), QDBusConnection::sessionBus());
-        permCall(ps.asyncCall(QStringLiteral("DeletePermission"), table, id, app));
+        const QString svc = QStringLiteral("org.freedesktop.impl.portal.PermissionStore");
+        permCall(QDBusConnection::sessionBus().asyncCall(msg(svc, QStringLiteral("/org/freedesktop/impl/portal/PermissionStore"), svc,
+                                                              QStringLiteral("DeletePermission"), {table, id, app}), 5000));
     }
 
     // ---- Signals page: the maker behind a MAC address, from hwdata's IEEE list
@@ -344,7 +363,7 @@ public:
                    {QStringLiteral("powered"), a.value(QStringLiteral("Powered"))}, {QStringLiteral("discovering"), a.value(QStringLiteral("Discovering"))}};
             break;
         }
-        out[QStringLiteral("service")] = QDBusConnection::systemBus().interface()->isServiceRegistered(QStringLiteral("org.bluez")).value();
+        out[QStringLiteral("service")] = running(QDBusConnection::systemBus(), QStringLiteral("org.bluez"));
         return out;
     }
     Q_INVOKABLE QVariantList btDevices()
@@ -389,33 +408,27 @@ public:
     Q_INVOKABLE void btPower(bool on)
     {
         if (m_adapter.isEmpty()) return;
-        QDBusInterface props(QStringLiteral("org.bluez"), m_adapter, QStringLiteral("org.freedesktop.DBus.Properties"), QDBusConnection::systemBus());
-        btCall(props.asyncCall(QStringLiteral("Set"), QStringLiteral("org.bluez.Adapter1"), QStringLiteral("Powered"), QVariant::fromValue(QDBusVariant(on))));
+        btAsync(m_adapter, QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Set"),
+                {QStringLiteral("org.bluez.Adapter1"), QStringLiteral("Powered"), QVariant::fromValue(QDBusVariant(on))}, 10000);
     }
     Q_INVOKABLE void btScan(bool on)
     {
         if (m_adapter.isEmpty()) return;
-        QDBusInterface a(QStringLiteral("org.bluez"), m_adapter, QStringLiteral("org.bluez.Adapter1"), QDBusConnection::systemBus());
-        btCall(a.asyncCall(on ? QStringLiteral("StartDiscovery") : QStringLiteral("StopDiscovery")), true);
+        btAsync(m_adapter, QStringLiteral("org.bluez.Adapter1"), on ? QStringLiteral("StartDiscovery") : QStringLiteral("StopDiscovery"), {}, 10000, true);
     }
     // pair / connect / disconnect a device, or forget (remove) it; KDE's Bluetooth service
     // shows the PIN or confirmation prompt when a device asks for one
     Q_INVOKABLE void btDevice(const QString &path, const QString &what)
     {
         if (what == QStringLiteral("forget")) {
-            QDBusInterface a(QStringLiteral("org.bluez"), m_adapter, QStringLiteral("org.bluez.Adapter1"), QDBusConnection::systemBus());
-            btCall(a.asyncCall(QStringLiteral("RemoveDevice"), QVariant::fromValue(QDBusObjectPath(path))));
-            return;
-        }
-        QDBusInterface d(QStringLiteral("org.bluez"), path, QStringLiteral("org.bluez.Device1"), QDBusConnection::systemBus());
-        if (what == QStringLiteral("pair")) {
-            d.setTimeout(60000);
-            QDBusInterface props(QStringLiteral("org.bluez"), path, QStringLiteral("org.freedesktop.DBus.Properties"), QDBusConnection::systemBus());
-            props.call(QStringLiteral("Set"), QStringLiteral("org.bluez.Device1"), QStringLiteral("Trusted"), QVariant::fromValue(QDBusVariant(true)));
-            btCall(d.asyncCall(QStringLiteral("Pair")));
+            btAsync(m_adapter, QStringLiteral("org.bluez.Adapter1"), QStringLiteral("RemoveDevice"), {QVariant::fromValue(QDBusObjectPath(path))}, 10000);
+        } else if (what == QStringLiteral("pair")) {
+            // trust it first, so it can reconnect by itself later (no reply needed)
+            QDBusConnection::systemBus().asyncCall(msg(QStringLiteral("org.bluez"), path, QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Set"),
+                {QStringLiteral("org.bluez.Device1"), QStringLiteral("Trusted"), QVariant::fromValue(QDBusVariant(true))}), 5000);
+            btAsync(path, QStringLiteral("org.bluez.Device1"), QStringLiteral("Pair"), {}, 60000);
         } else {
-            d.setTimeout(30000);
-            btCall(d.asyncCall(what == QStringLiteral("connect") ? QStringLiteral("Connect") : QStringLiteral("Disconnect")));
+            btAsync(path, QStringLiteral("org.bluez.Device1"), what == QStringLiteral("connect") ? QStringLiteral("Connect") : QStringLiteral("Disconnect"), {}, 30000);
         }
     }
 
@@ -463,9 +476,15 @@ private:
     }
     ManagedObjects btObjects()
     {
-        QDBusInterface om(QStringLiteral("org.bluez"), QStringLiteral("/"), QStringLiteral("org.freedesktop.DBus.ObjectManager"), QDBusConnection::systemBus());
-        QDBusReply<ManagedObjects> r = om.call(QStringLiteral("GetManagedObjects"));
+        const QDBusConnection bus = QDBusConnection::systemBus();
+        if (!running(bus, QStringLiteral("org.bluez"))) return ManagedObjects();
+        QDBusReply<ManagedObjects> r = bus.call(msg(QStringLiteral("org.bluez"), QStringLiteral("/"), QStringLiteral("org.freedesktop.DBus.ObjectManager"),
+                                                    QStringLiteral("GetManagedObjects")), QDBus::Block, 3000);
         return r.isValid() ? r.value() : ManagedObjects();
+    }
+    void btAsync(const QString &path, const QString &iface, const QString &method, const QVariantList &args, int timeout = 30000, bool quiet = false)
+    {
+        btCall(QDBusConnection::systemBus().asyncCall(msg(QStringLiteral("org.bluez"), path, iface, method, args), timeout), quiet);
     }
     // ends with done("bt", 0 or 1, message); a scan that is already running (or stopped) isn't an error
     void btCall(const QDBusPendingCall &call, bool quietIfInProgress = false)
