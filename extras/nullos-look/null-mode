@@ -31,7 +31,12 @@ mkdir -p "$(dirname "$STATE")"; : > "$STATE.busy"; trap 'rm -f "$STATE.busy"' EX
 M=$(echo "$N" | tr 'A-Z' 'a-z')
 
 # 1. colors for every Qt/KDE window and the panel
-plasma-apply-colorscheme "Null$N" >/dev/null 2>&1
+# Plasma's own tools want a screen and abort without one (over SSH, on a text console). They
+# only write settings and tell the running desktop, so give them an invisible one there.
+[ -n "$WAYLAND_DISPLAY$DISPLAY" ] || export QT_QPA_PLATFORM=offscreen
+plasma-apply-colorscheme "Null$N" >/dev/null 2>&1 ||
+  QT_QPA_PLATFORM=offscreen plasma-apply-colorscheme "Null$N" >/dev/null 2>&1 ||
+  echo "null-mode: could not set the colors (plasma-apply-colorscheme failed); carrying on with the rest" >&2
 
 # 2. fonts from the design: Space Grotesk for the UI, JetBrains Mono for fixed width
 kwriteconfig6 --file kdeglobals --group General --key font "Space Grotesk,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
