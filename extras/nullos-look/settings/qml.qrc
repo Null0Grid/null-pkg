@@ -5,6 +5,7 @@
     <file>qml/AppsPage.qml</file>
     <file>qml/BarSketch.qml</file>
     <file>qml/Choice.qml</file>
+    <file>qml/DefaultAppsPage.qml</file>
     <file>qml/DisplayPage.qml</file>
     <file>qml/Main.qml</file>
     <file>qml/NetworkPage.qml</file>

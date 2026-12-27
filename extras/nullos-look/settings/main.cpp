@@ -16,6 +16,8 @@
 #include <QDBusPendingReply>
 #include <QDBusReply>
 #include <QDir>
+#include <QDirIterator>
+#include <QSet>
 #include <QFile>
 #include <QIcon>
 #include <QProcess>
@@ -149,6 +151,45 @@ public:
             Q_EMIT done(QStringLiteral("wifi"), r.isError() ? 1 : 0, r.isError() ? r.error().message() : QString());
             w->deleteLater();
         });
+    }
+
+    // ---- Default Apps page: every app the menus show, with the file types it opens
+    Q_INVOKABLE QVariantList apps()
+    {
+        QVariantList out;
+        QSet<QString> seen;
+        QStringList dirs = QStandardPaths::standardLocations(QStandardPaths::ApplicationsLocation);   // user first
+        dirs << QStringLiteral("/var/lib/flatpak/exports/share/applications")
+             << QDir::homePath() + QStringLiteral("/.local/share/flatpak/exports/share/applications");
+        for (const QString &dir : std::as_const(dirs)) {
+            QDirIterator it(dir, {QStringLiteral("*.desktop")}, QDir::Files, QDirIterator::Subdirectories);
+            while (it.hasNext()) {
+                const QString path = it.next();
+                const QString id = QDir(dir).relativeFilePath(path).replace(QLatin1Char('/'), QLatin1Char('-'));
+                if (seen.contains(id)) continue;   // the first one found wins, as in the menus
+                seen.insert(id);
+                QFile f(path);
+                if (!f.open(QIODevice::ReadOnly)) continue;
+                QVariantMap app{{QStringLiteral("id"), id}};
+                bool inEntry = false, hidden = false;
+                while (!f.atEnd()) {
+                    const QString l = QString::fromUtf8(f.readLine()).trimmed();
+                    if (l.startsWith(QLatin1Char('['))) { inEntry = (l == QStringLiteral("[Desktop Entry]")); continue; }
+                    if (!inEntry) continue;
+                    const int eq = l.indexOf(QLatin1Char('='));
+                    if (eq < 0) continue;
+                    const QString k = l.left(eq).trimmed(), v = l.mid(eq + 1).trimmed();
+                    if (k == QStringLiteral("Name") || k == QStringLiteral("Icon") || k == QStringLiteral("Exec"))
+                        app[k.toLower()] = v;
+                    else if (k == QStringLiteral("MimeType")) app[QStringLiteral("mimes")] = v.split(QLatin1Char(';'), Qt::SkipEmptyParts);
+                    else if (k == QStringLiteral("Categories")) app[QStringLiteral("categories")] = v.split(QLatin1Char(';'), Qt::SkipEmptyParts);
+                    else if ((k == QStringLiteral("NoDisplay") || k == QStringLiteral("Hidden")) && v == QStringLiteral("true")) hidden = true;
+                    else if (k == QStringLiteral("Type") && v != QStringLiteral("Application")) hidden = true;
+                }
+                if (!hidden && app.contains(QStringLiteral("name"))) out << app;
+            }
+        }
+        return out;
     }
 
     // ---- Signals page: the maker behind a MAC address, from hwdata's IEEE list
@@ -328,7 +369,7 @@ int main(int argc, char *argv[])
 
     QCommandLineParser cli;
     cli.addHelpOption();
-    cli.addOption({QStringLiteral("page"), QStringLiteral("Open this page: network, signals, display, sound, appearance, taskbar, apps, users, about"),
+    cli.addOption({QStringLiteral("page"), QStringLiteral("Open this page: network, signals, display, sound, appearance, taskbar, defaults, apps, users, about"),
                    QStringLiteral("name")});
     cli.process(app);
 
