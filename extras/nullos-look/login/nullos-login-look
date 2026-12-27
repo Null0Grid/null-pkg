@@ -13,3 +13,10 @@ case "$STYLE" in horizon|arcade|city|holo|plain|card|side) ;; "") STYLE=horizon 
 printf '[General]\nlook=%s\nstyle=%s\n' "$1" "$STYLE" > "$T/theme.conf.user.new"
 chmod 644 "$T/theme.conf.user.new"
 mv -f "$T/theme.conf.user.new" "$T/theme.conf.user"
+# the lock screen uses the same look and style (login/lockscreen/LockScreen.qml)
+HOST=$(cat /proc/sys/kernel/hostname 2>/dev/null | tr -cd 'A-Za-z0-9.-')
+for L in /usr/share/plasma/look-and-feel/org.nullos.*.desktop/contents/lockscreen; do
+  [ -d "$L" ] || continue
+  printf '.pragma library\nvar look = "%s";\nvar style = "%s";\nvar host = "%s";\n' "$1" "$STYLE" "${HOST:-nullos}" > "$L/Choice.js.new"
+  chmod 644 "$L/Choice.js.new" && mv -f "$L/Choice.js.new" "$L/Choice.js"
+done

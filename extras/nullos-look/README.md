@@ -70,6 +70,16 @@ Pages are grouped like KDE's, with a search box.
 | | Users | picture, full name, password | ~/.face.icon; chfn, chpasswd via pkexec (password on stdin) |
 | | Session | on sign-in: reopen / saved / empty; confirm; sign out, restart, shut down | ksmserverrc; org.kde.Shutdown |
 
+### The lock screen (`login/lockscreen/`)
+
+The lock screen is Plasma's screen locker, not SDDM, and takes its look from the Plasma theme.
+`install.sh` copies the login theme into each nullos theme's `contents/lockscreen` with
+`LockScreen.qml`, which stands in for SDDM (same names: `sddm`, `keyboard`, `config`) so every
+login style works unchanged, and unlocks through the locker's `authenticator`. Only the person
+who locked can unlock; there are no power buttons while locked. `nullos-login-look` writes
+`Choice.js` (look, style, computer name), so it always matches the login screen.
+If it ever won't unlock: from SSH, `loginctl unlock-session` (or `loginctl unlock-sessions`).
+
 ### Which keyboards and mice work (`input-guard/`)
 
 `null-input-guard` (in `/usr/libexec`) decides which keyboards, mice and touchpads work. udev runs

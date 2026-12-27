@@ -105,6 +105,15 @@ if [ -d /usr/share/sddm ]; then
     install -d $T/$m && install -m644 lookandfeel/org.nullos.$m.desktop/contents/splash/images/* $T/$m/
   done
   chmod -R a+rX $T
+  # the lock screen: the same styles in each mode's Plasma theme, unlocking through Plasma's
+  # screen locker (login/lockscreen); nullos-login-look keeps its Choice.js matching
+  for m in dark color white; do
+    L=/usr/share/plasma/look-and-feel/org.nullos.$m.desktop/contents/lockscreen
+    rm -rf $L && install -d $L && cp -r $T/. $L/
+    rm -f $L/Main.qml $L/metadata.desktop $L/theme.conf $L/theme.conf.user
+    install -m644 login/lockscreen/LockScreen.qml $L/
+    chmod -R a+rX $L
+  done
   install -Dm755 login/nullos-login-look /usr/libexec/nullos-login-look
   install -Dm644 login/org.nullos.login-look.policy /usr/share/polkit-1/actions/org.nullos.login-look.policy
   /usr/libexec/nullos-login-look "${LOOK:-dark}" "${STYLE:-horizon}"
