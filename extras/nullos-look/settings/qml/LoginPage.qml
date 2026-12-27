@@ -30,7 +30,19 @@ SettingsPage {
         { id: "scan",     file: "Scan.qml",     name: "Scan",     blurb: "A scanline sweeps down and draws the mark" },
         { id: "minimal",  file: "Minimal.qml",  name: "Minimal",  blurb: "The mark and a thin bar; no effects" }
     ]
-    readonly property bool nullSplash: splashEngine !== "none" && splashTheme.indexOf("org.nullos.") === 0
+    // the animations live in the Horizon style's loading screen; the other styles bring their own
+    readonly property bool nullSplash: splashEngine !== "none" && /^org\.nullos\.(dark|color|white)\.desktop$/.test(splashTheme)
+    property string style: "horizon"       // the sign-in style (null-login): login screen and loading screen together
+    readonly property var styles: [
+        { id: "horizon", name: "Horizon", blurb: "Your prompt on the horizon" },
+        { id: "arcade",  name: "Arcade",  blurb: "An arcade cabinet" },
+        { id: "city",    name: "City",    blurb: "The city lights up as it loads" },
+        { id: "holo",    name: "Holo",    blurb: "Holographic rings around the mark" }
+    ]
+    function stylePreview(st) {
+        var m = nullos.mode || "dark"
+        return "file:///usr/share/plasma/look-and-feel/" + (st === "horizon" ? "org.nullos." + m : "org.nullos.splash." + st + "." + m) + ".desktop/contents/previews/splash.png"
+    }
 
     function pref(key) {
         var m = nullos.readFile(prefsFile).match(new RegExp("^" + key + "=(.*)$", "m"))
@@ -58,6 +70,8 @@ SettingsPage {
         splashTheme = Kcfg.get(nullos, "ksplashrc", ["KSplash"], "Theme", "org.nullos.dark.desktop")
         splashEngine = Kcfg.get(nullos, "ksplashrc", ["KSplash"], "Engine", "KSplashQML")
         animation = Kcfg.get(nullos, "nullos-splash.conf", ["Splash"], "animation", "horizon")
+        var st = nullos.readFile(nullos.home + "/.config/nullos-login-style").trim()
+        style = ["horizon", "arcade", "city", "holo"].indexOf(st) >= 0 ? st : "horizon"
         var sp = []
         nullos.read("ls", ["/usr/share/plasma/look-and-feel"]).split("\n").forEach(function (d) {
             if (!d || !nullos.exists("/usr/share/plasma/look-and-feel/" + d + "/contents/splash")) return
@@ -100,9 +114,34 @@ SettingsPage {
     Connections {
         target: nullos
         function onDone(tag, code, out) {
-            if (tag !== "login" && tag !== "splash" && tag !== "prefs" && tag !== "anim") return
+            if (tag !== "login" && tag !== "splash" && tag !== "prefs" && tag !== "anim" && tag !== "style") return
             if (code !== 0 && code !== 126) pg.message = out
             pg.refresh()
+        }
+    }
+
+    // ================= sign-in style (both screens together)
+    Section {
+        title: "Sign-in style"
+        QQC2.Label {
+            Layout.fillWidth: true; wrapMode: Text.WordWrap; opacity: 0.7
+            text: "A matching login screen and loading screen, in your mode's colours."
+        }
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 4
+            columnSpacing: Kirigami.Units.largeSpacing
+            Repeater {
+                model: pg.styles
+                delegate: Choice {
+                    required property var modelData
+                    name: modelData.name
+                    blurb: modelData.blurb
+                    current: pg.style === modelData.id
+                    onClicked: nullos.start("style", "null-login", [modelData.id])
+                    Image { anchors.fill: parent; fillMode: Image.PreserveAspectCrop; asynchronous: true; source: pg.stylePreview(modelData.id) }
+                }
+            }
         }
     }
 
@@ -170,8 +209,13 @@ SettingsPage {
                 onActivated: function (i) { pg.setSplash(pg.splashChoices[i].v) }
             }
         }
-        // ---- the animation, for the nullos loading screens: live tiles, hover one to play it
+        // ---- the animation, for the Horizon style's loading screen: live tiles, hover one to play it
         QQC2.Label { visible: pg.nullSplash; text: "Animation"; font.bold: true; Layout.topMargin: Kirigami.Units.smallSpacing }
+        QQC2.Label {
+            visible: pg.splashEngine !== "none" && pg.style !== "horizon" && pg.splashTheme.indexOf("org.nullos.splash.") === 0
+            Layout.fillWidth: true; wrapMode: Text.WordWrap; opacity: 0.7
+            text: "The " + pg.style.charAt(0).toUpperCase() + pg.style.slice(1) + " style has its own animation. Pick Horizon above to choose from more."
+        }
         GridLayout {
             visible: pg.nullSplash
             Layout.fillWidth: true
@@ -223,6 +267,7 @@ SettingsPage {
                 text: "Preview full screen"; icon.name: "media-playback-start"
                 onClicked: nullos.start("test", "ksplashqml", ["--test", "--window", pg.splashTheme])
             }
+
         }
     }
 }
