@@ -4,6 +4,8 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
+import org.kde.plasma.core as PlasmaCore
+import QtQuick.Window
 
 Rectangle {
     id: menu
@@ -235,6 +237,7 @@ Rectangle {
                 }
                 Text { text: menu.k.user.fullName || menu.k.user.loginName; color: menu.k.ink; font.family: menu.k.sansFont; font.pixelSize: 14; Layout.fillWidth: true }
                 MouseArea {
+                    id: powerButton
                     Layout.preferredWidth: 44; Layout.preferredHeight: 44
                     hoverEnabled: true
                     onClicked: menu.powerOpen = !menu.powerOpen
@@ -246,58 +249,61 @@ Rectangle {
             }
         }
     }
-    // power: the choices stacked on the right, just above the power button
-    Rectangle {
-        id: powerMenu
-        visible: menu.powerOpen
-        z: 10
-        anchors { right: parent.right; rightMargin: 22; bottom: parent.bottom; bottomMargin: 68 + 6 }
-        width: 170
-        height: powerCol.implicitHeight + 12
-        radius: 10
-        color: menu.k.dark ? "#0a0c13" : menu.k.bg
-        border.width: 1
-        border.color: menu.k.line
-        Column {
-            id: powerCol
-            anchors { fill: parent; margins: 6 }
-            spacing: 4
-            Repeater {
-                model: [["Lock", "lock", "system-lock-screen"], ["Sleep", "sleep", "system-suspend"], ["Sign out", "logout", "system-log-out"],
-                        ["Restart", "restart", "system-reboot"], ["Shut down", "shutdown", "system-shutdown"]]
-                delegate: MouseArea {
-                    id: choice
-                    required property var modelData
-                    readonly property bool bad: modelData[1] === "shutdown"
-                    width: powerCol.width
-                    height: 40
-                    hoverEnabled: true
-                    onClicked: menu.k.power(modelData[1])
-                    Accessible.role: Accessible.Button
-                    Accessible.name: modelData[0]
-                    Rectangle {
-                        anchors.fill: parent; radius: 6
-                        color: choice.containsMouse ? (choice.bad ? menu.k.pink : Qt.rgba(menu.k.accent.r, menu.k.accent.g, menu.k.accent.b, 0.14)) : "transparent"
-                    }
-                    Row {
-                        anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
-                        spacing: 10
-                        Kirigami.Icon {
-                            width: 18; height: 18; anchors.verticalCenter: parent.verticalCenter
-                            source: choice.modelData[2]; isMask: true
-                            color: choice.bad ? (choice.containsMouse ? menu.k.accentInk : menu.k.pink) : menu.k.ink
+    // power: the choices in a small popup of their own, to the right of the power button, so
+    // they don't cover the menu. It takes no keyboard focus, so the menu stays open behind it.
+    PlasmaCore.Dialog {
+        id: powerPopup
+        visualParent: powerButton
+        location: PlasmaCore.Types.LeftEdge     // "beside a left edge": Plasma puts it to the right
+        type: PlasmaCore.Dialog.PopupMenu
+        flags: Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus
+        hideOnWindowDeactivate: false
+        visible: menu.powerOpen && menu.visible && menu.Window.window !== null && menu.Window.window.visible
+        mainItem: Item {
+            width: 170
+            height: powerCol.implicitHeight + 12
+            Column {
+                id: powerCol
+                anchors { fill: parent; margins: 6 }
+                spacing: 4
+                Repeater {
+                    model: [["Lock", "lock", "system-lock-screen"], ["Sleep", "sleep", "system-suspend"], ["Sign out", "logout", "system-log-out"],
+                            ["Restart", "restart", "system-reboot"], ["Shut down", "shutdown", "system-shutdown"]]
+                    delegate: MouseArea {
+                        id: choice
+                        required property var modelData
+                        readonly property bool bad: modelData[1] === "shutdown"
+                        width: powerCol.width
+                        height: 40
+                        hoverEnabled: true
+                        onClicked: menu.k.power(modelData[1])
+                        Accessible.role: Accessible.Button
+                        Accessible.name: modelData[0]
+                        Rectangle {
+                            anchors.fill: parent; radius: 6
+                            color: choice.containsMouse ? (choice.bad ? menu.k.pink : Qt.rgba(menu.k.accent.r, menu.k.accent.g, menu.k.accent.b, 0.14)) : "transparent"
                         }
-                        Text {
-                            text: choice.modelData[0]
-                            color: choice.bad ? (choice.containsMouse ? menu.k.accentInk : menu.k.pink) : menu.k.ink
-                            font.family: menu.k.sansFont; font.pixelSize: 14
-                            anchors.verticalCenter: parent.verticalCenter
+                        Row {
+                            anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
+                            spacing: 10
+                            Kirigami.Icon {
+                                width: 18; height: 18; anchors.verticalCenter: parent.verticalCenter
+                                source: choice.modelData[2]; isMask: true
+                                color: choice.bad ? (choice.containsMouse ? menu.k.accentInk : menu.k.pink) : menu.k.ink
+                            }
+                            Text {
+                                text: choice.modelData[0]
+                                color: choice.bad ? (choice.containsMouse ? menu.k.accentInk : menu.k.pink) : menu.k.ink
+                                font.family: menu.k.sansFont; font.pixelSize: 14
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
                         }
                     }
                 }
             }
         }
     }
+    onVisibleChanged: if (!visible) powerOpen = false
 
     AppMenu { id: appMenu; k: menu.k }
 }
