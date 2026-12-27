@@ -76,6 +76,7 @@ Rectangle {
         // searching: the results
         Results {
             id: results
+            appMenu: appMenu
             k: menu.k
             monoText: true
             visible: menu.k.searching
@@ -106,7 +107,7 @@ Rectangle {
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         onClicked: mouse => {
-                            if (mouse.button === Qt.RightButton) menu.k.togglePin(pin.model.favoriteId);
+                            if (mouse.button === Qt.RightButton) appMenu.show(menu.k.favorites, index, pin.model.favoriteId);
                             else menu.k.launch(menu.k.favorites, index);
                         }
                         Rectangle {
@@ -180,4 +181,5 @@ Rectangle {
             }
         }
     }
+    AppMenu { id: appMenu; k: menu.k }
 }

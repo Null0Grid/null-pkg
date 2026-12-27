@@ -59,13 +59,11 @@ save() { mkdir -p "$(dirname "$STATE")"; echo "$EDGE $STYLE $HIDE_MODE $START" >
 plasma_hiding() {
   case "$1" in autohide) echo autohide ;; always) echo none ;; *) echo dodgewindows ;; esac
 }
-build() {   # (re)build the bar on $EDGE in $STYLE, then tidy the tray and the desktop icons
+build() {   # (re)build the bar on $EDGE in $STYLE, then tidy the tray
   run "var EDGE = \"$EDGE\", STYLE = \"$STYLE\", HIDING = \"$(plasma_hiding "$HIDE_MODE")\", START = \"$START\"; $(cat /usr/share/nullos/nullos-bar.js)"
   save
   sleep 2   # let Plasma create the tray and write it to its config
   hide_tray_items
-  # the shell is back: move the desktop shortcuts clear of the bar
-  if command -v null-desktop >/dev/null; then null-desktop >/dev/null 2>&1 || true; fi
 }
 
 case "$1" in

@@ -61,13 +61,13 @@ install -d /usr/local/share/applications
 for f in systemsettings.desktop org.kde.systemsettings.desktop kdesystemsettings.desktop; do
   [ -f /usr/share/applications/$f ] && { sed '/^NoDisplay=/d' /usr/share/applications/$f; echo NoDisplay=true; } > /usr/local/share/applications/$f
 done
-# desktop shortcuts (step 41)
+# the desktop (step 41): your Desktop folder as icons; null-desktop clears the old shortcut columns
 install -m644 desktop/nullos-desktop.js /usr/share/nullos/
 install -m755 desktop/null-desktop /usr/bin/null-desktop
-# keep them in place: Plasma rearranges the shortcut widgets when the desktop restarts or the
-# screen size changes, so null-desktop runs again then
-install -m644 desktop/nullos-desktop.service desktop/nullos-desktop-refit.path desktop/nullos-desktop-refit.service /usr/lib/systemd/user/
-systemctl --global enable nullos-desktop.service nullos-desktop-refit.path >/dev/null 2>&1 || true
+# the fixed shortcut columns are gone (the desktop shows your Desktop folder, Windows-style):
+# drop the services that kept them in place
+systemctl --global disable nullos-desktop.service nullos-desktop-refit.path >/dev/null 2>&1 || true
+rm -f /usr/lib/systemd/user/nullos-desktop.service /usr/lib/systemd/user/nullos-desktop-refit.path /usr/lib/systemd/user/nullos-desktop-refit.service
 gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
 # window decorations (design #8: Neon Lab dots, quiet in background windows)
 install -d /usr/share/aurorae/themes

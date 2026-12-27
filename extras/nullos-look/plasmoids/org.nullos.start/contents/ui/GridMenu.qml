@@ -1,4 +1,4 @@
-// Grid: a search bar, pinned apps as tiles (right-click to unpin), every app a click away,
+// Grid: a search bar, pinned apps as tiles (right-click for more), every app a click away,
 // recent files, and you and the power button at the bottom.
 import QtQuick
 import QtQuick.Layouts
@@ -26,7 +26,7 @@ Rectangle {
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: mouse => {
-            if (mouse.button === Qt.RightButton) menu.k.togglePin(tile.model.favoriteId);
+            if (mouse.button === Qt.RightButton) appMenu.show(tile.source, tile.index, tile.model.favoriteId);
             else menu.k.launch(tile.source, tile.index);
         }
         Rectangle { anchors.fill: parent; radius: 10; color: tile.containsMouse ? menu.k.panel : "transparent" }
@@ -51,7 +51,7 @@ Rectangle {
             }
         }
         QQC2.ToolTip.visible: containsMouse && pinnable
-        QQC2.ToolTip.text: menu.k.favorites.isFavorite(tile.model.favoriteId || "") ? "Right-click to unpin" : "Right-click to pin"
+        QQC2.ToolTip.text: "Right-click: pin, add to desktop, pin to taskbar"
         QQC2.ToolTip.delay: 800
     }
 
@@ -98,6 +98,7 @@ Rectangle {
 
             Results {
                 id: results
+                appMenu: appMenu
                 k: menu.k
                 visible: menu.k.searching
                 Layout.fillWidth: true
@@ -189,7 +190,7 @@ Rectangle {
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: menu.allApps = false }
                     }
-                    Text { text: "All apps · right-click to pin"; color: menu.k.quiet; font.family: menu.k.sansFont; font.pixelSize: 13; Layout.fillWidth: true; horizontalAlignment: Text.AlignRight }
+                    Text { text: "All apps · right-click for more"; color: menu.k.quiet; font.family: menu.k.sansFont; font.pixelSize: 13; Layout.fillWidth: true; horizontalAlignment: Text.AlignRight }
                 }
                 QQC2.ScrollView {
                     Layout.fillWidth: true
@@ -245,4 +246,5 @@ Rectangle {
             }
         }
     }
+    AppMenu { id: appMenu; k: menu.k }
 }

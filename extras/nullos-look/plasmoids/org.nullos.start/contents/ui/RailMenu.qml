@@ -122,6 +122,7 @@ Rectangle {
 
             Results {
                 id: results
+                appMenu: appMenu
                 k: menu.k
                 visible: menu.k.searching
                 Layout.fillWidth: true
@@ -158,7 +159,7 @@ Rectangle {
                     hoverEnabled: true
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     onClicked: mouse => {
-                        if (mouse.button === Qt.RightButton && menu.view !== "recent") menu.k.togglePin(row.model.favoriteId);
+                        if (mouse.button === Qt.RightButton && menu.view !== "recent") appMenu.show(list.model, index, row.model.favoriteId);
                         else menu.k.launch(list.model, index);
                     }
                     Rectangle { anchors.fill: parent; radius: 6; color: row.containsMouse ? Qt.rgba(menu.k.accent.r, menu.k.accent.g, menu.k.accent.b, 0.12) : "transparent" }
@@ -187,8 +188,9 @@ Rectangle {
                 Layout.leftMargin: 18; Layout.rightMargin: 18
                 Layout.preferredHeight: 36
                 Text { text: (menu.k.apps ? menu.k.apps.count : 0) + " apps"; color: menu.k.quiet; font.family: menu.k.monoFont; font.pixelSize: 12; Layout.fillWidth: true }
-                Text { text: "right-click: pin"; color: menu.k.quiet; font.family: menu.k.monoFont; font.pixelSize: 12 }
+                Text { text: "right-click: more"; color: menu.k.quiet; font.family: menu.k.monoFont; font.pixelSize: 12 }
             }
         }
     }
+    AppMenu { id: appMenu; k: menu.k }
 }

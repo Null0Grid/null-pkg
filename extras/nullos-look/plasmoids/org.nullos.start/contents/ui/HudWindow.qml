@@ -94,6 +94,7 @@ Kicker.DashboardWindow {
         }
         Results {
             id: results
+            appMenu: appMenu
             k: hud.k
             monoText: true
             visible: hud.k.searching && !hud.powerOpen && !hud.allApps
@@ -193,7 +194,7 @@ Kicker.DashboardWindow {
                 icon: model.decoration
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 onClicked: mouse => {
-                    if (mouse.button === Qt.RightButton) hud.k.togglePin(model.favoriteId);
+                    if (mouse.button === Qt.RightButton) appMenu.show(hud.k.favorites, index, model.favoriteId);
                     else hud.k.launch(hud.k.favorites, index);
                 }
             }
@@ -219,7 +220,7 @@ Kicker.DashboardWindow {
                         hoverEnabled: true
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         onClicked: mouse => {
-                            if (mouse.button === Qt.RightButton) hud.k.togglePin(app.model.favoriteId);
+                            if (mouse.button === Qt.RightButton) appMenu.show(hud.k.apps, index, app.model.favoriteId);
                             else hud.k.launch(hud.k.apps, index);
                         }
                         Rectangle { anchors.fill: parent; radius: 8; color: app.containsMouse ? Qt.rgba(hud.k.accent.r, hud.k.accent.g, hud.k.accent.b, 0.12) : "transparent" }
@@ -233,6 +234,8 @@ Kicker.DashboardWindow {
                 }
             }
         }
+
+        AppMenu { id: appMenu; k: hud.k }
 
         // corners
         ColumnLayout {

@@ -40,7 +40,7 @@ Null Start is one widget with four looks: switching between them changes it at o
 switching to or from Kickoff rebuilds the bar. Apps, search, recent files and pinned apps come
 from Plasma's own Kicker models (the ones Kickoff uses), power from Plasma's session
 management, and the Meta key opens it (`X-Plasma-Provides: org.kde.plasma.launchermenu`).
-Right-click an app to pin or unpin it; pinned apps are its own list (first run: Null File,
+Right-click an app for Pin to Start, Add to desktop and Pin to taskbar; pinned apps are its own list (first run: Null File,
 Konsole, Settings and a few more if installed).
 The start and Task View icons take their colors from the current mode.
 
@@ -158,7 +158,7 @@ Null Start is one widget with four looks: switching between them changes it at o
 switching to or from Kickoff rebuilds the bar. Apps, search, recent files and pinned apps come
 from Plasma's own Kicker models (the ones Kickoff uses), power from Plasma's session
 management, and the Meta key opens it (`X-Plasma-Provides: org.kde.plasma.launchermenu`).
-Right-click an app to pin or unpin it; pinned apps are its own list (first run: Null File,
+Right-click an app for Pin to Start, Add to desktop and Pin to taskbar; pinned apps are its own list (first run: Null File,
 Konsole, Settings and a few more if installed).
 The start and Task View icons take their colors from the current mode.
 
@@ -180,10 +180,12 @@ the hiding. A click applies at once through `null-mode` or `null-bar`. **More se
 opens KDE's System Settings for Wi-Fi, displays and the rest. `install.sh` builds it with cmake.
 
 `null-bar place bottom|left|right [float|full]` moves the bar; it keeps where the bar is in
-`~/.config/nullos-bar` (`null-bar status` prints it), and `null-desktop` keeps the desktop
-shortcuts clear of a bar on a side wall. Plasma rearranges those shortcut widgets whenever the
-desktop restarts or the screen size changes, so `nullos-desktop.service` (each time the
-desktop starts) and `nullos-desktop-refit.path` (a new screen size) run `null-desktop` again.
+`~/.config/nullos-bar` (`null-bar status` prints it).
+
+The desktop works like Windows: whatever is in your Desktop folder shows as an icon, lined up
+from the top left. In the start menu (any look, KDE's too), right-click an app and pick
+**Add to desktop**; drag files there, or right-click the desktop for New. `null-desktop`
+clears the fixed shortcut columns an earlier nullos placed.
 
 ## Sign-in styles
 

@@ -60,6 +60,10 @@ PlasmoidItem {
         if (favorites.isFavorite(favoriteId)) favorites.removeFavorite(favoriteId);
         else favorites.addFavorite(favoriteId, -1);
     }
+    // Add to desktop / Pin to taskbar: Plasma's own actions on the app's entry
+    function addLauncher(model, row, action) {
+        if (model && row >= 0) model.trigger(row, action, null);
+    }
     function power(what) {
         close();
         switch (what) {

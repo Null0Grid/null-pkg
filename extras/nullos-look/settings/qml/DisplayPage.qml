@@ -41,7 +41,6 @@ SettingsPage {
             if (tag !== "display") return
             if (code !== 0) pg.message = out || "The screen didn't take that setting"
             pg.refresh()
-            nullos.start("desktop", "null-desktop", [])   // keep the desktop shortcuts in the corners
         }
     }
 

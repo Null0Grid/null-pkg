@@ -8,6 +8,7 @@ ListView {
     required property var k
     property bool monoText: false
     property int rowHeight: 40
+    property var appMenu: null           // right-click: pin, add to desktop, pin to taskbar
     model: k.results
     clip: true
     currentIndex: 0
@@ -22,8 +23,12 @@ ListView {
         width: ListView.view.width
         height: list.rowHeight
         hoverEnabled: true
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
         onEntered: list.currentIndex = index
-        onClicked: list.k.launch(list.k.results, index)
+        onClicked: mouse => {
+            if (mouse.button === Qt.RightButton) { if (list.appMenu) list.appMenu.show(list.k.results, index, row.model.favoriteId); }
+            else list.k.launch(list.k.results, index);
+        }
         Rectangle {
             anchors.fill: parent
             radius: 4

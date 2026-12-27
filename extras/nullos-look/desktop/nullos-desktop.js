@@ -1,28 +1,19 @@
-// The nullos desktop layout (desktop handoff): one icon widget per shortcut, system on the
-// left, apps on the right, in the design's order. LEFT and RIGHT (lists of launcher file
-// URLs), SCREEN_W, SCREEN_H and BAR_EDGE are put in front of this script by null-desktop.
-var TILE_W = 96, TILE_H = 104, PAD = 16;
-var BAR = 84;   // a bar on the left or right wall: keep the shortcuts this far in from it
+// The nullos desktop, Windows-style: whatever is in your Desktop folder shows as an icon
+// (Add to desktop in the start menu puts an app there). This removes the fixed shortcut
+// widgets an earlier nullos placed, and lines the icons up from the top left, downwards.
 desktops().forEach(function (d) {
-  // replace what an earlier run made: icon widgets for our launchers, the old apps column
+  var removed = 0;
   d.widgets().forEach(function (w) {
     w.currentConfigGroup = ["General"];
     var url = String(w.readConfig("url", ""));
-    if (url.indexOf("nullos/desktop-launchers") >= 0 || url.indexOf("nullos/desktop-apps") >= 0) w.remove();
+    if (url.indexOf("nullos/desktop-launchers") >= 0 || url.indexOf("nullos/desktop-apps") >= 0) { w.remove(); removed++; }
   });
-  // the live size from kscreen-doctor (null-desktop passes it); screenGeometry() can still
-  // report the size the session started with, e.g. after the VM window was resized
-  var g = (SCREEN_W > 0) ? { width: SCREEN_W, height: SCREEN_H } : screenGeometry(d.screen);
-  function column(list, x) {
-    list.forEach(function (u, i) {
-      var w = d.addWidget("org.kde.plasma.icon", x, PAD + i * TILE_H, TILE_W, TILE_H);
-      w.userBackgroundHints = "NoBackground";
-      w.currentConfigGroup = ["General"];
-      w.writeConfig("url", u);
-      w.locked = true;
-    });
+  if (d.type == "org.kde.plasma.folder") {
+    d.currentConfigGroup = ["General"];
+    d.writeConfig("url", "desktop:/");
+    d.writeConfig("arrangement", 1);   // columns: top to bottom, then the next column
+    d.writeConfig("alignment", 0);     // from the left
+    d.reloadConfig();
   }
-  column(LEFT, PAD + (BAR_EDGE == "left" ? BAR : 0));
-  column(RIGHT, g.width - TILE_W - PAD - (BAR_EDGE == "right" ? BAR : 0));
-  print("desktop " + d.screen + ": " + LEFT.length + " left, " + RIGHT.length + " right (screen " + g.width + "x" + g.height + ")");
+  print("desktop " + d.screen + ": " + removed + " old shortcut(s) removed (" + d.type + ")");
 });

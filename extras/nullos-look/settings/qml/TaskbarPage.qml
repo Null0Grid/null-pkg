@@ -41,7 +41,7 @@ SettingsPage {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             opacity: 0.7
-            text: "In every nullos look, right-click an app to pin it or unpin it. The Meta key opens the start menu."
+            text: "In every nullos look, right-click an app to pin it to Start, add it to the desktop or pin it to the taskbar. The Meta key opens the start menu."
         }
     }
     Section {
