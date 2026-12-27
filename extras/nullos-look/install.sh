@@ -77,6 +77,20 @@ kwriteconfig6 --file /etc/xdg/kdeglobals --group KDE --key DefaultLightLookAndFe
 # our own sign-in screen instead of KDE's logo (each mode's theme has one, see make-splash.py);
 # this is the default for every user, null-mode switches it with the mode
 kwriteconfig6 --file /etc/xdg/ksplashrc --group KSplash --key Theme org.nullos.dark.desktop
+# the login screen (SDDM), with the splash's pictures so one runs into the other
+if [ -d /usr/share/sddm ]; then
+  T=/usr/share/sddm/themes/nullos
+  LOOK=$(sed -n 's/^look=//p' $T/theme.conf.user 2>/dev/null || true)   # keep the mode across updates
+  rm -rf $T && install -d $T && cp -r login/theme/. $T/
+  for m in dark color white; do
+    install -d $T/$m && install -m644 lookandfeel/org.nullos.$m.desktop/contents/splash/images/* $T/$m/
+  done
+  install -Dm755 login/nullos-login-look /usr/libexec/nullos-login-look
+  install -Dm644 login/org.nullos.login-look.policy /usr/share/polkit-1/actions/org.nullos.login-look.policy
+  /usr/libexec/nullos-login-look "${LOOK:-dark}"
+  install -d /etc/sddm.conf.d
+  printf '%s\n' '[Theme]' 'Current=nullos' 'CursorTheme=breeze_cursors' > /etc/sddm.conf.d/20-nullos-theme.conf
+fi
 # Null-Dark / Null-Color / Null-White icon themes: NullLine apps + tray and status icons in
 # the mode's accent instead of grey (built from the Breeze themes on this machine)
 python3 make-status-icons.py

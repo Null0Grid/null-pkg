@@ -93,6 +93,22 @@ opens KDE's System Settings for Wi-Fi, displays and the rest. `install.sh` build
 `~/.config/nullos-bar` (`null-bar status` prints it), and `null-desktop` keeps the desktop
 shortcuts clear of a bar on a side wall.
 
+## Login screen (SDDM)
+
+`login/theme` is our own SDDM theme. The form is the nullos prompt, on the same horizon and
+with the same mark as the splash that follows:
+
+    ┌──(admin<mark>nullos)-[sign in]
+    └─$ ••••••••
+
+Press the name (or the Up key) to pick another user or type one. Sleep, restart and shut down are bottom right;
+sessions and keyboard layouts show bottom left when there is more than one. `null-mode` switches
+its look through `nullos-login-look`. Test it in a window (nothing really signs in):
+
+    sddm-greeter-qt6 --test-mode --theme /usr/share/sddm/themes/nullos
+
+Back to KDE's login screen: `sudo rm /etc/sddm.conf.d/20-nullos-theme.conf`
+
 ## Sign-in screen (splash)
 
 Between the login screen and the desktop, nullos shows its own splash instead of KDE's logo.

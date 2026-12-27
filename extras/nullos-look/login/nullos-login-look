@@ -1,0 +1,10 @@
+#!/bin/sh
+# Sets which look the login screen uses: nullos-login-look dark | color | white  (as root)
+# null-mode runs it through pkexec. The policy file next to it lets whoever is sitting at the
+# computer do so without a password: it only ever writes one of these three words.
+case "$1" in dark|color|white) ;; *) echo "usage: nullos-login-look dark | color | white" >&2; exit 1 ;; esac
+T=/usr/share/sddm/themes/nullos
+[ -d "$T" ] || { echo "nullos-login-look: the nullos login theme is not installed" >&2; exit 1; }
+printf '[General]\nlook=%s\n' "$1" > "$T/theme.conf.user.new"
+chmod 644 "$T/theme.conf.user.new"
+mv -f "$T/theme.conf.user.new" "$T/theme.conf.user"

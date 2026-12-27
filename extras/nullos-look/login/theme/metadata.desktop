@@ -1,0 +1,13 @@
+[SddmGreeterTheme]
+Name=nullos
+Description=nullos login screen: your prompt on the horizon, in Dark, Color and White
+Author=Null Labs
+Copyright=(c) 2026, Null Labs
+License=GPL-3.0-only
+Type=sddm-theme
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=nullos
+Theme-API=2.0
+QtVersion=6
