@@ -1,0 +1,49 @@
+#!/bin/sh
+# null-login: pick how you sign in: the login screen and the splash that follows it.
+# Run it as yourself:  null-login horizon | arcade | city | holo | status
+#                      null-login test [style]    plays the splash now (about 8 seconds)
+#                      null-login sync            same style, new mode (null-mode runs this)
+# Settings > Login & Loading can pin either screen instead of following the mode:
+# ~/.config/nullos-login has "login=follow|dark|color|white" and
+# "splash=follow|org.nullos.<mode>.desktop|<another theme>|none". The style is kept apart from
+# that, in ~/.config/nullos-login-style.
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}"; PREFS="$CONF/nullos-login"
+pref() { sed -n "s/^$1=//p" "$PREFS" 2>/dev/null | head -1; }
+MODE=$(cat "$CONF/nullos-mode" 2>/dev/null); case "$MODE" in dark|color|white) ;; *) MODE=dark ;; esac
+STYLE=$(cat "$CONF/nullos-login-style" 2>/dev/null); case "$STYLE" in horizon|arcade|city|holo) ;; *) STYLE=horizon ;; esac
+theme() { if [ "$1" = horizon ]; then echo "org.nullos.$2.desktop"; else echo "org.nullos.splash.$1.$2.desktop"; fi; }
+
+LOGIN=$(pref login); case "$LOGIN" in dark|color|white) ;; *) LOGIN=$MODE ;; esac
+OTHER=                                          # another theme's splash, or none
+case "$(pref splash)" in
+  ""|follow) SPLASH=$MODE ;;
+  org.nullos.dark.desktop) SPLASH=dark ;; org.nullos.color.desktop) SPLASH=color ;; org.nullos.white.desktop) SPLASH=white ;;
+  *) SPLASH=$MODE; OTHER=1 ;;
+esac
+
+[ "$(id -u)" -eq 0 ] && { echo "null-login: run it as your own user, not with sudo" >&2; exit 1; }
+case "$1" in
+  horizon|arcade|city|holo) STYLE=$1 ;;
+  sync) ;;
+  test) case "$2" in horizon|arcade|city|holo) STYLE=$2 ;; "") ;; *) echo "null-login: unknown style '$2'" >&2; exit 1 ;; esac
+        exec ksplashqml "$(theme "$STYLE" "$SPLASH")" --test ;;
+  status|"") echo "style: $STYLE (login $LOGIN, splash $([ -n "$OTHER" ] && pref splash || echo $SPLASH))"
+        echo "usage: null-login horizon | arcade | city | holo,  null-login test [style]"; exit 0 ;;
+  *) echo "null-login: unknown style '$1' (horizon, arcade, city or holo)" >&2; exit 1 ;;
+esac
+mkdir -p "$CONF"; echo "$STYLE" > "$CONF/nullos-login-style"
+if [ -n "$OTHER" ] && [ "$1" != sync ]; then    # picking a style asks for its splash too
+  L=$(pref login); printf 'login=%s\nsplash=follow\n' "${L:-follow}" > "$PREFS"
+  kwriteconfig6 --file ksplashrc --group KSplash --key Engine KSplashQML
+  OTHER=
+fi
+T=$(theme "$STYLE" "$SPLASH")
+[ -z "$OTHER" ] && [ -f "/usr/share/plasma/look-and-feel/$T/contents/splash/Splash.qml" ] &&
+  kwriteconfig6 --file ksplashrc --group KSplash --key Theme "$T"
+# one login screen for the whole computer: allowed for whoever sits at it, not over SSH
+if [ -x /usr/libexec/nullos-login-look ]; then
+  pkexec --disable-internal-agent /usr/libexec/nullos-login-look "$LOGIN" "$STYLE" >/dev/null 2>&1 ||
+    echo "login screen not changed from here; to match it:  sudo /usr/libexec/nullos-login-look $LOGIN $STYLE"
+fi
+[ "$1" = sync ] || echo "sign-in style: $STYLE. You'll see it the next time you sign out."
+exit 0

@@ -67,8 +67,10 @@ SettingsPage {
     }
     function setSplash(v) {
         savePrefs(loginPref, v)
-        var mode = nullos.mode || "dark"
-        var theme = v === "follow" ? "org.nullos." + mode + ".desktop" : v
+        // a nullos splash comes in the sign-in style picked with null-login
+        var m = v === "follow" ? [v, nullos.mode || "dark"] : v.match(/^org\.nullos\.(dark|color|white)\.desktop$/)
+        var style = nullos.readFile(nullos.home + "/.config/nullos-login-style").trim()
+        var theme = !m ? v : "org.nullos." + (["arcade", "city", "holo"].indexOf(style) >= 0 ? "splash." + style + "." : "") + m[1] + ".desktop"
         if (v === "none") {
             nullos.start("splash", "sh", ["-c", "kwriteconfig6 --file ksplashrc --group KSplash --key Engine none && kwriteconfig6 --file ksplashrc --group KSplash --key Theme None"])
         } else {

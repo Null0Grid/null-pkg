@@ -94,6 +94,22 @@ opens KDE's System Settings for Wi-Fi, displays and the rest. `install.sh` build
 `~/.config/nullos-bar` (`null-bar status` prints it), and `null-desktop` keeps the desktop
 shortcuts clear of a bar on a side wall.
 
+## Sign-in styles
+
+Four ways to sign in. Each is a login screen and the splash that carries on from it, in all three modes:
+
+| `null-login` | Login | Splash |
+|---|---|---|
+| `horizon` (default) | the nullos prompt on the horizon | the horizon is the loading bar |
+| `arcade` | the boot menu's cabinet: 1UP, insert password | a row of blocks fills up |
+| `city` | the rooftop sign over a dark city | the power comes on floor by floor |
+| `holo` | a heads-up display; each key turns the rings | the lamps count up inside the finished Null mark |
+
+`null-login test city` plays a splash without signing out. The password handling is one shared
+core (`login/theme/Main.qml`, `styles/common`); a style is only `styles/<name>/Login.qml` and
+`Splash.qml`. If one fails to load, the login falls back to horizon. `make-styles.py` redraws
+the City and Holo pictures.
+
 ## Login screen (SDDM)
 
 `login/theme` is our own SDDM theme. The form is the nullos prompt, on the same horizon and

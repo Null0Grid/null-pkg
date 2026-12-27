@@ -98,20 +98,10 @@ WP="/usr/share/wallpapers/Null-$ART-$WP"
 # tell System Settings which mode this is (its Quick Settings page shows the Null modes)
 kwriteconfig6 --file kdeglobals --group KDE --key AutomaticLookAndFeel false
 kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage "org.nullos.$M.desktop"
-# Settings > Login & Loading can pin these instead of following the mode:
-# ~/.config/nullos-login has "login=follow|dark|color|white" and "splash=follow|<fixed>"
-PREFS="${XDG_CONFIG_HOME:-$HOME/.config}/nullos-login"
-pref() { sed -n "s/^$1=//p" "$PREFS" 2>/dev/null | head -1; }
-# the sign-in screen (between the login screen and the desktop) in this mode's look
-[ "$(pref splash)" = "" ] || [ "$(pref splash)" = follow ] &&
-[ -f "/usr/share/plasma/look-and-feel/org.nullos.$M.desktop/contents/splash/Splash.qml" ] &&
-  kwriteconfig6 --file ksplashrc --group KSplash --key Theme "org.nullos.$M.desktop"
-# the login screen too (one for the whole computer; allowed for whoever sits at it, not over SSH)
-if [ -x /usr/libexec/nullos-login-look ] && { [ "$(pref login)" = "" ] || [ "$(pref login)" = follow ]; }; then
-  pkexec --disable-internal-agent /usr/libexec/nullos-login-look "$M" >/dev/null 2>&1 ||
-    echo "login screen not changed from here; to match it:  sudo /usr/libexec/nullos-login-look $M"
-fi
 echo "$M" > "$STATE"
+# the login screen and the splash after it, in this mode's look; null-login leaves alone what
+# Settings > Login & Loading has pinned (~/.config/nullos-login)
+[ -x /usr/bin/null-login ] && null-login sync
 # The desktop shell only reloads its icons on the following switch, so restart it now
 # (the bar blinks for a second) to show this mode's icons straight away.
 if systemctl --user -q is-active plasma-plasmashell 2>/dev/null; then
