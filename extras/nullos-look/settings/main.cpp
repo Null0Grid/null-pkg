@@ -16,6 +16,9 @@
 #include <QDBusPendingReply>
 #include <QDBusReply>
 #include <QDir>
+#include <QFileInfo>
+#include <QSettings>
+#include <algorithm>
 #include <QDirIterator>
 #include <QSet>
 #include <QFile>
@@ -30,6 +33,8 @@ using NMSettings = QMap<QString, QVariantMap>;   // NetworkManager's a{sa{sv}}; 
 using ManagedObjects = QMap<QDBusObjectPath, NMSettings>;   // org.freedesktop.DBus.ObjectManager's a{oa{sa{sv}}}
 Q_DECLARE_METATYPE(NMSettings)
 Q_DECLARE_METATYPE(ManagedObjects)
+using AppPermissions = QMap<QString, QStringList>;          // the permission store's a{sas}: app -> values
+Q_DECLARE_METATYPE(AppPermissions)
 
 // Bluetooth SIG company IDs that devices announce in their adverts (the common ones)
 static QString companyName(quint16 id)
@@ -170,7 +175,7 @@ public:
                 seen.insert(id);
                 QFile f(path);
                 if (!f.open(QIODevice::ReadOnly)) continue;
-                QVariantMap app{{QStringLiteral("id"), id}};
+                QVariantMap app{{QStringLiteral("id"), id}, {QStringLiteral("path"), path}};
                 bool inEntry = false, hidden = false;
                 while (!f.atEnd()) {
                     const QString l = QString::fromUtf8(f.readLine()).trimmed();
@@ -190,6 +195,121 @@ public:
             }
         }
         return out;
+    }
+
+    // ---- Autostart page: ~/.config/autostart, over the system's /etc/xdg/autostart.
+    // Turning a system entry off writes a copy with Hidden=true in ~/.config/autostart.
+    Q_INVOKABLE QVariantList autostart()
+    {
+        QMap<QString, QVariantMap> byId;
+        const QString user = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/autostart");
+        for (const QString &dir : {QStringLiteral("/etc/xdg/autostart"), user}) {
+            const bool isUser = (dir == user);
+            for (const QFileInfo &fi : QDir(dir).entryInfoList({QStringLiteral("*.desktop")}, QDir::Files)) {
+                QVariantMap e = byId.value(fi.fileName());
+                e[QStringLiteral("id")] = fi.fileName();
+                if (!isUser) e[QStringLiteral("system")] = true;
+                e[QStringLiteral("user")] = isUser || e.value(QStringLiteral("user")).toBool();
+                bool hidden = false, inEntry = false;
+                QFile f(fi.absoluteFilePath());
+                if (!f.open(QIODevice::ReadOnly)) continue;
+                while (!f.atEnd()) {
+                    const QString l = QString::fromUtf8(f.readLine()).trimmed();
+                    if (l.startsWith(QLatin1Char('['))) { inEntry = (l == QStringLiteral("[Desktop Entry]")); continue; }
+                    if (!inEntry) continue;
+                    const QString k = l.section(QLatin1Char('='), 0, 0).trimmed(), v = l.section(QLatin1Char('='), 1).trimmed();
+                    if (k == QStringLiteral("Name") || k == QStringLiteral("Icon") || k == QStringLiteral("Exec") || k == QStringLiteral("Comment"))
+                        e[k.toLower()] = v;
+                    else if (k == QStringLiteral("Hidden") && v == QStringLiteral("true")) hidden = true;
+                    else if (k == QStringLiteral("NoDisplay") && v == QStringLiteral("true") && !isUser) e[QStringLiteral("internal")] = true;
+                    else if (k == QStringLiteral("OnlyShowIn") && !v.contains(QStringLiteral("KDE"))) e[QStringLiteral("internal")] = true;
+                    else if (k == QStringLiteral("NotShowIn") && v.contains(QStringLiteral("KDE"))) e[QStringLiteral("internal")] = true;
+                }
+                e[QStringLiteral("enabled")] = !hidden;
+                byId[fi.fileName()] = e;
+            }
+        }
+        QVariantList out;
+        for (const QVariantMap &e : std::as_const(byId)) out << e;
+        return out;
+    }
+    Q_INVOKABLE bool autostartSet(const QString &id, bool enabled)
+    {
+        const QString dir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/autostart");
+        QDir().mkpath(dir);
+        const QString dst = dir + QLatin1Char('/') + id;
+        QString src = QFile::exists(dst) ? dst : QStringLiteral("/etc/xdg/autostart/") + id;
+        QFile in(src);
+        if (!in.open(QIODevice::ReadOnly)) return false;
+        QStringList lines = QString::fromUtf8(in.readAll()).split(QLatin1Char('\n'));
+        in.close();
+        lines.erase(std::remove_if(lines.begin(), lines.end(), [](const QString &l) { return l.startsWith(QStringLiteral("Hidden=")); }), lines.end());
+        const int at = lines.indexOf(QStringLiteral("[Desktop Entry]"));
+        lines.insert(at < 0 ? 0 : at + 1, enabled ? QStringLiteral("Hidden=false") : QStringLiteral("Hidden=true"));
+        QFile out(dst);
+        if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
+        out.write(lines.join(QLatin1Char('\n')).toUtf8());
+        return true;
+    }
+    Q_INVOKABLE bool autostartAdd(const QString &desktopPath)
+    {
+        const QString dir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/autostart");
+        QDir().mkpath(dir);
+        const QString dst = dir + QLatin1Char('/') + QFileInfo(desktopPath).fileName();
+        QFile::remove(dst);
+        return QFile::copy(desktopPath, dst);
+    }
+    Q_INVOKABLE bool autostartRemove(const QString &id)
+    {
+        return QFile::remove(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/autostart/") + id);
+    }
+
+    // ---- Spell Check page: Sonnet keeps its settings with QSettings ("KDE", "Sonnet")
+    Q_INVOKABLE QVariant sonnetGet(const QString &key, const QVariant &fallback) const
+    {
+        return QSettings(QStringLiteral("KDE"), QStringLiteral("Sonnet")).value(key, fallback);
+    }
+    Q_INVOKABLE void sonnetSet(const QString &key, const QVariant &value)
+    {
+        QSettings s(QStringLiteral("KDE"), QStringLiteral("Sonnet"));
+        s.setValue(key, value);
+    }
+
+    // ---- Permissions page: the desktop's permission store (xdg-desktop-portal), where
+    // Plasma keeps what each app was allowed: camera, location, notifications and so on
+    Q_INVOKABLE QVariantList permissions(const QStringList &tables)
+    {
+        QVariantList out;
+        QDBusInterface ps(QStringLiteral("org.freedesktop.impl.portal.PermissionStore"), QStringLiteral("/org/freedesktop/impl/portal/PermissionStore"),
+                          QStringLiteral("org.freedesktop.impl.portal.PermissionStore"), QDBusConnection::sessionBus());
+        for (const QString &table : tables) {
+            QDBusReply<QStringList> ids = ps.call(QStringLiteral("List"), table);
+            if (!ids.isValid()) continue;
+            for (const QString &id : ids.value()) {
+                const QDBusMessage r = ps.call(QStringLiteral("Lookup"), table, id);
+                if (r.type() != QDBusMessage::ReplyMessage || r.arguments().isEmpty()) continue;
+                AppPermissions perms;
+                r.arguments().at(0).value<QDBusArgument>() >> perms;
+                for (auto it = perms.cbegin(); it != perms.cend(); ++it)
+                    out << QVariantMap{{QStringLiteral("table"), table}, {QStringLiteral("id"), id},
+                                       {QStringLiteral("app"), it.key()}, {QStringLiteral("value"), it.value()}};
+            }
+        }
+        return out;
+    }
+    // allow or deny: values like ["yes"] / ["no"]; ends with done("perm", 0 or 1, message)
+    Q_INVOKABLE void setPermission(const QString &table, const QString &id, const QString &app, const QStringList &value)
+    {
+        QDBusInterface ps(QStringLiteral("org.freedesktop.impl.portal.PermissionStore"), QStringLiteral("/org/freedesktop/impl/portal/PermissionStore"),
+                          QStringLiteral("org.freedesktop.impl.portal.PermissionStore"), QDBusConnection::sessionBus());
+        permCall(ps.asyncCall(QStringLiteral("SetPermission"), table, true, id, app, value));
+    }
+    // forget: the app asks again next time
+    Q_INVOKABLE void resetPermission(const QString &table, const QString &id, const QString &app)
+    {
+        QDBusInterface ps(QStringLiteral("org.freedesktop.impl.portal.PermissionStore"), QStringLiteral("/org/freedesktop/impl/portal/PermissionStore"),
+                          QStringLiteral("org.freedesktop.impl.portal.PermissionStore"), QDBusConnection::sessionBus());
+        permCall(ps.asyncCall(QStringLiteral("DeletePermission"), table, id, app));
     }
 
     // ---- Signals page: the maker behind a MAC address, from hwdata's IEEE list
@@ -332,6 +452,15 @@ private:
         p->start(cmd, args);
     }
 
+    void permCall(const QDBusPendingCall &call)
+    {
+        auto *w = new QDBusPendingCallWatcher(call, this);
+        connect(w, &QDBusPendingCallWatcher::finished, this, [this, w] {
+            QDBusPendingReply<> r = *w;
+            Q_EMIT done(QStringLiteral("perm"), r.isError() ? 1 : 0, r.isError() ? r.error().message() : QString());
+            w->deleteLater();
+        });
+    }
     ManagedObjects btObjects()
     {
         QDBusInterface om(QStringLiteral("org.bluez"), QStringLiteral("/"), QStringLiteral("org.freedesktop.DBus.ObjectManager"), QDBusConnection::systemBus());
@@ -366,10 +495,11 @@ int main(int argc, char *argv[])
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("preferences-system")));
     qDBusRegisterMetaType<NMSettings>();
     qDBusRegisterMetaType<ManagedObjects>();
+    qDBusRegisterMetaType<AppPermissions>();
 
     QCommandLineParser cli;
     cli.addHelpOption();
-    cli.addOption({QStringLiteral("page"), QStringLiteral("Open this page: network, signals, display, sound, appearance, taskbar, defaults, apps, users, about"),
+    cli.addOption({QStringLiteral("page"), QStringLiteral("Open this page: network, signals, display, sound, appearance, taskbar, defaults, apps, autostart, permissions, locking, region, spelling, datetime, daynight, about, power, users, session"),
                    QStringLiteral("name")});
     cli.process(app);
 

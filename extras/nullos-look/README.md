@@ -39,16 +39,29 @@ is active, so both stay in step.
 `settings/` is our own settings app, `null-settings` (the desktop's Settings shortcut;
 `null-settings --page about` opens one page). It replaces KDE's System Settings in the menus.
 
-| Page | What it does | Through |
-|---|---|---|
-| Wi-Fi & Network | nearby networks, connect, join with a password, forget; wired status | nmcli; NetworkManager over D-Bus for passwords |
-| Display | resolution, refresh rate, scale, brightness | kscreen-doctor |
-| Sound | output and input device, volume, mute | pactl (PipeWire) |
-| Appearance | Dark / Color / White | null-mode |
-| Taskbar | wall (left, bottom, right), floating or full, hiding | null-bar |
-| Apps & Updates | check, install updates, install and remove apps | null (pkexec; builds run as the null-build service, log in /var/log/null-build.log) |
-| Users | picture (~/.face.icon), full name, password | chfn, chpasswd (pkexec; the password goes on stdin) |
-| About | nullos, kernel, Plasma, Qt and null versions; hardware; rename the computer | hostnamectl (pkexec) |
+Pages are grouped like KDE's, with a search box.
+
+| Group | Page | What it does | Through |
+|---|---|---|---|
+| Network | Wi-Fi & Network | nearby networks, connect, join with a password, forget; wired status | nmcli; NetworkManager over D-Bus for passwords |
+| | Bluetooth & Signals | Bluetooth devices: name, MAC, maker, Classic/LE, 2.4 GHz, RSSI; pair, connect, forget. Wi-Fi access points: BSSID, maker, band, MHz, channel | BlueZ over D-Bus; nmcli; hwdata's oui.txt |
+| Hardware | Display | resolution, refresh rate, scale, brightness | kscreen-doctor |
+| | Sound | output and input device, volume, mute | pactl (PipeWire) |
+| Look | Appearance | Dark / Color / White | null-mode |
+| | Taskbar | wall, floating or full, hiding | null-bar |
+| Apps | Default Apps | browser, email, files, terminal, text, pictures, video, music, PDF | ~/.config/mimeapps.list, kdeglobals |
+| | Apps & Updates | check, install updates, install and remove apps | null via pkexec (builds as the null-build service, log in /var/log/null-build.log) |
+| | Autostart | apps that open at sign-in; switch off system ones | ~/.config/autostart |
+| Security | Permissions | camera, microphone, location, notifications, screenshots, background, screen sharing per app | the portal permission store over D-Bus |
+| | Screen Locking | lock after, lock on wake, grace period, lock now | kscreenlockerrc |
+| Language & Time | Region & Language | display language; region, numbers, dates, currency, measurement, paper; build more locales | plasma-localerc; localedef via pkexec |
+| | Spell Check | language, check as you type, skip caps / run-together words | Sonnet (QSettings), aspell |
+| | Date & Time | time zone, internet time, set by hand, 24-hour and seconds on the bar | timedatectl; the bar clock's config |
+| | Day-Night Cycle | day and night modes, when night is (location or times), night light | kdeglobals, knighttimerc, kwinrc |
+| System | About this System | versions, hardware, rename the computer | hostnamectl via pkexec |
+| | Power Management | dim, screen off, sleep, power button, lid; plugged in / on battery | powerdevilrc |
+| | Users | picture, full name, password | ~/.face.icon; chfn, chpasswd via pkexec (password on stdin) |
+| | Session | on sign-in: reopen / saved / empty; confirm; sign out, restart, shut down | ksmserverrc; org.kde.Shutdown |
 
 Every change applies at once. `install.sh` builds it with cmake. `null list --json` gives the
 Apps page its data.

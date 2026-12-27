@@ -3,17 +3,27 @@
     <file>qml/AboutPage.qml</file>
     <file>qml/AppearancePage.qml</file>
     <file>qml/AppsPage.qml</file>
+    <file>qml/AutostartPage.qml</file>
     <file>qml/BarSketch.qml</file>
     <file>qml/Choice.qml</file>
+    <file>qml/DateTimePage.qml</file>
+    <file>qml/DayNightPage.qml</file>
     <file>qml/DefaultAppsPage.qml</file>
     <file>qml/DisplayPage.qml</file>
+    <file>qml/Kcfg.js</file>
+    <file>qml/LockingPage.qml</file>
     <file>qml/Main.qml</file>
     <file>qml/NetworkPage.qml</file>
+    <file>qml/PermissionsPage.qml</file>
+    <file>qml/PowerPage.qml</file>
+    <file>qml/RegionPage.qml</file>
     <file>qml/Row2.qml</file>
     <file>qml/Section.qml</file>
+    <file>qml/SessionPage.qml</file>
     <file>qml/SettingsPage.qml</file>
     <file>qml/SignalsPage.qml</file>
     <file>qml/SoundPage.qml</file>
+    <file>qml/SpellPage.qml</file>
     <file>qml/TaskbarPage.qml</file>
     <file>qml/Terse.js</file>
     <file>qml/UsersPage.qml</file>
