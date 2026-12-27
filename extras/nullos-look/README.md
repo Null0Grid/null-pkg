@@ -90,6 +90,18 @@ opens KDE's System Settings for Wi-Fi, displays and the rest. `install.sh` build
 `~/.config/nullos-bar` (`null-bar status` prints it), and `null-desktop` keeps the desktop
 shortcuts clear of a bar on a side wall.
 
+## Sign-in screen (splash)
+
+Between the login screen and the desktop, nullos shows its own splash instead of KDE's logo.
+The mark glitches in, and the horizon line is the loading bar: it draws outwards as Plasma
+reports its startup steps. At the last step the picture becomes the mode's Horizon wallpaper.
+`null-mode` switches it with the mode. See it without signing out (closes by itself in 8 seconds):
+
+    ksplashqml org.nullos.dark.desktop --test
+
+Edit `splash/Splash.qml` or `make-splash.py`, then run `python3 make-splash.py`: it rebuilds
+the pictures from the Horizon wallpapers and copies everything into the three Global Themes.
+
 ## Status icons in the accent
 
 `make-status-icons.py` (run by install.sh) builds the icon themes Null-Dark, Null-Color and

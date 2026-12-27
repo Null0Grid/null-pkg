@@ -98,6 +98,9 @@ WP="/usr/share/wallpapers/Null-$ART-$WP"
 # tell System Settings which mode this is (its Quick Settings page shows the Null modes)
 kwriteconfig6 --file kdeglobals --group KDE --key AutomaticLookAndFeel false
 kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage "org.nullos.$M.desktop"
+# the sign-in screen (between the login screen and the desktop) in this mode's look
+[ -f "/usr/share/plasma/look-and-feel/org.nullos.$M.desktop/contents/splash/Splash.qml" ] &&
+  kwriteconfig6 --file ksplashrc --group KSplash --key Theme "org.nullos.$M.desktop"
 echo "$M" > "$STATE"
 # The desktop shell only reloads its icons on the following switch, so restart it now
 # (the bar blinks for a second) to show this mode's icons straight away.

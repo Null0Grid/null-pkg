@@ -74,6 +74,9 @@ for lnf in lookandfeel/*/; do d=/usr/share/plasma/look-and-feel/$(basename $lnf)
 kwriteconfig6 --file /etc/xdg/kdeglobals --group KDE --key LookAndFeelPackage org.nullos.dark.desktop
 kwriteconfig6 --file /etc/xdg/kdeglobals --group KDE --key DefaultDarkLookAndFeel org.nullos.dark.desktop
 kwriteconfig6 --file /etc/xdg/kdeglobals --group KDE --key DefaultLightLookAndFeel org.nullos.color.desktop
+# our own sign-in screen instead of KDE's logo (each mode's theme has one, see make-splash.py);
+# this is the default for every user, null-mode switches it with the mode
+kwriteconfig6 --file /etc/xdg/ksplashrc --group KSplash --key Theme org.nullos.dark.desktop
 # Null-Dark / Null-Color / Null-White icon themes: NullLine apps + tray and status icons in
 # the mode's accent instead of grey (built from the Breeze themes on this machine)
 python3 make-status-icons.py
