@@ -1,0 +1,15 @@
+name = "libfyaml"
+version = "0.9.6"
+type = "source"
+source = "https://github.com/pantoniou/libfyaml/releases/download/v{version}/libfyaml-{version}.tar.gz"
+md5 = "f6d3756a80cb1ff99714e510cf4ce13d"        # from the BLFS 13.1 book
+sha256 = "a59cc3331e2eb903ec36933ad52a45888041cac31e44f553a00511131242c483"   # checked against the book md5 before pinning
+depends = ["libyaml"]
+
+[build]
+configure = '''./configure --prefix=/usr --disable-static --without-libclang'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "libfyaml"

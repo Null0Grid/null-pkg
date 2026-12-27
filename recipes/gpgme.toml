@@ -1,0 +1,16 @@
+name = "gpgme"
+version = "2.1.2"
+type = "source"
+source = "https://www.gnupg.org/ftp/gcrypt/gpgme/gpgme-{version}.tar.bz2"
+md5 = "58448073da13a22e878adfb22a988d4d"        # from the BLFS 13.1 book
+sha256 = "0687a95b299871c4141f507c0f740de6b429c9ac067d0fa4e062e3264df5fb77"   # checked against the book md5 before pinning
+depends = ["libassuan", "gnupg", "libgpg-error"]
+
+[build]
+subdir = "build"
+configure = '''../configure --prefix=/usr --disable-static'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "gpgme"

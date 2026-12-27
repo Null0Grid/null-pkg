@@ -1,0 +1,17 @@
+name = "libseccomp"
+version = "2.6.1"
+type = "source"
+source = "https://github.com/seccomp/libseccomp/releases/download/v{version}/libseccomp-{version}.tar.gz"
+md5 = "33a3a5d4c526a739515ff4dc53cdc192"        # from the BLFS 13.1 book
+sha256 = "501f66c667225d53791b97e1d7cf85ab764c297d04881f60f38f451c4b0ee1be"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+# Flatpak's sandbox uses it to block dangerous system calls (like typing into the terminal
+# that started an app, or loading kernel modules)
+configure = '''./configure --prefix=/usr --disable-static'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "libseccomp"

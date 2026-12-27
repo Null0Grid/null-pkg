@@ -1,0 +1,15 @@
+name = "pyparsing"
+version = "3.3.2"
+type = "source"
+source = "https://files.pythonhosted.org/packages/source/p/pyparsing/pyparsing-{version}.tar.gz"
+md5 = "ca3bea68cd1a84584b68cd7bed679464"        # from the BLFS 13.1 book
+sha256 = "c777f4d763f140633dcb6d8a3eda953bf7a214dc4eff598413c070bcdc117cbc"   # checked against the book md5 before pinning
+depends = ["python"]
+
+[build]
+# Flatpak's build needs it (its D-Bus code generator)
+make = '''pip3 wheel -w dist --no-build-isolation --no-deps --no-cache-dir $PWD'''
+install = '''pip3 install --no-index --find-links dist --no-user --no-deps --ignore-installed --root=$DESTDIR --no-warn-script-location pyparsing'''
+
+[upstream]
+anitya_name = "pyparsing"

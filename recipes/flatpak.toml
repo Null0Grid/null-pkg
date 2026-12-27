@@ -1,0 +1,34 @@
+name = "flatpak"
+version = "1.18.6"
+type = "source"
+source = "https://github.com/flatpak/flatpak/releases/download/{version}/flatpak-{version}.tar.xz"
+# Not in the BLFS book: checked against the release's own flatpak-1.18.6.tar.xz.sha256sum,
+# and against Void Linux's package of the same file.
+sha256 = "a822afacfc3a36196dbf7fa567f8d366114779564146903fceef0805b5147a14"
+depends = ["ostree", "appstream", "bubblewrap", "xdg-dbus-proxy", "xdg-desktop-portal", "gpgme", "libseccomp",
+           "json-glib", "libarchive", "curl", "libxml2", "gdk-pixbuf", "fuse3", "polkit", "pyparsing", "wayland-protocols", "glib"]
+
+[build]
+# Third-party apps from Flathub, each in its own sandbox (bubblewrap, with a seccomp filter,
+# and talking to the desktop only through the portals). Uses the bubblewrap and
+# xdg-dbus-proxy null built, not copies of its own. No parental controls (malcontent),
+# dconf, X11 auth file, SELinux, docs or introspection.
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --sysconfdir=/etc --localstatedir=/var --buildtype=release -D system_bubblewrap=/usr/bin/bwrap -D system_dbus_proxy=/usr/bin/xdg-dbus-proxy -D seccomp=enabled -D wayland_security_context=enabled -D malcontent=disabled -D dconf=disabled -D xauth=disabled -D selinux_module=disabled -D gir=disabled -D gtkdoc=disabled -D docbook_docs=disabled -D man=disabled -D tests=false'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[scripts]
+# The flatpak user the system helper runs as, its folders, and Flathub as a source. The
+# .flatpakrepo comes over HTTPS and carries Flathub's signing key; every app downloaded
+# after that is checked against it. Nothing here runs when installing into another root.
+post_install = '''
+if [ -z "${NULL_ROOT:-}" ] || [ "$NULL_ROOT" = / ]; then
+  systemd-sysusers flatpak.conf
+  systemd-tmpfiles --create flatpak.conf 2>/dev/null || true
+  flatpak remote-add --if-not-exists --system flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+fi
+'''
+
+[upstream]
+anitya_name = "flatpak"

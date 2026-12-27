@@ -1,0 +1,20 @@
+name = "ostree"
+title = "OSTree (libostree)"
+version = "2026.8"
+type = "source"
+source = "https://github.com/ostreedev/ostree/releases/download/v{version}/libostree-{version}.tar.xz"
+# Not in the BLFS book, and the release has no checksum file: this sha256 was checked against
+# Void Linux's package of the same file (void-packages srcpkgs/ostree/template).
+sha256 = "d21add5ffaabfdbacfe267be3d6dfefb739935f07ae8e105ff0d3c1c32c6efb9"
+depends = ["glib", "curl", "gpgme", "libarchive", "fuse3", "openssl", "xz", "zlib", "systemd"]
+
+[build]
+# Flatpak's storage: apps and runtimes as content-addressed trees, deduplicated on disk.
+# Downloads with curl; checks signatures with gpgme; no SELinux, Avahi, composefs,
+# libsodium, man pages or boot-loader parts (those are for OSTree-based OSes).
+configure = '''./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-static --with-curl --without-soup3 --without-soup --with-gpgme --with-openssl --without-selinux --without-avahi --without-composefs --without-ed25519-libsodium --without-dracut --without-mkinitcpio --disable-man --with-libsystemd'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "ostree"

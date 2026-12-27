@@ -1,0 +1,17 @@
+name = "libxmlb"
+version = "0.3.29"
+type = "source"
+source = "https://github.com/hughsie/libxmlb/releases/download/{version}/libxmlb-{version}.tar.xz"
+md5 = "83f87e2ce1fd6b34b25e7f5e1443293c"        # from the BLFS 13.1 book
+sha256 = "448294be33bfae62f00fa66e506f1cae80237ce71b7ab6530aefa75005eeb08a"   # checked against the book md5 before pinning
+depends = ["glib"]
+
+[build]
+# no GObject Introspection on nullos, so no introspection data
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D gtkdoc=false -D introspection=false -D tests=false'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "libxmlb"

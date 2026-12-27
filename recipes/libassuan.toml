@@ -1,0 +1,15 @@
+name = "libassuan"
+version = "3.0.2"
+type = "source"
+source = "https://www.gnupg.org/ftp/gcrypt/libassuan/libassuan-{version}.tar.bz2"
+md5 = "c6f1bf4bd2aaa79cd1635dcc070ba51a"        # from the BLFS 13.1 book
+sha256 = "d2931cdad266e633510f9970e1a2f346055e351bb19f9b78912475b8074c36f6"   # checked against the book md5 before pinning
+depends = ["libgpg-error"]
+
+[build]
+configure = '''./configure --prefix=/usr'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "libassuan"

@@ -1,0 +1,35 @@
+name = "appstream"
+title = "AppStream"
+version = "1.1.6"
+type = "source"
+source = "https://www.freedesktop.org/software/appstream/releases/AppStream-{version}.tar.xz"
+md5 = "cc07d222289ec963be208c3757bde6a9"        # from the BLFS 13.1 book
+sha256 = "e298929f39729e84a70f6be6941f3e7f3fc2ee3c83cb3ea1b1b5b280a8fe3a24"   # checked against the book md5 before pinning
+depends = ["curl", "libfyaml", "libxml2", "libxmlb", "libxslt", "wayland", "glib"]
+
+[build]
+# The catalogue format Flathub (and later Null Store) describe apps in. The book needs
+# itstool only to translate AppStream's own "about" file; it's copied untranslated here
+# instead, which saves itstool, lxml and docbook-xml. No docs, man pages, introspection,
+# BLAKE3 or SVG (those are for building catalogues, not reading them).
+prepare = '''python3 - <<'PY'
+p = "data/meson.build"; s = open(p).read()
+a = s.index("metainfo_i18n = i18n.itstool_join(")
+b = s.index("\n)\n", a) + 3
+s = s[:a] + """metainfo_i18n = custom_target('metainfo-copy',
+    input: metainfo_with_relinfo,
+    output: 'org.freedesktop.appstream.cli.metainfo.xml',
+    command: ['cp', '@INPUT@', '@OUTPUT@'],
+    install: true,
+    install_dir: metainfo_dir,
+)
+""" + s[b:]
+open(p, "w").write(s)
+PY'''
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D apidocs=false -D docs=false -D install-docs=false -D man=false -D bash-completion=false -D stemming=false -D gir=false -D vapi=false -D qt=false -D compose=false -D svg-support=false -D blake3-support=false'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "appstream"

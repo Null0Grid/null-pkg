@@ -1,0 +1,19 @@
+name = "gnupg"
+version = "2.5.21"
+type = "source"
+source = "https://www.gnupg.org/ftp/gcrypt/gnupg/gnupg-{version}.tar.bz2"
+md5 = "39311d55044c9548b5eb8f53466a86b5"        # from the BLFS 13.1 book
+sha256 = "e3af2c8caa46a66a9329fa7c6880af260451914d819595beabc2c26597b31352"   # checked against the book md5 before pinning
+depends = ["libassuan", "libgcrypt", "libksba", "npth", "libgpg-error"]
+
+[build]
+# Flatpak and OSTree check Flathub's signatures with it (through gpgme). The book lists
+# OpenLDAP as required; that's only for looking keys up on LDAP keyservers, so it's off.
+# No pinentry yet: verifying signatures doesn't ask for a passphrase.
+subdir = "build"
+configure = '''../configure --prefix=/usr --localstatedir=/var --sysconfdir=/etc --docdir=/usr/share/doc/gnupg-2.5.21 --disable-ldap'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "gnupg"
