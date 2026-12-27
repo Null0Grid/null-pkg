@@ -25,6 +25,10 @@
 #   builtin keyboard|pointer always|fallback
 #   block on|off               block new devices (turning it on allows what is plugged in now)
 #   notify                     (as you) show a notification for newly blocked devices
+#   watch                      (root service) note which keyboard was typed on last, never the keys
+#   follow                     (as you) switch to that keyboard's layout (~/.config/nullos-keyboards.json)
+#   active                     the keyboard typed on last
+#   prefs | main keyboard|pointer ID | layout ID LAYOUT   (as you) your main devices and layouts
 import fcntl, json, os, re, subprocess, sys
 
 SYS = os.environ.get("NULL_INPUT_SYSFS", "/sys")             # test overrides
@@ -152,6 +156,7 @@ def scan():
         if kind not in t["kinds"]:
             t["kinds"].append(kind)
         t["inputs"].append(n)
+        t.setdefault("events", []).extend(e for e in sorted(os.listdir(inp)) if re.fullmatch(r"event\d+", e))
     # an external thing with only extra keys (a remote, a headset) isn't a keyboard or mouse
     return {k: t for k, t in things.items() if t["builtin"] or set(t["kinds"]) & {"keyboard", "mouse", "touchpad"}}
 
@@ -223,12 +228,12 @@ def listing():
     devs = []
     for k, t in sorted(things.items(), key=lambda kv: (not kv[1]["builtin"], kv[1]["name"].lower())):
         works, why = verdict[k]
-        devs.append({"id": k, "name": t["name"], "detail": t["detail"], "bus": t["bus"], "builtin": t["builtin"], "kind": group(t),
+        devs.append({"id": k, "name": t["name"], "detail": t["detail"], "bus": t["bus"], "events": t.get("events", []), "builtin": t["builtin"], "kind": group(t),
                      "kinds": t["kinds"], "allowed": k in c["allowed"], "works": works, "why": why})
     # allowed devices that aren't plugged in now, so you can forget them
     for k, a in sorted(c["allowed"].items()):
         if k not in things:
-            devs.append({"id": k, "name": a.get("name", k), "detail": "", "bus": a.get("bus", ""), "builtin": False, "kind": a.get("kind", "keyboard"),
+            devs.append({"id": k, "name": a.get("name", k), "detail": "", "bus": a.get("bus", ""), "events": [], "builtin": False, "kind": a.get("kind", "keyboard"),
                          "kinds": [], "allowed": True, "works": False, "why": "away" if k not in c["off"] else "off"})
     print(json.dumps({"block": c["block"], "builtin": c["builtin"], "open": "nullos.input=open" in read(CMDLINE).split(),
                       "devices": devs}))
@@ -270,6 +275,110 @@ def notify():
         f.write("\n".join(sorted(s for s in seen if s in now)))
 
 
+ACTIVE = RUN + "/active-keyboard"
+DEV = os.environ.get("NULL_INPUT_DEV", "/dev/input")
+
+
+def watch():
+    """Root service: note which keyboard was typed on last, in /run/nullos/active-keyboard.
+    Reads key events from the keyboards that work, without grabbing them, and writes only the
+    keyboard's id when it changes: never which keys were pressed."""
+    import select, struct, time
+    EV = struct.Struct("llHHi")      # struct input_event on 64-bit: time, type, code, value
+    os.makedirs(RUN, exist_ok=True)
+    fds, last, rescan = {}, None, 0
+    while True:
+        if time.time() >= rescan:    # devices come and go
+            want = {}
+            for k, t in scan().items():
+                if "keyboard" in t["kinds"]:
+                    for e in t.get("events", []):
+                        want[e] = k
+            for e in list(fds):
+                if e not in want:
+                    os.close(fds.pop(e)[0])
+            for e, k in want.items():
+                if e not in fds:
+                    try:
+                        fds[e] = (os.open(DEV + "/" + e, os.O_RDONLY | os.O_NONBLOCK), k)
+                    except OSError:
+                        pass
+                else:
+                    fds[e] = (fds[e][0], k)
+            rescan = time.time() + 2
+        try:
+            ready, _, _ = select.select([fd for fd, _ in fds.values()], [], [], 2)
+        except (OSError, ValueError):
+            rescan = 0
+            continue
+        for e, (fd, k) in list(fds.items()):
+            if fd not in ready:
+                continue
+            try:
+                data = os.read(fd, EV.size * 64)
+            except OSError:
+                os.close(fd)
+                fds.pop(e)
+                continue
+            pressed = any(typ == 1 and val == 1 for _, _, typ, _, val in
+                          (EV.unpack_from(data, i) for i in range(0, len(data) - EV.size + 1, EV.size)))
+            if pressed and k != last:
+                last = k
+                tmp = ACTIVE + ".new"
+                with open(tmp, "w") as f:
+                    f.write(k + "\n")
+                os.chmod(tmp, 0o644)
+                os.replace(tmp, ACTIVE)
+
+
+PREFS = os.path.expanduser("~/.config/nullos-keyboards.json")
+
+
+def prefs():
+    try:
+        with open(PREFS) as f:
+            p = json.load(f)
+    except (OSError, ValueError):
+        p = {}
+    p.setdefault("main", {})          # keyboard / pointer -> id
+    p.setdefault("layouts", {})       # keyboard id -> xkb layout, e.g. "lt" or "us(intl)"
+    return p
+
+
+def kxkb_layouts():
+    out = subprocess.run(["kreadconfig6", "--file", "kxkbrc", "--group", "Layout", "--key", "LayoutList"],
+                         capture_output=True, text=True).stdout.strip()
+    var = subprocess.run(["kreadconfig6", "--file", "kxkbrc", "--group", "Layout", "--key", "VariantList"],
+                         capture_output=True, text=True).stdout.strip().split(",")
+    lays = [l.strip() for l in out.split(",") if l.strip()]
+    return [l + ("(%s)" % var[i].strip() if i < len(var) and var[i].strip() else "") for i, l in enumerate(lays)]
+
+
+def follow():
+    """As you (a user service): when you start typing on another keyboard, switch to its layout."""
+    import ctypes, time
+    libc = ctypes.CDLL(None, use_errno=True)
+    IN_CLOSE_WRITE, IN_MOVED_TO = 0x8, 0x80
+    while not os.path.isdir(RUN):
+        time.sleep(5)
+    fd = libc.inotify_init1(0)
+    libc.inotify_add_watch(fd, RUN.encode(), IN_CLOSE_WRITE | IN_MOVED_TO)
+    current = None
+    while True:
+        os.read(fd, 4096)
+        k = read(ACTIVE)
+        if not k or k == current:
+            continue
+        current = k
+        p = prefs()
+        want = p["layouts"].get(k) or p["layouts"].get(p["main"].get("keyboard", ""))
+        lays = kxkb_layouts()
+        if want and want in lays:
+            subprocess.call(["dbus-send", "--session", "--type=method_call", "--dest=org.kde.keyboard", "/Layouts",
+                             "org.kde.KeyboardLayouts.setLayout", "uint32:%d" % lays.index(want)],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def main(argv):
     if not argv:
         die("usage: null-input-guard list|apply|allow|forget|on|off|builtin|block|notify")
@@ -278,11 +387,34 @@ def main(argv):
         return listing()
     if cmd == "notify":
         return notify()
+    if cmd == "follow":
+        return follow()
+    if cmd == "active":
+        return print(read(ACTIVE))
+    if cmd == "prefs":                  # your own choices: which one is main, each keyboard's layout
+        return print(json.dumps(prefs()))
+    if cmd in ("main", "layout") and len(args) == 2:
+        p = prefs()
+        if cmd == "main":
+            if args[0] not in ("keyboard", "pointer"):
+                die("main keyboard|pointer ID")
+            p["main"][args[0]] = args[1]
+        elif args[1]:
+            p["layouts"][args[0]] = args[1]
+        else:
+            p["layouts"].pop(args[0], None)
+        os.makedirs(os.path.dirname(PREFS), exist_ok=True)
+        with open(PREFS + ".new", "w") as f:
+            json.dump(p, f, indent=2)
+        os.replace(PREFS + ".new", PREFS)
+        return
     need_root()
     c = load_conf()
     things = scan()
     if cmd == "apply":
         return apply(c)
+    if cmd == "watch":
+        return watch()
     if cmd in ("allow", "forget", "on", "off") and len(args) == 1:
         k = args[0]
         if cmd == "allow":

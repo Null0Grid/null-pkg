@@ -75,7 +75,18 @@ Pages are grouped like KDE's, with a search box.
 `null-input-guard` (in `/usr/libexec`) decides which keyboards, mice and touchpads work. udev runs
 it whenever one comes or goes. A device that must not work is switched off in the kernel
 (`/sys/class/input/inputN/inhibited`), so its keys reach nothing: not the desktop, the login
-screen or a console. Settings > Keyboard and Mouse & Touchpad show the list:
+screen or a console. Settings > Keyboard and Mouse & Touchpad are built around it: a **Main**
+device (just a title for the first one), **Add keyboard / Add mouse** (lists what is plugged in but
+not added; adding asks for your password), and a green box picking the device whose **options**
+follow: its ID (Bluetooth MAC, or USB IDs and serial), On/Off, and for a keyboard its own
+**Layout** (with **Detect**: press Q, Z and the key right of left Shift), for a mouse its speed and
+scrolling. Typing and Extra keys stay shared by every keyboard; Linux has no per-keyboard
+repeat speed or Caps Lock.
+
+Each keyboard's layout lives in `~/.config/nullos-keyboards.json`, by its ID. `null-input-watch`
+(a root service) notes which keyboard you typed on last in `/run/nullos/active-keyboard`, only its
+ID and never the keys, and `nullos-keyboard-layouts` (in your session) switches Plasma to that
+keyboard's layout. The first key on a newly used keyboard may still use the old layout.
 
 - **Block new keyboards and mice**: anything plugged in (USB) or connected (Bluetooth) later
   stays off, with a notification, until you press Allow. That needs your password, so a device

@@ -1,0 +1,22 @@
+[Unit]
+Description=Note which keyboard is in use, for per-keyboard layouts (never the keys)
+
+[Service]
+ExecStart=/usr/libexec/null-input-guard watch
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+ReadWritePaths=/run/nullos
+RuntimeDirectory=nullos
+RuntimeDirectoryPreserve=yes
+DevicePolicy=closed
+DeviceAllow=char-input r
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+MemoryDenyWriteExecute=yes
+
+[Install]
+WantedBy=multi-user.target

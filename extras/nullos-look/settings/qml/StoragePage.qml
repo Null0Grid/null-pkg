@@ -151,7 +151,8 @@ SettingsPage {
     QQC2.Dialog {
         id: confirmTrash
         parent: QQC2.Overlay.overlay
-        anchors.centerIn: parent
+        x: parent ? Math.round((parent.width - width) / 2) : 0
+        y: parent ? Math.round((parent.height - height) / 3) : 0
         modal: true
         title: "Empty the Trash?"
         QQC2.Label { text: "Everything in the Trash is deleted for good." }

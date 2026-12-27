@@ -1,0 +1,11 @@
+[Unit]
+Description=Switch to each keyboard's own layout when you type on it
+After=plasma-workspace.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=/usr/libexec/null-input-guard follow
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target

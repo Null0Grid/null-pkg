@@ -24,11 +24,12 @@ SettingsPage {
 
     function loadAll() {
         var txt = nullos.readFile("/usr/share/X11/xkb/rules/evdev.lst") || nullos.readFile("/usr/share/X11/xkb/rules/base.lst")
-        var out = [], on = false
+        var out = [], part = ""
         txt.split("\n").forEach(function (l) {
-            if (l.indexOf("!") === 0) { on = l.trim() === "! layout"; return }
-            var m = on && l.match(/^\s+(\S+)\s+(.+)$/)
-            if (m && m[1] !== "custom") out.push({ code: m[1], name: m[2].trim() })
+            if (l.indexOf("!") === 0) { part = l.trim(); return }
+            var m
+            if (part === "! layout" && (m = l.match(/^\s+(\S+)\s+(.+)$/)) && m[1] !== "custom") out.push({ code: m[1], name: m[2].trim() })
+            else if (part === "! variant" && (m = l.match(/^\s+(\S+)\s+(\S+):\s+(.+)$/))) out.push({ code: m[2] + "(" + m[1] + ")", name: m[3].trim() })
         })
         all = out.sort(function (a, b) { return a.name.localeCompare(b.name) })
     }
@@ -52,21 +53,22 @@ SettingsPage {
             + "dbus-send --session --type=signal /Layouts org.kde.keyboard.reloadConfig",
             "sh", codes.join(","), vars.join(","), opts.join(",")])
     }
+    // the layout list Plasma switches between: the main keyboard's first, then the others'
+    function base(code) { return code.replace(/\(.*\)$/, "") }
+    function variant(code) { var m = code.match(/\((.*)\)$/); return m ? m[1] : "" }
+    function current() { return layouts.map(function (l, i) { return l + (variants[i] ? "(" + variants[i] + ")" : "") }) }
+    function layoutOf(id) { return kb.prefs.layouts[id] || kb.prefs.layouts[kb.mainId] || current()[0] || "us" }
+    function setKeyboardLayout(id, code) {
+        kb.mine(["layout", id, code])
+        var want = []
+        ;[kb.mainId].concat(kb.added.map(function (d) { return d.id })).forEach(function (k) {
+            var c = kb.prefs.layouts[k]
+            if (c && want.indexOf(c) < 0) want.push(c)
+        })
+        if (!want.length) want = [code]
+        saveLayout(want.map(base), want.map(variant), options)
+    }
     function variantsFor(n) { var v = []; for (var i = 0; i < n; i++) v.push(variants[i] || ""); return v }
-    function addLayout(code) {
-        if (layouts.indexOf(code) >= 0) return
-        saveLayout(layouts.concat([code]), variantsFor(layouts.length).concat([""]), options)
-    }
-    function removeLayout(i) {
-        var c = layouts.slice(), v = variantsFor(layouts.length)
-        c.splice(i, 1); v.splice(i, 1)
-        saveLayout(c, v, options)
-    }
-    function makeMain(i) {
-        var c = layouts.slice(), v = variantsFor(layouts.length)
-        c.unshift(c.splice(i, 1)[0]); v.unshift(v.splice(i, 1)[0])
-        saveLayout(c, v, options)
-    }
     // the option of one kind in use (caps:, compose:) and swapping it for another
     function optOf(prefix) { for (var i = 0; i < options.length; i++) if (options[i].indexOf(prefix) === 0) return options[i]; return "" }
     function setOpt(prefix, value) {
@@ -81,47 +83,34 @@ SettingsPage {
     Connections {
         target: nullos
         function onDone(tag, code, out) {
-            if (tag === "kbd") { if (code !== 0) pg.message = out; pg.refresh() }
+            if (tag === "kbd") { if (code !== 0) pg.message = out; pg.refresh(); kb.refresh() }
             else if (tag === "shortcuts" && code !== 0) pg.message = "KDE's shortcut editor isn't installed"
         }
     }
 
-    DeviceGuard { kind: "keyboard"; page: pg }
-
-    Section {
-        title: "Layouts"
-        Repeater {
-            model: pg.layouts
-            delegate: Row2 {
-                required property var modelData
-                required property int index
-                label: pg.nameOf(modelData)
-                sub: index === 0 ? "Main layout" : ""
-                QQC2.Button { visible: index > 0; text: "Make main"; onClicked: pg.makeMain(index) }
-                QQC2.Button {
-                    icon.name: "list-remove"
-                    enabled: pg.layouts.length > 1
-                    QQC2.ToolTip.text: "Remove"; QQC2.ToolTip.visible: hovered
-                    onClicked: pg.removeLayout(index)
-                }
-            }
-        }
+    DevicePicker {
+        id: kb
+        kind: "keyboard"
+        page: pg
         Row2 {
-            label: "Add a layout"
-            sub: pg.layouts.length > 1 ? "Switch layouts with Meta+Alt+K" : ""
-            QQC2.TextField { id: find; placeholderText: "Search"; Layout.preferredWidth: Kirigami.Units.gridUnit * 7 }
+            label: "Layout"
+            sub: kb.selected ? "Used when you type on this keyboard" : ""
+            QQC2.Button { text: "Detect"; icon.name: "tools-wizard"; enabled: !!kb.selected; onClicked: detect.start() }
             QQC2.ComboBox {
-                id: pick
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 12
+                id: layoutBox
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 16
+                editable: true                 // type to find one: "Lith" -> Lithuanian
                 textRole: "name"
-                model: pg.all.filter(function (l) { return find.text === "" || l.name.toLowerCase().indexOf(find.text.toLowerCase()) >= 0 })
+                model: pg.all
+                currentIndex: kb.selected ? pg.all.findIndex(function (l) { return l.code === pg.layoutOf(kb.selected.id) }) : -1
+                onActivated: function (i) { pg.setKeyboardLayout(kb.selected.id, pg.all[i].code) }
+                onAccepted: { var i = find(editText); if (i >= 0) { currentIndex = i; pg.setKeyboardLayout(kb.selected.id, pg.all[i].code) } }
             }
-            QQC2.Button { text: "Add"; enabled: pick.count > 0; onClicked: pg.addLayout(pick.model[pick.currentIndex].code) }
         }
     }
 
     Section {
-        title: "Typing"
+        title: "Typing (every keyboard)"
         Row2 {
             label: "When you hold a key"
             QQC2.ComboBox {
@@ -167,7 +156,7 @@ SettingsPage {
     }
 
     Section {
-        title: "Extra keys"
+        title: "Extra keys (every keyboard)"
         Row2 {
             label: "Caps Lock works as"
             QQC2.ComboBox {
@@ -191,6 +180,104 @@ SettingsPage {
             label: "Keyboard shortcuts"
             sub: "Change the keys for the start menu, screenshots, windows and more"
             QQC2.Button { text: "Edit shortcuts"; icon.name: "preferences-desktop-keyboard-shortcut"; onClicked: nullos.start("shortcuts", "kcmshell6", ["kcm_keys"]) }
+        }
+    }
+
+    // Detect: press the keys printed Q and Z, then the one right of left Shift. Keys report
+    // where they sit, not what's printed on them, so this tells the families apart (QWERTY,
+    // QWERTZ, AZERTY, Dvorak; US or European shape) and suggests that family's layouts,
+    // your region's first. The watcher says which keyboard the keys came from.
+    QQC2.Dialog {
+        id: detect
+        parent: QQC2.Overlay.overlay
+        x: parent ? Math.round((parent.width - width) / 2) : 0
+        y: parent ? Math.round((parent.height - height) / 3) : 0
+        width: Math.min(parent ? parent.width - 40 : 500, Kirigami.Units.gridUnit * 26)
+        modal: true
+        title: "Detect the layout of " + (kb.selected ? kb.selected.name : "")
+        standardButtons: QQC2.Dialog.Cancel
+        property int step: 0
+        property var codes: []
+        property var found: []
+        property string family: ""
+        property string wrong: ""
+        readonly property var asks: ["Press the key with Q printed on it", "Press the key with Z printed on it", "Press the key just right of the left Shift key"]
+        function start() { step = 0; codes = []; found = []; family = ""; wrong = ""; open(); catcher.forceActiveFocus() }
+        function got(evdev) {
+            // the watcher notes the keyboard a moment after the key: check it then
+            checkLater.code = evdev
+            checkLater.restart()
+        }
+        function accept(evdev) {
+            var typed = nullos.readFile("/run/nullos/active-keyboard").trim()
+            if (typed && kb.selected && typed !== kb.selected.id) { wrong = "That key came from another keyboard. Press it on " + kb.selected.name + "."; return }
+            wrong = ""
+            codes = codes.concat([evdev]); step++
+            if (step === 3) finish()
+        }
+        function finish() {
+            var q = codes[0], z = codes[1], iso = codes[2] === 86      // 86 = KEY_102ND, only on European boards
+            var fams = {
+                qwerty: iso ? ["gb", "ie", "lt", "lv", "ee", "pl", "es", "it", "pt", "se", "no", "dk", "fi", "nl", "gr", "tr", "ru", "ua"] : ["us", "lt", "pl", "ru", "ua", "lv", "ee", "ca"],
+                qwertz: ["de", "ch", "at", "cz", "sk", "hu", "si", "hr", "rs"],
+                azerty: ["fr", "be"],
+                dvorak: ["us(dvorak)", "gb(dvorak)"]
+            }
+            family = q === 16 && z === 44 ? "qwerty" : q === 16 && z === 21 ? "qwertz" : q === 30 && z === 17 ? "azerty" : q === 45 ? "dvorak" : ""
+            var list = family ? fams[family] : []
+            var region = (Qt.locale().name.split("_")[1] || "").toLowerCase()
+            if (region === "uk") region = "gb"
+            list = list.filter(function (c) { return pg.all.some(function (l) { return l.code === c }) })
+            if (list.indexOf(region) > 0) { list.splice(list.indexOf(region), 1); list.unshift(region) }
+            found = list.map(function (c) { return { code: c, name: pg.nameOf(c) } })
+        }
+        Timer { id: checkLater; interval: 200; property int code: 0; onTriggered: detect.accept(code) }
+        ColumnLayout {
+            width: detect.availableWidth
+            spacing: Kirigami.Units.largeSpacing
+            Item {      // takes the keys while the questions show
+                id: catcher
+                focus: detect.step < 3
+                Layout.preferredHeight: 1
+                Keys.onPressed: function (e) {
+                    e.accepted = true
+                    if (detect.step < 3 && e.nativeScanCode > 8 && !e.isAutoRepeat && !checkLater.running) detect.got(e.nativeScanCode - 8)
+                }
+            }
+            QQC2.Label {
+                visible: detect.step < 3
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                font.pointSize: Qt.application.font.pointSize * 1.3
+                text: detect.asks[Math.min(detect.step, 2)]
+            }
+            QQC2.Label { visible: detect.step < 3; text: "Step " + (detect.step + 1) + " of 3"; opacity: 0.6 }
+            QQC2.Label { visible: detect.wrong !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: detect.wrong; color: Kirigami.Theme.negativeTextColor }
+            QQC2.Label {
+                visible: detect.step === 3
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: detect.found.length ? "Looks like a " + detect.family.toUpperCase() + " keyboard" + (detect.family === "qwerty" ? (detect.codes[2] === 86 ? " (European shape)" : " (US shape)") : "") + ". Pick the language printed on it:"
+                                          : "Couldn't tell from those keys. Pick the layout from the list instead."
+            }
+            QQC2.ComboBox {
+                id: suggest
+                visible: detect.step === 3 && detect.found.length > 0
+                Layout.fillWidth: true
+                textRole: "name"
+                model: detect.found
+            }
+            RowLayout {
+                visible: detect.step === 3
+                QQC2.Button { text: "Try again"; onClicked: detect.start() }
+                Item { Layout.fillWidth: true }
+                QQC2.Button {
+                    visible: detect.found.length > 0
+                    text: "Use this layout"
+                    highlighted: true
+                    onClicked: { pg.setKeyboardLayout(kb.selected.id, detect.found[suggest.currentIndex].code); detect.close() }
+                }
+            }
         }
     }
 }

@@ -139,6 +139,13 @@ install -Dm644 input-guard/70-nullos-input-guard.rules /usr/lib/udev/rules.d/70-
 install -Dm644 input-guard/org.nullos.input-guard.policy /usr/share/polkit-1/actions/org.nullos.input-guard.policy
 install -m644 input-guard/nullos-input-notify.path input-guard/nullos-input-notify.service /usr/lib/systemd/user/
 systemctl --global enable nullos-input-notify.path >/dev/null 2>&1 || true
+# each keyboard's own layout: a root service notes which keyboard you type on (never the keys),
+# your session switches to that keyboard's layout (~/.config/nullos-keyboards.json)
+install -m644 input-guard/null-input-watch.service /usr/lib/systemd/system/
+install -m644 input-guard/nullos-keyboard-layouts.service /usr/lib/systemd/user/
+systemctl daemon-reload 2>/dev/null || true
+systemctl enable --now null-input-watch.service >/dev/null 2>&1 || echo "couldn't start null-input-watch (see: systemctl status null-input-watch)" >&2
+systemctl --global enable nullos-keyboard-layouts.service >/dev/null 2>&1 || true
 udevadm control --reload 2>/dev/null || true
 /usr/libexec/null-input-guard apply || echo "keyboard and mouse lock: see the line above" >&2
 echo "installed: Null Dark, Null Color, Null White"
