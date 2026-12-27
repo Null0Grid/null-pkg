@@ -249,11 +249,20 @@ Rectangle {
             }
         }
     }
-    // power: the choices in a small popup of their own, to the right of the power button, so
+    // power: the choices in a small popup of their own, outside the menu's right edge, so
     // they don't cover the menu. It takes no keyboard focus, so the menu stays open behind it.
+    // where the power popup hangs: an invisible marker on the menu's right edge, as tall as
+    // the popup, its bottom just above the footer, so the popup opens outside the menu there
+    Item {
+        id: powerMarker
+        x: menu.width - 1
+        width: 1
+        height: powerCol.implicitHeight + 12
+        y: footer.y - height - 8
+    }
     PlasmaCore.Dialog {
         id: powerPopup
-        visualParent: powerButton
+        visualParent: powerMarker
         location: PlasmaCore.Types.LeftEdge     // "beside a left edge": Plasma puts it to the right
         type: PlasmaCore.Dialog.PopupMenu
         flags: Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus
