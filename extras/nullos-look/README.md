@@ -94,7 +94,9 @@ keyboard's layout. The first key on a newly used keyboard may still use the old 
 - Each allowed device has its own switch; two work at once only if both are on. Forget removes it.
 - The built-in keyboard and touchpad are **Always on** or **Off while another works**: then you
   can rest things on the laptop's keyboard, and it comes back when the other one is gone.
-- It refuses to switch off or forget your last working keyboard.
+- There's always one keyboard and one mouse or touchpad: it refuses to switch off or remove the
+  last working one, and Settings greys out that switch. In a virtual machine the PS/2 mouse
+  doesn't count (VirtualBox moves the USB tablet, not it).
 - Locked out anyway (your only allowed keyboard broke)? Add `nullos.input=open` to the kernel line
   at the boot menu: everything works for that boot.
 - Never touched: the power button, lid, sound jacks, and virtual devices made by programs.

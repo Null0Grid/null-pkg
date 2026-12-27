@@ -50,6 +50,9 @@ ColumnLayout {
         return d.id
     }
     function title(d) { return d.name + (d.id === mainId ? "  (main)" : "") }
+    // your only working keyboard, or mouse or touchpad: it can't be switched off or removed
+    readonly property bool lastOne: !!selected && !selected.builtin && !!selected.last
+    readonly property string lastText: "Your only working " + (kind === "keyboard" ? "keyboard" : "mouse or touchpad") + ". Add another one to switch this off"
     function stateText(d) {
         switch (d.why) {
         case "fallback": return "Off while another " + noun + " works"
@@ -148,9 +151,9 @@ ColumnLayout {
             label: "On/Off"
             sub: !picker.selected ? "" : picker.selected.builtin
                  ? (picker.info.builtin[picker.kind] === "fallback" ? "Off while another " + picker.noun + " works; on when none does" : "Always on")
-                 : picker.stateText(picker.selected)
+                 : picker.lastOne ? picker.lastText : picker.stateText(picker.selected)
             QQC2.Switch {
-                enabled: !picker.busy && !!picker.selected && picker.selected.why !== "away"
+                enabled: !picker.busy && !!picker.selected && picker.selected.why !== "away" && !picker.lastOne
                 checked: !!picker.selected && (picker.selected.builtin ? picker.info.builtin[picker.kind] !== "fallback" : picker.selected.why !== "off")
                 onToggled: {
                     if (picker.selected.builtin) picker.run(["builtin", picker.kind, checked ? "always" : "fallback"])
@@ -162,8 +165,9 @@ ColumnLayout {
         Row2 {
             visible: !!picker.selected && !picker.selected.builtin
             label: "Remove this " + picker.noun
-            sub: picker.info.block ? "It stops working until you add it again" : "It's forgotten, but still works while Block new is off"
-            QQC2.Button { text: "Remove"; icon.name: "list-remove"; enabled: !picker.busy; onClicked: picker.run(["forget", picker.selected.id]) }
+            sub: picker.lastOne ? picker.lastText
+                 : picker.info.block ? "It stops working until you add it again" : "It's forgotten, but still works while Block new is off"
+            QQC2.Button { text: "Remove"; icon.name: "list-remove"; enabled: !picker.busy && !picker.lastOne; onClicked: picker.run(["forget", picker.selected.id]) }
         }
     }
 

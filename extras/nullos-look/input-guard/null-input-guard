@@ -12,7 +12,9 @@
 #   * You can switch off an allowed device without forgetting it.
 #   * The laptop's own keyboard and touchpad are "always" on, or "fallback": off while an
 #     allowed external one of the same kind works, back on when it's gone.
-#   * It never leaves you with no keyboard by your own switch: "off" refuses the last one.
+#   * It never leaves you with no keyboard, or no mouse or touchpad, by your own switch: off,
+#     forget and builtin fallback refuse the last working one. In a virtual machine the PS/2
+#     mouse doesn't count (the host moves the USB tablet instead).
 #   * nullos.input=open on the kernel command line lets everything work for that boot.
 #   * Devices that aren't keyboards or mice (power button, lid, sound jacks, virtual devices
 #     made by programs) are never touched.
@@ -226,21 +228,50 @@ def listing():
     things = scan()
     verdict = decide(things, c)
     devs = []
+    lone = {}
+    for g in ("keyboard", "pointer"):
+        w = working(things, c, g)
+        if len(w) == 1:
+            lone[w[0]] = True
     for k, t in sorted(things.items(), key=lambda kv: (not kv[1]["builtin"], kv[1]["name"].lower())):
         works, why = verdict[k]
         devs.append({"id": k, "name": t["name"], "detail": t["detail"], "bus": t["bus"], "events": t.get("events", []), "builtin": t["builtin"], "kind": group(t),
-                     "kinds": t["kinds"], "allowed": k in c["allowed"], "works": works, "why": why})
+                     "kinds": t["kinds"], "allowed": k in c["allowed"], "works": works, "why": why,
+                     "last": k in lone, "counts": counts(t)})
     # allowed devices that aren't plugged in now, so you can forget them
     for k, a in sorted(c["allowed"].items()):
         if k not in things:
             devs.append({"id": k, "name": a.get("name", k), "detail": "", "bus": a.get("bus", ""), "events": [], "builtin": False, "kind": a.get("kind", "keyboard"),
-                         "kinds": [], "allowed": True, "works": False, "why": "away" if k not in c["off"] else "off"})
+                         "kinds": [], "allowed": True, "works": False, "why": "away" if k not in c["off"] else "off",
+                         "last": False, "counts": True})
     print(json.dumps({"block": c["block"], "builtin": c["builtin"], "open": "nullos.input=open" in read(CMDLINE).split(),
                       "devices": devs}))
 
 
-def working_keyboards(things, c):
-    return [k for k, (w, _) in decide(things, c).items() if w and group(things[k]) == "keyboard"]
+def in_vm():
+    dmi = (read(SYS + "/class/dmi/id/sys_vendor") + " " + read(SYS + "/class/dmi/id/product_name")).lower()
+    return any(v in dmi for v in ("virtualbox", "innotek", "qemu", "vmware", "kvm", "xen", "parallels", "bochs", "microsoft corporation virtual"))
+
+
+def counts(t):
+    """Whether a device counts as something you can really use. In a virtual machine the
+    PS/2 mouse gets no movement from the host (VirtualBox moves the USB tablet), so it doesn't."""
+    return not (t["builtin"] and group(t) == "pointer" and in_vm() and "ps/2" in t["detail"].lower())
+
+
+def working(things, c, g):
+    """Devices of one kind (keyboard or pointer) that would work under rules c."""
+    return [k for k, (w, _) in decide(things, c).items() if w and group(things[k]) == g and counts(things[k])]
+
+
+def guard_last(things, before, after, k):
+    """Refuse a change that leaves no working keyboard, or no working mouse or touchpad."""
+    if k not in things:
+        return
+    g = group(things[k])
+    if not working(things, after, g) and working(things, before, g):
+        die("that's your only working " + ("keyboard" if g == "keyboard" else "mouse or touchpad")
+            + "; plug in or add another one first")
 
 
 def need_root():
@@ -427,8 +458,7 @@ def main(argv):
         elif cmd == "forget":
             c["allowed"].pop(k, None)
             c["off"] = [o for o in c["off"] if o != k]
-            if k in things and group(things[k]) == "keyboard" and not working_keyboards(things, c) and working_keyboards(things, load_conf()):
-                die("that's your only working keyboard; plug in or allow another one first")
+            guard_last(things, load_conf(), c, k)
         elif cmd == "on":
             if k not in c["allowed"]:
                 die("allow the device first")
@@ -438,10 +468,12 @@ def main(argv):
                 die("allow the device first")
             if k not in c["off"]:
                 c["off"].append(k)
-            if k in things and group(things[k]) == "keyboard" and not working_keyboards(things, c):
-                die("that's your only working keyboard; you'd have no way to type")
+            guard_last(things, load_conf(), c, k)
     elif cmd == "builtin" and len(args) == 2 and args[0] in ("keyboard", "pointer") and args[1] in ("always", "fallback"):
         c["builtin"][args[0]] = args[1]
+        for k, t in things.items():
+            if t["builtin"] and group(t) == args[0]:
+                guard_last(things, load_conf(), c, k)
     elif cmd == "block" and len(args) == 1 and args[0] in ("on", "off"):
         c["block"] = args[0] == "on"
         if c["block"]:      # what is plugged in now is yours
