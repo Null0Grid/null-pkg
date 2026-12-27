@@ -16,6 +16,7 @@ QQC2.ApplicationWindow {
 
     readonly property var pages: [
         { id: "network",    name: "Wi-Fi & Network", icon: "network-wireless",               file: "NetworkPage.qml" },
+        { id: "signals",    name: "Bluetooth & Signals", icon: "network-bluetooth",          file: "SignalsPage.qml" },
         { id: "display",    name: "Display",         icon: "preferences-desktop-display",    file: "DisplayPage.qml" },
         { id: "sound",      name: "Sound",           icon: "audio-volume-high",              file: "SoundPage.qml" },
         { sep: true },

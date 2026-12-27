@@ -11,6 +11,7 @@
     <file>qml/Row2.qml</file>
     <file>qml/Section.qml</file>
     <file>qml/SettingsPage.qml</file>
+    <file>qml/SignalsPage.qml</file>
     <file>qml/SoundPage.qml</file>
     <file>qml/TaskbarPage.qml</file>
     <file>qml/Terse.js</file>

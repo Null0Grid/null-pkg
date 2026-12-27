@@ -6,6 +6,9 @@
 #include <QCommandLineParser>
 #include <QDBusArgument>
 #include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QDBusVariant>
+#include <QHash>
 #include <QDBusInterface>
 #include <QDBusMetaType>
 #include <QDBusObjectPath>
@@ -21,8 +24,27 @@
 #include <QStandardPaths>
 #include <QUrl>
 
-using NMSettings = QMap<QString, QVariantMap>;   // NetworkManager's a{sa{sv}}
+using NMSettings = QMap<QString, QVariantMap>;   // NetworkManager's a{sa{sv}}; also one object's interfaces
+using ManagedObjects = QMap<QDBusObjectPath, NMSettings>;   // org.freedesktop.DBus.ObjectManager's a{oa{sa{sv}}}
 Q_DECLARE_METATYPE(NMSettings)
+Q_DECLARE_METATYPE(ManagedObjects)
+
+// Bluetooth SIG company IDs that devices announce in their adverts (the common ones)
+static QString companyName(quint16 id)
+{
+    static const QHash<quint16, QString> names = {
+        {0x0006, QStringLiteral("Microsoft")}, {0x004C, QStringLiteral("Apple")}, {0x0075, QStringLiteral("Samsung")},
+        {0x00E0, QStringLiteral("Google")}, {0x012D, QStringLiteral("Sony")}, {0x009E, QStringLiteral("Bose")},
+        {0x0057, QStringLiteral("Harman")}, {0x0087, QStringLiteral("Garmin")}, {0x0157, QStringLiteral("Huami")},
+        {0x038F, QStringLiteral("Xiaomi")}, {0x0059, QStringLiteral("Nordic Semiconductor")}, {0x000F, QStringLiteral("Broadcom")},
+        {0x000A, QStringLiteral("Qualcomm")}, {0x0002, QStringLiteral("Intel")}, {0x01DA, QStringLiteral("Logitech")},
+        {0x00D2, QStringLiteral("Dialog Semiconductor")}, {0x0310, QStringLiteral("SGL Italia")}, {0x02E5, QStringLiteral("Espressif")},
+        {0x0171, QStringLiteral("Amazon")}, {0x0499, QStringLiteral("Ruuvi")}, {0x0822, QStringLiteral("Tile")},
+        {0x00C4, QStringLiteral("LG")}, {0x0046, QStringLiteral("MediaTek")}, {0x0131, QStringLiteral("Cypress")},
+        {0x1915, QStringLiteral("Nothing")}, {0x027D, QStringLiteral("Huawei")}, {0x0397, QStringLiteral("Meta")},
+        {0x05A7, QStringLiteral("Sonos")}, {0x0078, QStringLiteral("Nike")}, {0x00D7, QStringLiteral("Qualcomm")}};
+    return names.value(id);
+}
 
 class Backend : public QObject
 {
@@ -129,6 +151,113 @@ public:
         });
     }
 
+    // ---- Signals page: the maker behind a MAC address, from hwdata's IEEE list
+    Q_INVOKABLE QString vendor(const QString &mac)
+    {
+        if (m_oui.isEmpty()) {
+            QFile f(QStringLiteral("/usr/share/hwdata/oui.txt"));
+            if (f.open(QIODevice::ReadOnly)) {
+                while (!f.atEnd()) {   // lines like "00-1A-2B   (hex)\t\tSome Company Inc."
+                    const QString l = QString::fromUtf8(f.readLine());
+                    if (l.size() > 18 && l.at(2) == QLatin1Char('-') && l.contains(QStringLiteral("(hex)")))
+                        m_oui.insert(l.left(8).remove(QLatin1Char('-')).toUpper(), l.section(QStringLiteral("(hex)"), 1).trimmed());
+                }
+            }
+            if (m_oui.isEmpty()) m_oui.insert(QStringLiteral("-"), QString());   // don't try again
+        }
+        const QString key = QString(mac).remove(QLatin1Char(':')).remove(QLatin1Char('-')).left(6).toUpper();
+        return m_oui.value(key);
+    }
+
+    // ---- Bluetooth, through BlueZ on the system bus
+    Q_INVOKABLE QVariantMap btAdapter()
+    {
+        QVariantMap out{{QStringLiteral("present"), false}};
+        const ManagedObjects objs = btObjects();
+        for (auto it = objs.cbegin(); it != objs.cend(); ++it) {
+            const QVariantMap a = it.value().value(QStringLiteral("org.bluez.Adapter1"));
+            if (a.isEmpty()) continue;
+            m_adapter = it.key().path();
+            out = {{QStringLiteral("present"), true}, {QStringLiteral("path"), m_adapter},
+                   {QStringLiteral("name"), a.value(QStringLiteral("Alias"))}, {QStringLiteral("address"), a.value(QStringLiteral("Address"))},
+                   {QStringLiteral("powered"), a.value(QStringLiteral("Powered"))}, {QStringLiteral("discovering"), a.value(QStringLiteral("Discovering"))}};
+            break;
+        }
+        out[QStringLiteral("service")] = QDBusConnection::systemBus().interface()->isServiceRegistered(QStringLiteral("org.bluez")).value();
+        return out;
+    }
+    Q_INVOKABLE QVariantList btDevices()
+    {
+        QVariantList out;
+        const ManagedObjects objs = btObjects();
+        for (auto it = objs.cbegin(); it != objs.cend(); ++it) {
+            const QVariantMap d = it.value().value(QStringLiteral("org.bluez.Device1"));
+            if (d.isEmpty()) continue;
+            const QString addr = d.value(QStringLiteral("Address")).toString();
+            const QString addrType = d.value(QStringLiteral("AddressType")).toString();   // public or random
+            QString maker;
+            if (d.contains(QStringLiteral("ManufacturerData"))) {
+                const QDBusArgument arg = d.value(QStringLiteral("ManufacturerData")).value<QDBusArgument>();
+                arg.beginMap();
+                while (!arg.atEnd() && maker.isEmpty()) {
+                    quint16 id; QDBusVariant v;
+                    arg.beginMapEntry(); arg >> id >> v; arg.endMapEntry();
+                    maker = companyName(id);
+                    if (maker.isEmpty()) maker = QStringLiteral("company 0x%1").arg(id, 4, 16, QLatin1Char('0'));
+                }
+                arg.endMap();
+            }
+            if (maker.isEmpty() && addrType == QStringLiteral("public")) maker = vendor(addr);
+            QVariantMap m{{QStringLiteral("path"), it.key().path()}, {QStringLiteral("address"), addr},
+                          {QStringLiteral("addressType"), addrType},
+                          {QStringLiteral("name"), d.value(QStringLiteral("Name"), QString())},
+                          {QStringLiteral("alias"), d.value(QStringLiteral("Alias"))},
+                          {QStringLiteral("icon"), d.value(QStringLiteral("Icon"), QStringLiteral("bluetooth"))},
+                          // Class only comes from classic (BR/EDR) devices; LE-only ones have none
+                          {QStringLiteral("classic"), d.contains(QStringLiteral("Class"))},
+                          {QStringLiteral("paired"), d.value(QStringLiteral("Paired"))},
+                          {QStringLiteral("connected"), d.value(QStringLiteral("Connected"))},
+                          {QStringLiteral("trusted"), d.value(QStringLiteral("Trusted"))},
+                          {QStringLiteral("maker"), maker}};
+            if (d.contains(QStringLiteral("RSSI"))) m[QStringLiteral("rssi")] = d.value(QStringLiteral("RSSI")).toInt();
+            if (d.contains(QStringLiteral("TxPower"))) m[QStringLiteral("txPower")] = d.value(QStringLiteral("TxPower")).toInt();
+            out << m;
+        }
+        return out;
+    }
+    Q_INVOKABLE void btPower(bool on)
+    {
+        if (m_adapter.isEmpty()) return;
+        QDBusInterface props(QStringLiteral("org.bluez"), m_adapter, QStringLiteral("org.freedesktop.DBus.Properties"), QDBusConnection::systemBus());
+        btCall(props.asyncCall(QStringLiteral("Set"), QStringLiteral("org.bluez.Adapter1"), QStringLiteral("Powered"), QVariant::fromValue(QDBusVariant(on))));
+    }
+    Q_INVOKABLE void btScan(bool on)
+    {
+        if (m_adapter.isEmpty()) return;
+        QDBusInterface a(QStringLiteral("org.bluez"), m_adapter, QStringLiteral("org.bluez.Adapter1"), QDBusConnection::systemBus());
+        btCall(a.asyncCall(on ? QStringLiteral("StartDiscovery") : QStringLiteral("StopDiscovery")), true);
+    }
+    // pair / connect / disconnect a device, or forget (remove) it; KDE's Bluetooth service
+    // shows the PIN or confirmation prompt when a device asks for one
+    Q_INVOKABLE void btDevice(const QString &path, const QString &what)
+    {
+        if (what == QStringLiteral("forget")) {
+            QDBusInterface a(QStringLiteral("org.bluez"), m_adapter, QStringLiteral("org.bluez.Adapter1"), QDBusConnection::systemBus());
+            btCall(a.asyncCall(QStringLiteral("RemoveDevice"), QVariant::fromValue(QDBusObjectPath(path))));
+            return;
+        }
+        QDBusInterface d(QStringLiteral("org.bluez"), path, QStringLiteral("org.bluez.Device1"), QDBusConnection::systemBus());
+        if (what == QStringLiteral("pair")) {
+            d.setTimeout(60000);
+            QDBusInterface props(QStringLiteral("org.bluez"), path, QStringLiteral("org.freedesktop.DBus.Properties"), QDBusConnection::systemBus());
+            props.call(QStringLiteral("Set"), QStringLiteral("org.bluez.Device1"), QStringLiteral("Trusted"), QVariant::fromValue(QDBusVariant(true)));
+            btCall(d.asyncCall(QStringLiteral("Pair")));
+        } else {
+            d.setTimeout(30000);
+            btCall(d.asyncCall(what == QStringLiteral("connect") ? QStringLiteral("Connect") : QStringLiteral("Disconnect")));
+        }
+    }
+
 Q_SIGNALS:
     void changed();
     void done(const QString &tag, int code, const QString &output);
@@ -162,7 +291,28 @@ private:
         p->start(cmd, args);
     }
 
-    QString m_mode, m_edge, m_style, m_hiding, m_error;
+    ManagedObjects btObjects()
+    {
+        QDBusInterface om(QStringLiteral("org.bluez"), QStringLiteral("/"), QStringLiteral("org.freedesktop.DBus.ObjectManager"), QDBusConnection::systemBus());
+        QDBusReply<ManagedObjects> r = om.call(QStringLiteral("GetManagedObjects"));
+        return r.isValid() ? r.value() : ManagedObjects();
+    }
+    // ends with done("bt", 0 or 1, message); a scan that is already running (or stopped) isn't an error
+    void btCall(const QDBusPendingCall &call, bool quietIfInProgress = false)
+    {
+        auto *w = new QDBusPendingCallWatcher(call, this);
+        connect(w, &QDBusPendingCallWatcher::finished, this, [this, w, quietIfInProgress] {
+            QDBusPendingReply<> r = *w;
+            bool err = r.isError();
+            if (err && quietIfInProgress && (r.error().name().endsWith(QStringLiteral("InProgress")) || r.error().name().endsWith(QStringLiteral("Failed"))))
+                err = false;
+            Q_EMIT done(QStringLiteral("bt"), err ? 1 : 0, err ? r.error().message() : QString());
+            w->deleteLater();
+        });
+    }
+
+    QString m_mode, m_edge, m_style, m_hiding, m_error, m_adapter;
+    QHash<QString, QString> m_oui;
     bool m_busy = false;
 };
 
@@ -174,10 +324,11 @@ int main(int argc, char *argv[])
     app.setDesktopFileName(QStringLiteral("nullos-settings"));
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("preferences-system")));
     qDBusRegisterMetaType<NMSettings>();
+    qDBusRegisterMetaType<ManagedObjects>();
 
     QCommandLineParser cli;
     cli.addHelpOption();
-    cli.addOption({QStringLiteral("page"), QStringLiteral("Open this page: network, display, sound, appearance, taskbar, apps, users, about"),
+    cli.addOption({QStringLiteral("page"), QStringLiteral("Open this page: network, signals, display, sound, appearance, taskbar, apps, users, about"),
                    QStringLiteral("name")});
     cli.process(app);
 
