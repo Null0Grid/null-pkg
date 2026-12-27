@@ -59,6 +59,7 @@ class Backend : public QObject
     Q_PROPERTY(QString barEdge MEMBER m_edge NOTIFY changed)
     Q_PROPERTY(QString barStyle MEMBER m_style NOTIFY changed)
     Q_PROPERTY(QString barHiding MEMBER m_hiding NOTIFY changed)
+    Q_PROPERTY(QString barStart MEMBER m_start NOTIFY changed)
     Q_PROPERTY(bool busy MEMBER m_busy NOTIFY changed)
     Q_PROPERTY(QString error MEMBER m_error NOTIFY changed)
     Q_PROPERTY(QString userName READ userName CONSTANT)
@@ -94,6 +95,7 @@ public:
         m_edge = bar.value(0, QStringLiteral("bottom"));
         m_style = bar.value(1, QStringLiteral("float"));
         m_hiding = bar.value(2, QStringLiteral("dodge"));
+        m_start = bar.value(3, QStringLiteral("kickoff"));
         Q_EMIT changed();
     }
 
@@ -104,6 +106,7 @@ public:
         if (edge != m_edge || style != m_style) look(QStringLiteral("null-bar"), {QStringLiteral("place"), edge, style});
     }
     Q_INVOKABLE void setBarHiding(const QString &h) { if (h != m_hiding) look(QStringLiteral("null-bar"), {h}); }
+    Q_INVOKABLE void setBarStart(const QString &s) { if (s != m_start) look(QStringLiteral("null-bar"), {QStringLiteral("start"), s}); }
     Q_INVOKABLE void clearError() { m_error.clear(); Q_EMIT changed(); }
 
     // ---- tools for the pages
@@ -543,7 +546,7 @@ private:
         });
     }
 
-    QString m_mode, m_edge, m_style, m_hiding, m_error, m_adapter;
+    QString m_mode, m_edge, m_style, m_hiding, m_start, m_error, m_adapter;
     QHash<QString, QString> m_oui;
     bool m_busy = false;
 };

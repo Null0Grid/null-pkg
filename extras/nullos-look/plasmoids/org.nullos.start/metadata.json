@@ -1,0 +1,15 @@
+{
+    "KPlugin": {
+        "Authors": [{ "Name": "Null Labs" }],
+        "Category": "Application Launchers",
+        "Description": "The nullos start menu: Terminal, Grid, Rail or HUD",
+        "Icon": "nullos-start",
+        "Id": "org.nullos.start",
+        "License": "GPL-3.0-only",
+        "Name": "Null Start",
+        "Version": "1.0"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": ["org.kde.plasma.launchermenu"]
+}

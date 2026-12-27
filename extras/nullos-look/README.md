@@ -23,6 +23,25 @@ the NullLine icon theme and the wallpaper. `gen.py` regenerates the color files.
 pinned Konsole / Null File / Spectacle, cpu / ram / temp readouts, the system tray (network,
 volume, brightness, battery) and the clock (`HH:MM` over `dd / MM`). It floats and fits its
 content. `null-bar place bottom|left|right [float|full]` moves it (see nullos Settings below).
+
+### The start menu (`plasmoids/org.nullos.start`)
+
+Settings > Taskbar > Start menu, or `null-bar start terminal|grid|rail|hud|kickoff`:
+
+| Look | What it is |
+|---|---|
+| Terminal | a prompt (`admin@nullos $`), pinned apps as key caps (Alt + the letter), recent files as lines, power as words |
+| Grid | a search bar, pinned apps as tiles, All apps, recent files, you and a power button |
+| Rail | a slim rail (all apps, pinned, recent files, your files, you, power) beside an A–Z list |
+| HUD | covers the screen: pinned apps on a ring around the Null mark, search in the middle, power at the top of the ring (lock, sleep, restart, shut down), every app a click away |
+| KDE menu | Plasma's own Kickoff, as before (the default) |
+
+Null Start is one widget with four looks: switching between them changes it at once;
+switching to or from Kickoff rebuilds the bar. Apps, search, recent files and pinned apps come
+from Plasma's own Kicker models (the ones Kickoff uses), power from Plasma's session
+management, and the Meta key opens it (`X-Plasma-Provides: org.kde.plasma.launchermenu`).
+Right-click an app to pin or unpin it; pinned apps are its own list (first run: Null File,
+Konsole, Settings and a few more if installed).
 The start and Task View icons take their colors from the current mode.
 
 ## System Settings (Quick Settings)
@@ -122,6 +141,25 @@ Every change applies at once. `install.sh` builds it with cmake. `null list --js
 Apps page its data.
 
 `null-bar place bottom|left|right [float|full]` moves it (see nullos Settings below).
+
+### The start menu (`plasmoids/org.nullos.start`)
+
+Settings > Taskbar > Start menu, or `null-bar start terminal|grid|rail|hud|kickoff`:
+
+| Look | What it is |
+|---|---|
+| Terminal | a prompt (`admin@nullos $`), pinned apps as key caps (Alt + the letter), recent files as lines, power as words |
+| Grid | a search bar, pinned apps as tiles, All apps, recent files, you and a power button |
+| Rail | a slim rail (all apps, pinned, recent files, your files, you, power) beside an A–Z list |
+| HUD | covers the screen: pinned apps on a ring around the Null mark, search in the middle, power at the top of the ring (lock, sleep, restart, shut down), every app a click away |
+| KDE menu | Plasma's own Kickoff, as before (the default) |
+
+Null Start is one widget with four looks: switching between them changes it at once;
+switching to or from Kickoff rebuilds the bar. Apps, search, recent files and pinned apps come
+from Plasma's own Kicker models (the ones Kickoff uses), power from Plasma's session
+management, and the Meta key opens it (`X-Plasma-Provides: org.kde.plasma.launchermenu`).
+Right-click an app to pin or unpin it; pinned apps are its own list (first run: Null File,
+Konsole, Settings and a few more if installed).
 The start and Task View icons take their colors from the current mode.
 
 ## System Settings (Quick Settings)

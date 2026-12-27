@@ -1,4 +1,4 @@
-// Taskbar: which wall, floating or full, and how it hides (null-bar).
+// Taskbar: the start menu, which wall, floating or full, and how it hides (null-bar).
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
@@ -7,7 +7,43 @@ import org.kde.kirigami as Kirigami
 SettingsPage {
     title: "Taskbar"
     message: nullos.error
-    note: nullos.busy ? "Moving the bar…" : "Moving the bar rebuilds it and restarts the desktop for a moment."
+    note: nullos.busy ? "Changing the bar…" : "Moving the bar, or switching to or from KDE's menu, rebuilds it and restarts the desktop for a moment."
+    Section {
+        title: "Start menu"
+        GridLayout {
+            columns: 3
+            columnSpacing: Kirigami.Units.largeSpacing
+            rowSpacing: Kirigami.Units.largeSpacing
+            Layout.fillWidth: true
+            Repeater {
+                model: [ { id: "terminal", name: "Terminal", blurb: "A prompt to type into; Alt + a letter opens a pinned app" },
+                         { id: "grid",     name: "Grid",     blurb: "Pinned apps as tiles, recent files, power at the bottom" },
+                         { id: "rail",     name: "Rail",     blurb: "A slim rail beside every app, A to Z" },
+                         { id: "hud",      name: "HUD",      blurb: "Covers the screen: apps on a ring, power at the top" },
+                         { id: "kickoff",  name: "KDE menu", blurb: "Plasma's own start menu (Kickoff), as before" } ]
+                delegate: Choice {
+                    required property var modelData
+                    name: modelData.name
+                    blurb: modelData.blurb
+                    current: nullos.barStart === modelData.id
+                    onClicked: nullos.setBarStart(modelData.id)
+                    Image {
+                        anchors.fill: parent
+                        source: "file:///usr/share/nullos/start-previews/" + modelData.id + ".png"
+                        fillMode: Image.PreserveAspectCrop
+                        smooth: true
+                        asynchronous: true
+                    }
+                }
+            }
+        }
+        QQC2.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            opacity: 0.7
+            text: "In every nullos look, right-click an app to pin it or unpin it. The Meta key opens the start menu."
+        }
+    }
     Section {
         title: "Wall"
         RowLayout {

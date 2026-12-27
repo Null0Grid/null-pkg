@@ -1,7 +1,8 @@
 // The nullos floating bar, laid out like the desktop mockup:
 // Null start, Task View | Terminal, Null File, All apps, Screenshot | cpu/ram/temps 2x2 |
 // network, vol/bri/bat stacked, tray | clock.  EDGE (bottom, left or right), STYLE (float or
-// full) and HIDING are put in front of this script by null-bar.
+// full), HIDING and START (kickoff, terminal, grid, rail or hud) are put in front of this
+// script by null-bar.
 panels().forEach(function (p) { p.remove(); });
 
 var bar = new Panel;
@@ -24,7 +25,9 @@ function sep() { add("org.kde.plasma.marginsseparator", {}); }
 
 // a full bar keeps its icons in the middle of the wall: a stretching spacer at each end
 if (STYLE == "full") add("org.kde.plasma.panelspacer", {});
-add("org.kde.plasma.kickoff", { General: { icon: "nullos-start" } });
+// the start menu: KDE's own (Kickoff), or Null Start in one of its looks (null-bar start)
+if (typeof START == "undefined" || START == "kickoff") add("org.kde.plasma.kickoff", { General: { icon: "nullos-start" } });
+else add("org.nullos.start", { General: { icon: "nullos-start", style: START } });
 add("org.kde.plasma.icon", { General: { url: "file:///usr/share/applications/nullos-taskview.desktop" } });
 sep();
 add("org.kde.plasma.icontasks", { General: {

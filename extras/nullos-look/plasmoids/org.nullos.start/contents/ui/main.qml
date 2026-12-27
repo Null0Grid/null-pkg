@@ -1,0 +1,184 @@
+/*
+    Null Start: the nullos start menu, in one of four looks (Plasmoid.configuration.style):
+    terminal, grid and rail open from the bar; hud covers the screen. Settings > Taskbar picks
+    it (null-bar start <style>); KDE's own menu (Kickoff) is the fifth choice there.
+    Apps, search, recent files and pinned apps come from Plasma's own Kicker models, the same
+    ones Kickoff uses; power goes through Plasma's session management.
+    SPDX-License-Identifier: GPL-3.0-only
+*/
+import QtQuick
+import QtQuick.Layouts
+import QtCore
+import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.private.kicker as Kicker
+import org.kde.plasma.private.sessions as Sessions
+import org.kde.coreaddons as KCoreAddons
+import org.kde.kirigami as Kirigami
+
+PlasmoidItem {
+    id: start
+
+    readonly property string style: ["terminal", "grid", "rail", "hud"].includes(Plasmoid.configuration.style) ? Plasmoid.configuration.style : "grid"
+    readonly property bool isHud: style === "hud"
+
+    // the nullos look, from the mode's color scheme
+    readonly property bool dark: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
+    readonly property bool mono: !dark && Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.highlightColor) === Kirigami.ColorUtils.Dark
+                                 && Kirigami.Theme.highlightColor.hslSaturation < 0.1
+    readonly property color bg: dark ? "#0c0e16" : "#ffffff"
+    readonly property color panel: dark ? "#11141e" : (mono ? "#ffffff" : "#eef6fc")
+    readonly property color ink: dark ? "#e8ecf5" : (mono ? "#000000" : "#1d2b3a")
+    readonly property color quiet: dark ? "#8b92a8" : (mono ? "#000000" : "#4a5f73")
+    readonly property color accent: dark ? "#00e5ff" : (mono ? "#000000" : "#1f6fa8")
+    readonly property color accentInk: dark ? "#0a0a0f" : "#ffffff"
+    readonly property color pink: dark ? "#ff2e88" : (mono ? "#000000" : "#b3265e")
+    readonly property color line: dark ? Qt.rgba(1, 1, 1, 0.12) : (mono ? "#000000" : Qt.rgba(0.11, 0.17, 0.23, 0.15))
+    readonly property string monoFont: "Null Mono"
+    readonly property string sansFont: "Space Grotesk"
+
+    // what the looks share
+    property string query: ""
+    readonly property bool searching: query.trim() !== ""
+    readonly property var apps: appsReady ? rootModel.modelForRow(0) : null
+    property bool appsReady: false
+    readonly property var results: runnerModel.count > 0 ? runnerModel.modelForRow(0) : null
+    readonly property var favorites: rootModel.favoritesModel
+    readonly property string home: StandardPaths.writableLocation(StandardPaths.HomeLocation)
+
+    function launch(model, row) {
+        if (model && row >= 0) model.trigger(row, "", null);
+        close();
+    }
+    function close() {
+        query = "";
+        if (isHud && hudWindow) hudWindow.visible = false;
+        else start.expanded = false;
+    }
+    function togglePin(favoriteId) {
+        if (!favoriteId) return;
+        if (favorites.isFavorite(favoriteId)) favorites.removeFavorite(favoriteId);
+        else favorites.addFavorite(favoriteId, -1);
+    }
+    function power(what) {
+        close();
+        switch (what) {
+        case "lock": session.lock(); break;
+        case "sleep": session.suspend(); break;
+        case "logout": session.requestLogout(); break;
+        case "restart": session.requestReboot(); break;
+        case "shutdown": session.requestShutdown(); break;
+        }
+    }
+    function openHome() { Qt.openUrlExternally("file://" + home); close(); }
+
+    Kicker.RootModel {
+        id: rootModel
+        autoPopulate: false
+        appletInterface: start
+        appNameFormat: 0
+        flat: true
+        sorted: true
+        showSeparators: false
+        showTopLevelItems: true
+        showAllApps: true
+        showAllAppsCategorized: false
+        showRecentApps: false
+        showRecentDocs: false
+        showPowerSession: false
+        showFavoritesPlaceholder: false
+        Component.onCompleted: {
+            favoritesModel.initForClient("org.nullos.start.favorites")
+            if (!Plasmoid.configuration.favoritesPortedToKAstats) {
+                // first run: the nullos apps, then the usual ones (missing ones are skipped)
+                if (favoritesModel.count < 1)
+                    favoritesModel.portOldFavorites(["applications:null-file-phosphor.desktop", "applications:org.kde.konsole.desktop",
+                        "applications:nullos-settings.desktop", "applications:md.obsidian.Obsidian.desktop",
+                        "applications:code.desktop", "applications:nvim.desktop", "applications:discord.desktop",
+                        "applications:steam.desktop", "applications:org.kde.spectacle.desktop"]);
+                Plasmoid.configuration.favoritesPortedToKAstats = true;
+            }
+            refresh();
+            start.appsReady = true;
+        }
+    }
+    Kicker.RunnerModel {
+        id: runnerModel
+        appletInterface: start
+        mergeResults: true
+        favoritesModel: rootModel.favoritesModel
+        query: start.query
+        runners: ["krunner_services", "krunner_systemsettings", "krunner_sessions", "krunner_powerdevil",
+                  "baloosearch", "locations", "calculator", "unitconverter"]
+    }
+    Kicker.RecentUsageModel {
+        id: recentDocs
+        favoritesModel: rootModel.favoritesModel
+        shownItems: Kicker.RecentUsageModel.OnlyDocs
+    }
+    readonly property alias recent: recentDocs
+    Sessions.SessionManagement { id: session }
+    readonly property alias session: session
+    KCoreAddons.KUser { id: me }
+    readonly property alias user: me
+
+    Plasmoid.icon: Plasmoid.configuration.icon || "nullos-start"
+    toolTipMainText: "Start"
+    toolTipSubText: "Apps, search and power"
+
+    // the Null mark in the bar
+    compactRepresentation: MouseArea {
+        id: button
+        property bool wasExpanded
+        Layout.minimumWidth: Kirigami.Units.iconSizes.medium
+        Layout.minimumHeight: Kirigami.Units.iconSizes.medium
+        hoverEnabled: true
+        onPressed: wasExpanded = start.expanded
+        onClicked: {
+            if (start.isHud) start.toggleHud(button);
+            else start.expanded = !wasExpanded;
+        }
+        Kirigami.Icon {
+            anchors.fill: parent
+            source: Plasmoid.icon
+            active: button.containsMouse
+        }
+    }
+
+    // the HUD: a window over the whole screen, like Plasma's own dashboard
+    property var hudWindow: null
+    Component { id: hudComponent; HudWindow { k: start } }
+    function toggleHud(visualParent) {
+        if (!hudWindow) hudWindow = hudComponent.createObject(start, { visualParent: visualParent });
+        query = "";
+        hudWindow.toggle();
+    }
+    Connections {
+        target: Plasmoid
+        enabled: start.isHud
+        function onActivated() { start.toggleHud(start.compactRepresentationItem) }
+    }
+
+    fullRepresentation: Item {
+        Layout.preferredWidth: menu.item ? menu.item.implicitWidth : 560
+        Layout.preferredHeight: menu.item ? menu.item.implicitHeight : 600
+        Layout.minimumWidth: Layout.preferredWidth
+        Layout.minimumHeight: Layout.preferredHeight
+        Layout.maximumWidth: Layout.preferredWidth
+        Layout.maximumHeight: Layout.preferredHeight
+        Loader {
+            id: menu
+            anchors.fill: parent
+            active: !start.isHud
+            sourceComponent: start.style === "terminal" ? terminalMenu : start.style === "rail" ? railMenu : gridMenu
+        }
+        Component { id: terminalMenu; TerminalMenu { k: start } }
+        Component { id: gridMenu; GridMenu { k: start } }
+        Component { id: railMenu; RailMenu { k: start } }
+    }
+    onExpandedChanged: if (!expanded) query = ""
+
+    Component.onCompleted: {
+        if (Plasmoid.hasOwnProperty("activationTogglesExpanded")) Plasmoid.activationTogglesExpanded = Qt.binding(() => !start.isHud);
+    }
+}

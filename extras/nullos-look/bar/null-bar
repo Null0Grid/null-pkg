@@ -6,7 +6,11 @@
 #                                        or full length (icons still in the middle)
 #   null-bar dodge | autohide | always   hiding: slide away when a window covers it (default),
 #                                        whenever the pointer leaves it, or never
-#   null-bar status                      print wall, style and hiding, e.g. "bottom float dodge"
+#   null-bar start kickoff|terminal|grid|rail|hud
+#                                        the start menu: KDE's own, or Null Start in one of its
+#                                        four looks (between those four it changes at once)
+#   null-bar status                      print wall, style, hiding and start menu,
+#                                        e.g. "bottom float dodge kickoff"
 # Run it as yourself inside Plasma (or over SSH with the session's environment).
 set -e
 [ "$(id -u)" -eq 0 ] && { echo "null-bar: run it as your own user, not with sudo" >&2; exit 1; }
@@ -46,16 +50,17 @@ hide_tray_items() {
   [ -n "$heads" ] && echo "tray: $(echo "$HIDE" | tr ',' '\n' | wc -l) items moved to the overflow" || echo "tray not found in $CFG"
 }
 
-# where the bar is: "wall style hiding", e.g. "bottom float dodge"
+# where the bar is: "wall style hiding start", e.g. "bottom float dodge kickoff"
 STATE="${XDG_CONFIG_HOME:-$HOME/.config}/nullos-bar"
-EDGE=bottom STYLE=float HIDE_MODE=dodge
-[ -f "$STATE" ] && read -r EDGE STYLE HIDE_MODE < "$STATE"
-save() { mkdir -p "$(dirname "$STATE")"; echo "$EDGE $STYLE $HIDE_MODE" > "$STATE"; }
+EDGE=bottom STYLE=float HIDE_MODE=dodge START=kickoff
+[ -f "$STATE" ] && read -r EDGE STYLE HIDE_MODE START < "$STATE"
+[ -n "$START" ] || START=kickoff
+save() { mkdir -p "$(dirname "$STATE")"; echo "$EDGE $STYLE $HIDE_MODE $START" > "$STATE"; }
 plasma_hiding() {
   case "$1" in autohide) echo autohide ;; always) echo none ;; *) echo dodgewindows ;; esac
 }
 build() {   # (re)build the bar on $EDGE in $STYLE, then tidy the tray and the desktop icons
-  run "var EDGE = \"$EDGE\", STYLE = \"$STYLE\", HIDING = \"$(plasma_hiding "$HIDE_MODE")\"; $(cat /usr/share/nullos/nullos-bar.js)"
+  run "var EDGE = \"$EDGE\", STYLE = \"$STYLE\", HIDING = \"$(plasma_hiding "$HIDE_MODE")\", START = \"$START\"; $(cat /usr/share/nullos/nullos-bar.js)"
   save
   sleep 2   # let Plasma create the tray and write it to its config
   hide_tray_items
@@ -77,7 +82,19 @@ case "$1" in
     run "panels().forEach(function (p) { p.hiding = \"$(plasma_hiding "$1")\"; });"
     save
     echo "bar hiding: $1" ;;
+  start)
+    case "$2" in kickoff|terminal|grid|rail|hud) ;; *) echo "null-bar: the start menu is kickoff, terminal, grid, rail or hud" >&2; exit 1 ;; esac
+    if [ "$2" != kickoff ] && [ "$START" != kickoff ]; then
+      # Null Start is already in the bar: just change its look
+      START=$2
+      run "panels().forEach(function (p) { p.widgets(\"org.nullos.start\").forEach(function (w) { w.currentConfigGroup = [\"General\"]; w.writeConfig(\"style\", \"$START\"); w.reloadConfig(); }); });"
+      save
+    else
+      START=$2
+      build
+    fi
+    echo "start menu: $START" ;;
   status)
-    echo "$EDGE $STYLE $HIDE_MODE" ;;
-  *) echo "usage: null-bar setup | null-bar place bottom|left|right [float|full] | null-bar dodge|autohide|always | null-bar status" >&2; exit 1 ;;
+    echo "$EDGE $STYLE $HIDE_MODE $START" ;;
+  *) echo "usage: null-bar setup | null-bar place bottom|left|right [float|full] | null-bar dodge|autohide|always | null-bar start kickoff|terminal|grid|rail|hud | null-bar status" >&2; exit 1 ;;
 esac

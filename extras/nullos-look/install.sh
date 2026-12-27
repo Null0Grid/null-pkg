@@ -93,6 +93,8 @@ done; done
 install -m755 login/null-login /usr/bin/null-login
 install -d /usr/share/nullos/login-previews /usr/share/nullos/loading-previews   # pictures for Settings
 install -m644 login/previews/*.png /usr/share/nullos/login-previews/
+install -d /usr/share/nullos/start-previews    # the start menu choices in Settings > Taskbar
+install -m644 bar/start-previews/*.png /usr/share/nullos/start-previews/
 install -m644 splash/previews/*.png /usr/share/nullos/loading-previews/
 # the login screen (SDDM), with the splashes' pictures so one runs into the other
 if [ -d /usr/share/sddm ]; then
