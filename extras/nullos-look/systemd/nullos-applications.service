@@ -1,0 +1,10 @@
+[Unit]
+Description=Keep ~/Applications in step with installed apps
+
+[Service]
+Type=oneshot
+Environment=FLATPAK_USER_DIR=%h/Applications/.store/flatpak
+ExecStart=/usr/bin/nullos-applications
+
+[Install]
+WantedBy=default.target

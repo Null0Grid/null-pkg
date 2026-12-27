@@ -121,6 +121,16 @@ install -m644 session/90-nullos-kwin.conf /usr/lib/environment.d/
 install -m644 session/nullos-kwin.sh /etc/xdg/plasma-workspace/env/
 # keep null-mode in step with the mode picked in System Settings
 install -m644 systemd/nullos-mode-sync.path systemd/nullos-mode-sync.service /usr/lib/systemd/user/
+# ~/Applications: one folder per app with its real files, like Program Files; Flatpak keeps
+# your apps in ~/Applications/.store/flatpak (sessions, terminals and zsh all get the path)
+install -m755 applications/nullos-applications /usr/bin/nullos-applications
+install -m644 applications/61-nullos-applications.conf /usr/lib/environment.d/
+install -Dm644 applications/nullos-applications.sh /etc/profile.d/nullos-applications.sh
+install -d /etc/zsh
+grep -q nullos-applications /etc/zsh/zshenv 2>/dev/null ||
+  printf '\n# nullos: Flatpak apps live in ~/Applications\n[ -r /etc/profile.d/nullos-applications.sh ] && . /etc/profile.d/nullos-applications.sh\n' >> /etc/zsh/zshenv
+install -m644 systemd/nullos-applications.path systemd/nullos-applications.service /usr/lib/systemd/user/
+systemctl --global enable nullos-applications.path nullos-applications.service >/dev/null 2>&1 || true
 systemctl --global enable nullos-mode-sync.path >/dev/null 2>&1 || true
 echo "installed: Null Dark, Null Color, Null White"
 echo "now run (as yourself, not sudo):  null-mode dark,  null-bar setup  and  null-desktop"

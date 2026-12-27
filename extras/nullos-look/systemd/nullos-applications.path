@@ -1,0 +1,11 @@
+[Unit]
+Description=Keep ~/Applications in step with installed apps
+
+[Path]
+PathChanged=%h/Applications/.store/flatpak/app
+PathChanged=/var/lib/null/apps
+MakeDirectory=yes
+Unit=nullos-applications.service
+
+[Install]
+WantedBy=default.target

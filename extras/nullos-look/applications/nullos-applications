@@ -1,0 +1,66 @@
+#!/bin/sh
+# nullos-applications: keep ~/Applications showing one folder per installed app, with the
+# app's real files, like C:\Program Files on Windows:
+#   ~/Applications/Obsidian/   -> Obsidian's files (its current version, updates follow)
+#   ~/Applications/Neovim/     -> nvim's files
+#   ~/Applications/.store/     hidden: Flatpak's own storage (FLATPAK_USER_DIR)
+# Apps still start from the menu, the taskbar or a shortcut, always in their sandbox
+# (flatpak run / null-sandbox); the folders are for looking at an app's files.
+# Runs at sign-in and whenever an app is installed or removed (nullos-applications.path).
+set -u
+A="$HOME/Applications"
+STORE="$A/.store"
+FP="${FLATPAK_USER_DIR:-$STORE/flatpak}"
+NULLAPPS=/var/lib/null/apps
+mkdir -p "$STORE" "$FP"
+
+# Flathub, for your own installs (no password needed); added once
+if command -v flatpak >/dev/null && ! FLATPAK_USER_DIR="$FP" flatpak remotes --user --columns=name 2>/dev/null | grep -qx flathub; then
+  FLATPAK_USER_DIR="$FP" flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo >/dev/null 2>&1 || true
+fi
+
+# the app's name as the menu shows it, from its .desktop file
+name_of() {   # name_of <desktop file> <fallback>
+  n=""
+  [ -f "$1" ] && n=$(sed -n '/^\[Desktop Entry\]/,/^\[/{s/^Name=//p}' "$1" | head -1)
+  n=${n:-$2}
+  printf '%s' "$n" | tr '/' '-'
+}
+WANT=""            # "name<TAB>target" lines
+add() {            # add <name> <target>
+  name=$1
+  # two apps with the same name: the second gets its source in brackets
+  if printf '%s' "$WANT" | cut -f1 | grep -qxF "$name"; then name="$name ($3)"; fi
+  WANT="$WANT$name	$2
+"
+}
+
+# Flatpak apps installed for you
+for d in "$FP"/app/*/; do
+  [ -d "$d" ] || continue
+  id=$(basename "$d")
+  add "$(name_of "$FP/exports/share/applications/$id.desktop" "${id##*.}")" "$FP/app/$id/current/active/files" flatpak
+done
+# null apps
+for d in "$NULLAPPS"/*/; do
+  [ -d "$d/current" ] || continue
+  id=$(basename "$d")
+  add "$(name_of "/usr/share/applications/$id.desktop" "$id")" "$NULLAPPS/$id/current" null
+done
+
+# make the folders (links to the real files), and drop ours whose app is gone
+printf '%s' "$WANT" | while IFS='	' read -r name target; do
+  [ -n "$name" ] || continue
+  cur=$(readlink "$A/$name" 2>/dev/null || true)
+  if [ "$cur" != "$target" ]; then
+    if [ -e "$A/$name" ] && [ ! -L "$A/$name" ]; then continue; fi   # never replace a real folder of yours
+    ln -sfn "$target" "$A/$name"
+  fi
+done
+for l in "$A"/*; do
+  [ -L "$l" ] || continue
+  t=$(readlink "$l")
+  case "$t" in "$FP"/app/*|"$NULLAPPS"/*) ;; *) continue ;; esac   # only links this script makes
+  printf '%s' "$WANT" | cut -f2 | grep -qxF "$t" || rm -f "$l"
+done
+exit 0

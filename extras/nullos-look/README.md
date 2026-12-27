@@ -149,6 +149,17 @@ reports its startup steps. At the last step the picture becomes the mode's Horiz
 Edit `splash/Splash.qml` or `make-splash.py`, then run `python3 make-splash.py`: it rebuilds
 the pictures from the Horizon wallpapers and copies everything into the three Global Themes.
 
+## ~/Applications
+
+Like Program Files on Windows: one folder per installed app, with the app's real files
+(`~/Applications/Obsidian/`, `~/Applications/Neovim/`). Flatpak keeps your apps in
+`~/Applications/.store/flatpak` (`FLATPAK_USER_DIR`, set for the session by
+`61-nullos-applications.conf` and for shells by `/etc/profile.d/nullos-applications.sh` and
+`/etc/zsh/zshenv`), so installing needs no password. `nullos-applications` adds Flathub for
+you once and keeps the folders in step; the `nullos-applications.path` user unit runs it
+whenever an app comes or goes. Apps still start from the menu, the taskbar or a shortcut,
+in their sandbox. A real folder of yours with the same name is never touched.
+
 ## Status icons in the accent
 
 `make-status-icons.py` (run by install.sh) builds the icon themes Null-Dark, Null-Color and

@@ -23,9 +23,10 @@ install -d "$DESTDIR/usr/lib/environment.d"
 printf '%s\n' 'XDG_DATA_DIRS=${HOME}/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}' > "$DESTDIR/usr/lib/environment.d/60-flatpak.conf"'''
 
 [scripts]
-# The flatpak user the system helper runs as, its folders, and Flathub as a source. The
-# .flatpakrepo comes over HTTPS and carries Flathub's signing key; every app downloaded
-# after that is checked against it. Nothing here runs when installing into another root.
+# The flatpak user the system helper runs as, and its folders. Flathub is added per user
+# by nullos-applications (extras/nullos-look), so apps install into ~/Applications with no
+# password; its .flatpakrepo comes over HTTPS and carries Flathub's signing key, and every
+# app downloaded after that is checked against it. Nothing here runs into another root.
 post_install = '''
 # nullos's systemd has no systemd-sysusers (the LFS book builds it without), so the user is
 # made the way the book makes system users
@@ -33,7 +34,6 @@ if [ -z "${NULL_ROOT:-}" ] || [ "$NULL_ROOT" = / ]; then
   getent group flatpak >/dev/null || groupadd -r flatpak
   getent passwd flatpak >/dev/null || useradd -r -g flatpak -d / -s /usr/sbin/nologin -c "Flatpak system helper" flatpak
   systemd-tmpfiles --create flatpak.conf 2>/dev/null || true
-  flatpak remote-add --if-not-exists --system flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 fi
 '''
 
