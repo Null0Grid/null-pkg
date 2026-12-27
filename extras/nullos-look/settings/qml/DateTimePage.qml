@@ -15,6 +15,12 @@ SettingsPage {
     property var now: new Date()
     property int clock24: 2                // the bar clock's use24hFormat: 0 by region, 2 always 24 h
     property int seconds: 0                // showSeconds: 0 never, 2 always
+    property string offset: ""             // e.g. +0200
+    property var places: []                // city lookup results
+    property bool looking: false
+    property bool offline: false           // the lookup couldn't reach the internet
+    property bool showMap: false
+    property string mapPick: ""            // a zone clicked on the map, waiting for "Use"
 
     function show(key) {
         var r = nullos.read("timedatectl", ["show", "-p", key, "--value"]).trim()
@@ -26,6 +32,7 @@ SettingsPage {
     }
     function refresh() {
         zone = show("Timezone")
+        offset = nullos.read("date", ["+%z"]).trim()
         ntp = show("NTP") === "yes"
         synced = show("NTPSynchronized") === "yes"
         if (zones.length === 0) zones = nullos.read("timedatectl", ["list-timezones"]).split("\n").filter(function (z) { return z.length > 0 })
@@ -37,11 +44,37 @@ SettingsPage {
             "string:panels().forEach(function (p) { p.widgets('org.kde.plasma.digitalclock').forEach(function (w) { w.currentConfigGroup = ['Appearance']; w.writeConfig('" + key + "', " + value + "); }); });"])
     }
 
-    Component.onCompleted: refresh()
+    // Look the city up online (Open-Meteo's free geocoder: only the typed name is sent);
+    // each match comes with its IANA time zone
+    function lookup(city) {
+        if (!city.trim() || looking) return
+        looking = true; places = []
+        nullos.start("geo", "curl", ["-fsS", "--max-time", "8",
+            "https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&format=json&name=" + encodeURIComponent(city.trim())])
+    }
+    function setZone(z) { if (z && z !== zone) nullos.start("time", "timedatectl", ["set-timezone", z]) }
+    function utc(o) { return o ? "UTC" + o.slice(0, 3) + (o.slice(3) === "00" ? "" : ":" + o.slice(3)) : "" }
+
+    Component.onCompleted: {
+        refresh()
+        // no internet: open the map straight away
+        offline = nullos.read("nmcli", ["networking", "connectivity"]).trim() !== "full"
+        showMap = offline
+    }
     Timer { interval: 1000; repeat: true; running: true; onTriggered: pg.now = new Date() }
     Connections {
         target: nullos
         function onDone(tag, code, out) {
+            if (tag === "geo") {
+                pg.looking = false
+                var r = null
+                try { r = JSON.parse(out) } catch (e) {}
+                if (code !== 0 || !r) { pg.offline = true; pg.showMap = true; return }
+                pg.offline = false
+                pg.places = (r.results || []).filter(function (p) { return p.timezone })
+                if (pg.places.length === 0) pg.message = "No place called that. Try the nearest bigger city, or pick on the map."
+                return
+            }
             if (tag !== "time" && tag !== "clock") return
             if (code !== 0 && code !== 126) pg.message = out
             pg.refresh()
@@ -56,19 +89,76 @@ SettingsPage {
 
     Section {
         title: "Time zone"
+        Row2 {
+            label: pg.zone.replace(/_/g, " ")
+            sub: pg.utc(pg.offset)
+            Kirigami.Icon { source: "preferences-system-time"; Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium; Layout.preferredHeight: Layout.preferredWidth }
+        }
+        // ---- by city (online)
         RowLayout {
             Layout.fillWidth: true
-            QQC2.ComboBox {
-                id: tz
+            QQC2.TextField {
+                id: city
                 Layout.fillWidth: true
-                editable: true
-                model: pg.zones
-                currentIndex: pg.zones.indexOf(pg.zone)
-                onAccepted: if (find(editText) >= 0) nullos.start("time", "timedatectl", ["set-timezone", pg.zones[find(editText)]])
-                onActivated: function (i) { nullos.start("time", "timedatectl", ["set-timezone", pg.zones[i]]) }
+                placeholderText: "Your city, e.g. Vilnius or Junction City"
+                onAccepted: pg.lookup(text)
+            }
+            QQC2.Button { text: "Find"; icon.name: "edit-find"; enabled: city.text.trim().length > 1 && !pg.looking; onClicked: pg.lookup(city.text) }
+            QQC2.BusyIndicator { visible: pg.looking; running: visible; Layout.preferredHeight: Kirigami.Units.iconSizes.medium }
+        }
+        Repeater {
+            model: pg.places
+            delegate: Row2 {
+                required property var modelData
+                label: [modelData.name, modelData.admin1, modelData.country].filter(function (t, i, a) { return t && a.indexOf(t) === i }).join(", ")
+                sub: modelData.timezone.replace(/_/g, " ")
+                QQC2.Button {
+                    text: modelData.timezone === pg.zone ? "In use" : "Use this"
+                    enabled: modelData.timezone !== pg.zone
+                    onClicked: { pg.setZone(modelData.timezone); pg.places = []; city.text = "" }
+                }
             }
         }
-        QQC2.Label { text: "Type to search, e.g. America/Chicago or Europe/Vilnius"; opacity: 0.6; font: Kirigami.Theme.smallFont }
+        QQC2.Label {
+            visible: pg.offline
+            Layout.fillWidth: true; wrapMode: Text.WordWrap
+            text: "No internet right now, so the city can't be looked up. Click near where you are on the map instead."
+            color: Kirigami.Theme.neutralTextColor
+        }
+
+        // ---- on the map (works offline)
+        QQC2.Button {
+            flat: true
+            text: pg.showMap ? "Hide the map" : "Pick on a map"
+            icon.name: "globe"
+            onClicked: pg.showMap = !pg.showMap
+        }
+        TimeZoneMap {
+            id: map
+            visible: pg.showMap
+            Layout.fillWidth: true
+            selected: pg.mapPick || pg.zone
+            onPicked: function (z) { pg.mapPick = z }
+        }
+        RowLayout {
+            visible: pg.showMap && pg.mapPick !== "" && pg.mapPick !== pg.zone
+            Layout.fillWidth: true
+            QQC2.Label { text: pg.mapPick.replace(/_/g, " "); font.bold: true; Layout.fillWidth: true }
+            QQC2.Button { text: "Use this time zone"; highlighted: true; onClicked: { pg.setZone(pg.mapPick); pg.mapPick = "" } }
+            QQC2.Button { text: "Cancel"; onClicked: pg.mapPick = "" }
+        }
+
+        // ---- the full list, for anyone who knows the name
+        QQC2.Label { text: "Or choose from the list"; opacity: 0.6; font: Kirigami.Theme.smallFont; Layout.topMargin: Kirigami.Units.smallSpacing }
+        QQC2.ComboBox {
+            id: tz
+            Layout.fillWidth: true
+            editable: true
+            model: pg.zones
+            currentIndex: pg.zones.indexOf(pg.zone)
+            onAccepted: if (find(editText) >= 0) pg.setZone(pg.zones[find(editText)])
+            onActivated: function (i) { pg.setZone(pg.zones[i]) }
+        }
     }
 
     Section {

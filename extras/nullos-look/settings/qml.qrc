@@ -26,6 +26,8 @@
     <file>qml/SpellPage.qml</file>
     <file>qml/TaskbarPage.qml</file>
     <file>qml/Terse.js</file>
+    <file>qml/TimeZoneMap.qml</file>
     <file>qml/UsersPage.qml</file>
+    <file>qml/WorldDots.js</file>
   </qresource>
 </RCC>

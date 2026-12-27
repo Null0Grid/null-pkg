@@ -56,12 +56,15 @@ Pages are grouped like KDE's, with a search box.
 | | Screen Locking | lock after, lock on wake, grace period, lock now | kscreenlockerrc |
 | Language & Time | Region & Language | display language; region, numbers, dates, currency, measurement, paper; build more locales | plasma-localerc; localedef via pkexec |
 | | Spell Check | language, check as you type, skip caps / run-together words | Sonnet (QSettings), aspell |
-| | Date & Time | time zone, internet time, set by hand, 24-hour and seconds on the bar | timedatectl; the bar clock's config |
+| | Date & Time | time zone by city (looked up online), or on a world map when offline; internet time, set by hand, 24-hour and seconds on the bar | Open-Meteo's geocoder via curl (only the city name is sent); zone1970.tab for the map; timedatectl; the bar clock's config |
 | | Day-Night Cycle | day and night modes, when night is (location or times), night light | kdeglobals, knighttimerc, kwinrc |
 | System | About this System | versions, hardware, rename the computer | hostnamectl via pkexec |
 | | Power Management | dim, screen off, sleep, power button, lid; plugged in / on battery | powerdevilrc |
 | | Users | picture, full name, password | ~/.face.icon; chfn, chpasswd via pkexec (password on stdin) |
 | | Session | on sign-in: reopen / saved / empty; confirm; sign out, restart, shut down | ksmserverrc; org.kde.Shutdown |
+
+The offline map's dots (`settings/qml/WorldDots.js`) are made by `settings/make-worldmap.py`
+from Natural Earth's 110m land outlines (public domain).
 
 Every change applies at once. `install.sh` builds it with cmake. `null list --json` gives the
 Apps page its data.
