@@ -30,7 +30,6 @@ sep();
 add("org.kde.plasma.icontasks", { General: {
   launchers: ["applications:org.kde.konsole.desktop",
               "applications:null-file-phosphor.desktop",
-              "applications:nullos-allapps.desktop",
               "applications:org.kde.spectacle.desktop"],
   showOnlyCurrentDesktop: false } });
 sep();
