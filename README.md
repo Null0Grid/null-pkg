@@ -105,12 +105,37 @@ terminal = true
 categories = "Utility;TextEditor;"
 icon = "nvim-linux-x86_64/share/icons/hicolor/128x128/apps/nvim.png"
 
-[sandbox]                          # read now, enforced from v0.5
+[sandbox]                          # what it may use (see Sandbox below); sandbox = false opts out
 interfaces = ["home"]
 ```
 
+## Sandbox (v0.5)
+Every app bundle runs inside bubblewrap through `/usr/libexec/null-sandbox`. With no
+interfaces it gets the system read-only, its own bundle, a private home in
+`~/.var/null/<app>`, a private `/tmp` and `/run`, no network, no other processes and a
+cleaned environment (no `SSH_AUTH_SOCK`, no session bus). Each interface opens one door:
+
+| Interface | Gives |
+|---|---|
+| `network` | the internet and the local network |
+| `wayland`, `x11` | show windows |
+| `audio` | PipeWire / PulseAudio sockets |
+| `gpu` | `/dev/dri` and what Mesa reads in `/sys` |
+| `camera` | `/dev/video*` |
+| `home` | your home, but never `~/.ssh`, `~/.gnupg`, keyrings, the wallet, other apps' `~/.var` or `~/.config/null-sandbox` |
+| `downloads` | `~/Downloads` only |
+| `removable-media` | `/run/media`, `/media` |
+| `desktop` | the session bus through xdg-dbus-proxy: portals, notifications, the tray watcher; nothing else |
+
+null writes the list to `/var/lib/null/apps/<app>/sandbox`. Your own changes go in
+`~/.config/null-sandbox/<app>`, one `+interface` or `-interface` per line (Settings >
+Permissions writes it; the app itself can't). `null-sandbox <app> --show` prints the rules.
+An unknown interface name in a recipe stops the install. Apps installed before v0.5 get
+their sandbox with `sudo null install --reinstall <app>`.
+
 ## Install
     sudo install -m755 null /usr/bin/null
+    sudo install -Dm755 null-sandbox /usr/libexec/null-sandbox
     sudo install -dm755 /var/lib/null/recipes
     sudo install -m644 recipes/*.toml /var/lib/null/recipes/
     sudo null init && sudo null update && null list
@@ -126,7 +151,7 @@ interfaces = ["home"]
 | `/var/log/null/` | One build log per package version |
 
 ## Roadmap
-~~v0.3 upgrade + dependencies~~ · ~~v0.4 app bundles + revert~~ · v0.5 bubblewrap sandbox · v0.6 channels + auto-refresh · v0.7 adopt · v1.0 signed prebuilt packages
+~~v0.3 upgrade + dependencies~~ · ~~v0.4 app bundles + revert~~ · ~~v0.5 bubblewrap sandbox~~ · v0.6 channels + auto-refresh · v0.7 adopt · v1.0 signed prebuilt packages
 
 ## License
 GPL-3.0-only. "Null", "Null Labs" and the Null mark are not covered by this license; forks must rebrand.

@@ -16,7 +16,7 @@ terminal = true
 categories = "Utility;TextEditor;"
 icon = "nvim-linux-x86_64/share/icons/hicolor/128x128/apps/nvim.png"
 
-[sandbox]                                # read now, enforced from null v0.5
+[sandbox]                                # your files (never ~/.ssh), no network
 interfaces = ["home"]
 
 [upstream]

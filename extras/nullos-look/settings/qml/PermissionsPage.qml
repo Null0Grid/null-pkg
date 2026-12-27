@@ -23,6 +23,46 @@ SettingsPage {
         { table: "remote-desktop", id: "",             name: "Remote control",    icon: "krfb" }
     ]
     property var byApp: []                 // [{app, name, icon, items:[{kind, id, value}]}]
+    property var nullApps: []              // null app bundles: [{name, base:[...], on:[...]}]
+    // null-sandbox's interfaces, in the order they're shown
+    readonly property var interfaces: [
+        { id: "network",         name: "Internet and local network", icon: "network-wired" },
+        { id: "wayland",         name: "Show windows",               icon: "window" },
+        { id: "x11",             name: "Show windows (older X11)",   icon: "window-duplicate" },
+        { id: "audio",           name: "Sound",                      icon: "audio-volume-high" },
+        { id: "gpu",             name: "Graphics acceleration",      icon: "video-display" },
+        { id: "camera",          name: "Camera",                     icon: "camera-web" },
+        { id: "home",            name: "Your files (never ~/.ssh)",  icon: "user-home" },
+        { id: "downloads",       name: "Downloads folder",           icon: "folder-download" },
+        { id: "removable-media", name: "USB sticks and drives",      icon: "drive-removable-media" },
+        { id: "desktop",         name: "Talk to the desktop",        icon: "preferences-desktop" }
+    ]
+    function overrideFile(app) { return nullos.home + "/.config/null-sandbox/" + app }
+    function lines(text) { return text.split("\n").map(function (l) { return l.trim() }).filter(function (l) { return l && l[0] !== "#" }) }
+    function refreshNull() {
+        var list = []
+        try { list = JSON.parse(nullos.read("null", ["list", "--json"]) || "[]") } catch (e) {}
+        nullApps = list.filter(function (p) { return p.kind === "app" }).map(function (p) {
+            var base = lines(nullos.readFile("/var/lib/null/apps/" + p.name + "/sandbox"))
+            var on = base.slice()
+            lines(nullos.readFile(overrideFile(p.name))).forEach(function (l) {
+                var i = l.slice(1)
+                if (l[0] === "+" && on.indexOf(i) < 0) on.push(i)
+                if (l[0] === "-") on = on.filter(function (x) { return x !== i })
+            })
+            return { name: p.name, sandboxed: p.sandbox !== null, base: base, on: on }
+        })
+    }
+    // keep only the differences from the recipe in ~/.config/null-sandbox/<app>
+    function setInterface(app, iface, enabled) {
+        var on = app.on.filter(function (x) { return x !== iface })
+        if (enabled) on.push(iface)
+        var out = []
+        on.forEach(function (i) { if (app.base.indexOf(i) < 0) out.push("+" + i) })
+        app.base.forEach(function (i) { if (on.indexOf(i) < 0) out.push("-" + i) })
+        nullos.start("nullperm", "sh", ["-c", "mkdir -p \"$(dirname \"$1\")\" && printf '%s' \"$2\" > \"$1\"", "sh",
+                                         overrideFile(app.name), out.map(function (l) { return l + "\n" }).join("")])
+    }
     property var names: ({})
 
     function kindFor(table, id) {
@@ -55,15 +95,60 @@ SettingsPage {
         byApp = Object.keys(groups).map(function (k) { return groups[k] }).sort(function (a, b) { return a.name.localeCompare(b.name) })
     }
 
-    Component.onCompleted: refresh()
+    Component.onCompleted: { refresh(); refreshNull() }
     Connections {
         target: nullos
         function onDone(tag, code, out) {
+            if (tag === "nullperm") { if (code !== 0) pg.message = out; pg.refreshNull(); return }
             if (tag !== "perm") return
             if (code !== 0) pg.message = out
             pg.refresh()
         }
     }
+
+    // ================= null app bundles: their sandbox
+    Kirigami.Heading { text: "nullos apps"; level: 2; visible: pg.nullApps.length > 0 }
+    QQC2.Label {
+        visible: pg.nullApps.length > 0
+        Layout.fillWidth: true; wrapMode: Text.WordWrap; opacity: 0.7
+        text: "Apps installed with null run in a sandbox. They can only use what's switched on here; your SSH keys and passwords are never reachable. Changes apply the next time the app starts."
+    }
+    Repeater {
+        model: pg.nullApps
+        delegate: Section {
+            id: nsec
+            required property var modelData
+            title: modelData.name
+            QQC2.Label {
+                visible: !nsec.modelData.sandboxed
+                text: "Runs without a sandbox (its recipe says so)."
+                color: Kirigami.Theme.neutralTextColor
+            }
+            Repeater {
+                model: nsec.modelData.sandboxed ? pg.interfaces : []
+                delegate: RowLayout {
+                    required property var modelData
+                    readonly property bool on: nsec.modelData.on.indexOf(modelData.id) >= 0
+                    readonly property bool fromRecipe: nsec.modelData.base.indexOf(modelData.id) >= 0
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.largeSpacing
+                    Kirigami.Icon { source: modelData.icon; Layout.preferredWidth: Kirigami.Units.iconSizes.small; Layout.preferredHeight: Layout.preferredWidth }
+                    QQC2.Label { text: modelData.name; Layout.fillWidth: true }
+                    QQC2.Label {
+                        visible: on !== fromRecipe
+                        text: on ? "added by you" : "taken away by you"
+                        opacity: 0.6; font: Kirigami.Theme.smallFont
+                    }
+                    QQC2.Switch {
+                        checked: on
+                        onToggled: pg.setInterface(nsec.modelData, modelData.id, checked)
+                        Accessible.name: modelData.name + " for " + nsec.modelData.name
+                    }
+                }
+            }
+        }
+    }
+    Kirigami.Heading { text: "Desktop permissions"; level: 2; visible: pg.nullApps.length > 0; Layout.topMargin: Kirigami.Units.largeSpacing }
 
     Repeater {
         model: pg.byApp
@@ -117,6 +202,7 @@ SettingsPage {
     }
     QQC2.Label {
         Layout.fillWidth: true; wrapMode: Text.WordWrap; opacity: 0.6
-        text: "File and network access per app comes with the nullos sandbox (checklist step 46), and will show here too."
+        visible: pg.nullApps.length === 0
+        text: "Apps you install with null will show here with their sandbox switches."
     }
 }

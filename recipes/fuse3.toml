@@ -1,0 +1,22 @@
+name = "fuse3"
+version = "3.18.2"
+type = "source"
+source = "https://github.com/libfuse/libfuse/releases/download/fuse-{version}/fuse-{version}.tar.gz"
+md5 = "43c6f6cd2c1368d916f6fb080eb39cbb"        # from the BLFS 13.1 book
+sha256 = "f01de85717e20adf5f98aff324acd85dd73d61a5ca3834d573dcf0bd6e54a298"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+# the book: skip the udev rule and init script the install helper would add
+prepare = '''sed -i '/^udev/,$ s/^/#/' util/meson.build'''
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[scripts]
+# fusermount3 must be setuid root (the book's chmod u+s); a build as nullbuild drops the bit
+post_install = "chmod 4755 \"$NULL_ROOT/usr/bin/fusermount3\""
+
+[upstream]
+anitya_name = "fuse"

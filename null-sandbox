@@ -1,0 +1,167 @@
+#!/bin/sh
+# null-sandbox: run a null app bundle inside bubblewrap, with only what its recipe allows.
+#   null-sandbox <app> -- <program> [args...]      (the app's launcher in /usr/bin runs this)
+#   null-sandbox <app> --show                      print the bubblewrap rules instead
+#
+# What the app may use is in /var/lib/null/apps/<app>/sandbox (written by null from the
+# recipe's [sandbox] interfaces), changed by ~/.config/null-sandbox/<app> if you have one:
+# a line "+network" adds an interface, "-home" takes one away (Settings > Permissions
+# writes this file).
+#
+# Every app gets: the system read-only (/usr, /etc), its own bundle read-only, its own home
+# in ~/.var/null/<app> (so its settings survive), a private /tmp and /run, no network, no
+# other process visible, and a cleaned environment (no SSH agent, no session bus).
+# The interfaces open one door each:
+#   network          the internet and the local network
+#   wayland / x11    show windows
+#   audio            PipeWire and PulseAudio sockets
+#   gpu              /dev/dri and what Mesa reads in /sys
+#   camera           /dev/video*
+#   home             your home folder, but never ~/.ssh, ~/.gnupg, keyrings, the wallet,
+#                    other apps' data in ~/.var, or ~/.config/null-sandbox
+#   downloads        ~/Downloads only
+#   removable-media  /run/media and /media
+#   desktop          the session bus through xdg-dbus-proxy: portals, notifications and
+#                    the tray only, never the whole bus (which could run commands outside)
+set -eu
+
+APPS=/var/lib/null/apps
+APP=${1:-}
+case "$APP" in ""|*/*|.*) echo "usage: null-sandbox <app> -- <program> [args...]" >&2; exit 2 ;; esac
+shift
+SHOW=
+case "${1:-}" in --) shift ;; --show) SHOW=1; shift ;; *) echo "null-sandbox: expected -- before the program" >&2; exit 2 ;; esac
+[ -d "$APPS/$APP" ] || { echo "null-sandbox: no app called '$APP' in $APPS" >&2; exit 1; }
+[ -n "$SHOW" ] || [ $# -gt 0 ] || { echo "null-sandbox: no program to run" >&2; exit 2; }
+command -v bwrap >/dev/null || { echo "null-sandbox: bubblewrap (bwrap) isn't installed: sudo null install bubblewrap" >&2; exit 1; }
+
+# ---- which interfaces: the recipe's, then your changes
+KNOWN=" network wayland x11 audio gpu camera home downloads removable-media desktop "
+IFACES=" "
+while read -r l; do
+  case "$l" in ""|\#*) continue ;; esac
+  case "$KNOWN" in *" $l "*) IFACES="$IFACES$l " ;; esac
+done < "$APPS/$APP/sandbox" 2>/dev/null || true
+OVERRIDE="${XDG_CONFIG_HOME:-$HOME/.config}/null-sandbox/$APP"
+if [ -f "$OVERRIDE" ]; then
+  while read -r l; do
+    i=${l#[+-]}
+    case "$KNOWN" in *" $i "*) ;; *) continue ;; esac
+    case "$l" in
+      +*) case "$IFACES" in *" $i "*) ;; *) IFACES="$IFACES$i " ;; esac ;;
+      -*) IFACES=$(printf '%s' "$IFACES" | sed "s/ $i / /g") ;;
+    esac
+  done < "$OVERRIDE"
+fi
+has() { case "$IFACES" in *" $1 "*) return 0 ;; esac; return 1; }
+
+# ---- the bubblewrap rules, one per line in a file passed with --args (NUL-separated)
+RUN=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+STATE="$RUN/null-sandbox/$APP-$$"
+mkdir -p "$STATE"
+chmod 700 "$RUN/null-sandbox" "$STATE"
+ARGS="$STATE/args"
+: > "$ARGS"
+PROXY=
+cleanup() {
+  [ -n "$PROXY" ] && kill "$PROXY" 2>/dev/null || true
+  rm -rf "$STATE"
+}
+trap cleanup EXIT INT TERM HUP
+a() { for x in "$@"; do printf '%s\0' "$x" >> "$ARGS"; done; }
+
+a --die-with-parent --unshare-all --clearenv
+has network && a --share-net
+# a terminal app keeps its terminal; anything else gets a new session (no typing into
+# the terminal it was started from)
+[ -t 0 ] || a --new-session
+
+# the system, read-only, laid out as on the host (/bin, /lib... are links into /usr on nullos)
+a --ro-bind /usr /usr
+for d in bin sbin lib lib64; do
+  if [ -L "/$d" ]; then a --symlink "$(readlink "/$d")" "/$d"
+  elif [ -d "/$d" ]; then a --ro-bind "/$d" "/$d"; fi
+done
+a --ro-bind /etc /etc
+a --ro-bind "$APPS/$APP" "$APPS/$APP"
+a --proc /proc --dev /dev --tmpfs /tmp --dir /var/tmp --tmpfs /run
+a --dir "$RUN" --chmod 0700 "$RUN"
+
+# home: the app's own folder, or (with "home") yours minus the secrets
+DATA="$HOME/.var/null/$APP"
+mkdir -p "$DATA"
+if has home; then
+  a --bind "$HOME" "$HOME"
+  for secret in .ssh .gnupg .local/share/keyrings .local/share/kwalletd .pki .var .config/null-sandbox; do
+    [ -e "$HOME/$secret" ] && a --tmpfs "$HOME/$secret"
+  done
+  a --bind "$DATA" "$DATA"                       # its own data stays reachable inside .var
+else
+  a --bind "$DATA" "$HOME"
+  if has downloads; then
+    DL=$(xdg-user-dir DOWNLOAD 2>/dev/null || echo "$HOME/Downloads")
+    [ "$DL" != "$HOME" ] && [ -d "$DL" ] && a --bind "$DL" "$DL"
+  fi
+fi
+# the desktop's look (fonts, colours, icons) for apps that draw windows, read-only
+if has wayland || has x11; then
+  for f in .config/kdeglobals .config/fontconfig .local/share/fonts .local/share/icons .config/gtk-3.0 .config/gtk-4.0; do
+    [ -e "$HOME/$f" ] && ! has home && a --ro-bind "$HOME/$f" "$HOME/$f"
+  done
+fi
+
+# ---- interfaces
+if has wayland && [ -n "${WAYLAND_DISPLAY:-}" ] && [ -S "$RUN/$WAYLAND_DISPLAY" ]; then
+  a --ro-bind "$RUN/$WAYLAND_DISPLAY" "$RUN/$WAYLAND_DISPLAY" --setenv WAYLAND_DISPLAY "$WAYLAND_DISPLAY"
+  a --setenv XDG_SESSION_TYPE wayland
+fi
+if has x11 && [ -n "${DISPLAY:-}" ]; then
+  [ -d /tmp/.X11-unix ] && a --ro-bind /tmp/.X11-unix /tmp/.X11-unix
+  a --setenv DISPLAY "$DISPLAY"
+  if [ -n "${XAUTHORITY:-}" ] && [ -f "$XAUTHORITY" ]; then a --ro-bind "$XAUTHORITY" "$RUN/Xauthority" --setenv XAUTHORITY "$RUN/Xauthority"; fi
+fi
+if has audio; then
+  [ -S "$RUN/pipewire-0" ] && a --ro-bind "$RUN/pipewire-0" "$RUN/pipewire-0"
+  [ -S "$RUN/pulse/native" ] && a --ro-bind "$RUN/pulse/native" "$RUN/pulse/native"
+fi
+if has gpu; then
+  [ -d /dev/dri ] && a --dev-bind /dev/dri /dev/dri
+  for d in /sys/dev /sys/devices /sys/bus /sys/class; do [ -d "$d" ] && a --ro-bind "$d" "$d"; done
+fi
+if has camera; then
+  for v in /dev/video*; do [ -e "$v" ] && a --dev-bind "$v" "$v"; done
+fi
+if has removable-media; then
+  for m in /run/media /media; do [ -d "$m" ] && a --bind "$m" "$m"; done
+fi
+if has desktop && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v xdg-dbus-proxy >/dev/null; then
+  # only these names, through a filter; the app gets its own socket for it
+  xdg-dbus-proxy "$DBUS_SESSION_BUS_ADDRESS" "$STATE/bus" --filter \
+    --talk='org.freedesktop.portal.*' --call='org.freedesktop.portal.*=*' \
+    --broadcast='org.freedesktop.portal.*=@/org/freedesktop/portal/*' \
+    --talk=org.freedesktop.Notifications --talk=org.kde.StatusNotifierWatcher \
+    --own="org.nullos.app.$APP" --own="org.nullos.app.$APP.*" &
+  PROXY=$!
+  i=0; while [ ! -S "$STATE/bus" ] && [ $i -lt 50 ]; do sleep 0.05; i=$((i + 1)); done
+  [ -S "$STATE/bus" ] && a --ro-bind "$STATE/bus" "$RUN/bus" --setenv DBUS_SESSION_BUS_ADDRESS "unix:path=$RUN/bus"
+fi
+
+# ---- a short, known environment (no SSH_AUTH_SOCK, no tokens, no session bus by default)
+a --setenv HOME "$HOME" --setenv USER "${USER:-$(id -un)}" --setenv LOGNAME "${USER:-$(id -un)}"
+a --setenv PATH /usr/bin:/bin --setenv XDG_RUNTIME_DIR "$RUN" --setenv NULL_SANDBOX "$APP"
+for v in LANG LANGUAGE LC_ALL LC_CTYPE LC_NUMERIC LC_TIME LC_MONETARY LC_MEASUREMENT LC_PAPER TERM COLORTERM \
+         XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP KDE_FULL_SESSION QT_QPA_PLATFORMTHEME QT_STYLE_OVERRIDE \
+         XCURSOR_THEME XCURSOR_SIZE GTK_THEME TZ; do
+  eval "val=\${$v:-}"
+  [ -n "$val" ] && a --setenv "$v" "$val"
+done
+
+if [ -n "$SHOW" ]; then
+  echo "interfaces:$IFACES" | sed 's/ $//'
+  tr '\0' '\n' < "$ARGS" | sed 's/^--/\n--/' | tr '\n' ' ' | sed 's/ --/\n--/g'; echo
+  exit 0
+fi
+# Run it; kept in the foreground (not exec) so the D-Bus filter can be stopped afterwards.
+# The rules go in on a file descriptor, so nothing about them shows in the process list.
+bwrap --args 3 -- "$@" 3< "$ARGS" && status=0 || status=$?
+exit $status
