@@ -16,7 +16,11 @@ depends = ["ostree", "appstream", "bubblewrap", "xdg-dbus-proxy", "xdg-desktop-p
 subdir = "build"
 configure = '''meson setup .. --prefix=/usr --sysconfdir=/etc --localstatedir=/var --buildtype=release -D system_bubblewrap=/usr/bin/bwrap -D system_dbus_proxy=/usr/bin/xdg-dbus-proxy -D seccomp=enabled -D wayland_security_context=enabled -D malcontent=disabled -D dconf=disabled -D xauth=disabled -D selinux_module=disabled -D gir=disabled -D gtkdoc=disabled -D docbook_docs=disabled -D man=disabled -D tests=false'''
 make = '''ninja'''
-install = '''DESTDIR=$DESTDIR ninja install'''
+install = '''DESTDIR=$DESTDIR ninja install
+# Plasma's session reads environment.d at sign-in; without this its app menu never sees the
+# apps Flatpak exports (flatpak's own profile.d script isn't read by zsh or SDDM's session)
+install -d "$DESTDIR/usr/lib/environment.d"
+printf '%s\n' 'XDG_DATA_DIRS=${HOME}/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}' > "$DESTDIR/usr/lib/environment.d/60-flatpak.conf"'''
 
 [scripts]
 # The flatpak user the system helper runs as, its folders, and Flathub as a source. The
