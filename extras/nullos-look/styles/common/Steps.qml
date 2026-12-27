@@ -9,6 +9,7 @@ Item {
     readonly property bool closing: stage >= 5                       // the desktop is next
     readonly property var marks: [0, 0.06, 0.12, 0.38, 0.62, 0.9, 1]
     readonly property string note: ["", "starting session", "starting session", "loading settings", "opening desktop", "opening desktop", ""][Math.max(0, Math.min(stage, 6))]
+    readonly property string label: note.charAt(0).toUpperCase() + note.slice(1)
     onStageChanged: {
         const s = Math.max(0, Math.min(stage, 6)), here = marks[s], next = marks[Math.min(s + 1, 6)];
         run.stop();

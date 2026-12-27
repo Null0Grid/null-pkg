@@ -1,186 +1,168 @@
 // Login & Loading: the login screen (SDDM, one for the whole computer) and the loading
-// screen after you sign in (KSplash, yours). Each can follow the nullos mode, which is
-// how null-mode sets them, or stay fixed: ~/.config/nullos-login tells null-mode which.
+// screen after you sign in (KSplash, yours). Each has its own set of nullos styles and follows the nullos mode or stays in one. The page only runs null-login, which
+// keeps the choices, so the command and the page always agree.
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import "Kcfg.js" as Kcfg
 
 SettingsPage {
     id: pg
     title: "Login & Loading"
-    note: "The screen where you sign in, and the one that shows while the desktop starts."
+    note: "The screen where you sign in, and the one that shows while the desktop starts. Pick any two; they don't have to match."
 
-    readonly property string prefsFile: nullos.home + "/.config/nullos-login"
-    readonly property var looks: [ { id: "dark", name: "Dark" }, { id: "color", name: "Color" }, { id: "white", name: "White" } ]
-    property var themes: []                // SDDM themes: {id, name, dir, shot}
-    property string sddmTheme: ""
-    property string nullLook: "dark"       // the nullos login theme's look now
-    property string loginPref: "follow"
-    property string splashPref: "follow"
-    property string splashTheme: ""
-    property string splashEngine: ""
-    property var splashes: []              // Global Themes that have a splash: {id, name}
-    property string animation: "horizon"   // which nullos loading animation (~/.config/nullos-splash.conf)
-    readonly property var animations: [
-        { id: "horizon",  file: "Horizon.qml",  name: "Horizon",  blurb: "The horizon line draws outwards while the mark glitches in" },
-        { id: "terminal", file: "Terminal.qml", name: "Terminal", blurb: "The boot log types itself under your prompt" },
-        { id: "pulse",    file: "Pulse.qml",    name: "Pulse",    blurb: "The mark breathes inside a ring that fills" },
-        { id: "scan",     file: "Scan.qml",     name: "Scan",     blurb: "A scanline sweeps down and draws the mark" },
-        { id: "minimal",  file: "Minimal.qml",  name: "Minimal",  blurb: "The mark and a thin bar; no effects" }
-    ]
-    // the animations live in the Horizon style's loading screen; the other styles bring their own
-    readonly property bool nullSplash: splashEngine !== "none" && /^org\.nullos\.(dark|color|white)\.desktop$/.test(splashTheme)
-    property string style: "horizon"       // the sign-in style (null-login): login screen and loading screen together
+    readonly property string lnf: "/usr/share/plasma/look-and-feel/"
     readonly property var styles: [
-        { id: "horizon", name: "Horizon", blurb: "Your prompt on the horizon" },
-        { id: "arcade",  name: "Arcade",  blurb: "An arcade cabinet" },
-        { id: "city",    name: "City",    blurb: "The city lights up as it loads" },
-        { id: "holo",    name: "Holo",    blurb: "Holographic rings around the mark" }
-    ]
-    function stylePreview(st) {
-        var m = nullos.mode || "dark"
-        return "file:///usr/share/plasma/look-and-feel/" + (st === "horizon" ? "org.nullos." + m : "org.nullos.splash." + st + "." + m) + ".desktop/contents/previews/splash.png"
-    }
+        { id: "horizon", name: "Horizon", login: "Your prompt on the horizon",      loading: "The horizon is the loading bar" },
+        { id: "arcade",  name: "Arcade",  login: "Insert password, press enter",    loading: "Blocks fill up, stage by stage" },
+        { id: "city",    name: "City",    login: "A rooftop sign in a dark city",   loading: "The lights come on floor by floor" },
+        { id: "holo",    name: "Holo",    login: "A display that turns as you type", loading: "The rings lock and count up" },
+        { id: "plain",   name: "Plain",   login: "Picture, name, password",         loading: "A name and a progress bar" },
+        { id: "card",    name: "Card",    login: "A box in the middle",             loading: "The same box, with a bar" },
+        { id: "side",    name: "Side",    login: "A panel beside your wallpaper",   loading: "The same panel, with a bar" } ]
+    // loading screens without a login screen of their own: animations inside the Horizon splash
+    readonly property var extras: [
+        { id: "terminal", name: "Terminal", loading: "The boot log types itself",       file: "Terminal.qml" },
+        { id: "pulse",    name: "Pulse",    loading: "The mark breathes in a ring",     file: "Pulse.qml" },
+        { id: "scan",     name: "Scan",     loading: "A scanline draws the mark",       file: "Scan.qml" },
+        { id: "minimal",  name: "Minimal",  loading: "The mark and a thin bar",         file: "Minimal.qml" } ]
+    readonly property var loaders: styles.concat(extras)
+    readonly property var looks: [ { id: "follow", name: "Follow the mode" }, { id: "dark", name: "Always Dark" }, { id: "color", name: "Always Color" }, { id: "white", name: "Always White" } ]
+    property var now: ({ mode: "dark", login: "horizon", login_look: "follow", loading: "horizon", loading_look: "follow" })
+    property var themes: []                // other SDDM themes: {id, name}
+    property var splashes: []              // other splashes: {id, name}
+    property string sddmTheme: "nullos"
+    property bool working: false
+    readonly property bool ours: sddmTheme === "nullos"
+    readonly property bool oursLoading: loaders.some(function (s) { return s.id === now.loading })
+    readonly property string loginLook: now.login_look === "follow" ? now.mode : now.login_look
+    readonly property string loadingLook: now.loading_look === "follow" ? now.mode : now.loading_look
 
-    function pref(key) {
-        var m = nullos.readFile(prefsFile).match(new RegExp("^" + key + "=(.*)$", "m"))
-        return m ? m[1].trim() : "follow"
-    }
-    function savePrefs(login, splash) {
-        nullos.start("prefs", "sh", ["-c", "mkdir -p \"$(dirname \"$1\")\" && printf 'login=%s\\nsplash=%s\\n' \"$2\" \"$3\" > \"$1\"", "sh", prefsFile, login, splash])
-    }
     function metaValue(text, key) { var m = text.match(new RegExp("^" + key + "=(.*)$", "m")); return m ? m[1].trim() : "" }
+    function splashId(style, look) { return "org.nullos." + (style === "horizon" || extras.some(function (e) { return e.id === style }) ? "" : "splash." + style + ".") + look + ".desktop" }
     function refresh() {
+        var got = {}
+        nullos.read("null-login", ["get"]).split("\n").forEach(function (l) { var i = l.indexOf("="); if (i > 0) got[l.slice(0, i)] = l.slice(i + 1).trim() })
+        if (got.login) now = got
+        var conf = nullos.read("sh", ["-c", "cat /etc/sddm.conf /etc/sddm.conf.d/*.conf 2>/dev/null"]), cur = ""
+        conf.split("\n").forEach(function (l) { var m = l.match(/^Current=(.*)$/); if (m) cur = m[1].trim() })
+        sddmTheme = cur || "breeze"
         var list = []
         nullos.read("ls", ["/usr/share/sddm/themes"]).split("\n").forEach(function (d) {
-            if (!d) return
-            var dir = "/usr/share/sddm/themes/" + d, meta = nullos.readFile(dir + "/metadata.desktop")
-            if (!meta) return
-            var shot = metaValue(meta, "Screenshot")
-            list.push({ id: d, name: metaValue(meta, "Name") || d, dir: dir, shot: shot ? dir + "/" + shot : "" })
+            if (!d || d === "nullos") return
+            var meta = nullos.readFile("/usr/share/sddm/themes/" + d + "/metadata.desktop")
+            if (meta) list.push({ id: d, name: metaValue(meta, "Name") || d })
         })
-        themes = list.sort(function (a, b) { return (b.id === "nullos") - (a.id === "nullos") || a.name.localeCompare(b.name) })
-        var conf = nullos.read("sh", ["-c", "cat /etc/sddm.conf /etc/sddm.conf.d/*.conf 2>/dev/null"])
-        var cur = ""; conf.split("\n").forEach(function (l) { var m = l.match(/^Current=(.*)$/); if (m) cur = m[1].trim() })
-        sddmTheme = cur || "breeze"
-        nullLook = metaValue(nullos.readFile("/usr/share/sddm/themes/nullos/theme.conf.user"), "look") || "dark"
-        loginPref = pref("login"); splashPref = pref("splash")
-        splashTheme = Kcfg.get(nullos, "ksplashrc", ["KSplash"], "Theme", "org.nullos.dark.desktop")
-        splashEngine = Kcfg.get(nullos, "ksplashrc", ["KSplash"], "Engine", "KSplashQML")
-        animation = Kcfg.get(nullos, "nullos-splash.conf", ["Splash"], "animation", "horizon")
-        var st = nullos.readFile(nullos.home + "/.config/nullos-login-style").trim()
-        style = ["horizon", "arcade", "city", "holo"].indexOf(st) >= 0 ? st : "horizon"
+        themes = list
         var sp = []
-        nullos.read("ls", ["/usr/share/plasma/look-and-feel"]).split("\n").forEach(function (d) {
-            if (!d || !nullos.exists("/usr/share/plasma/look-and-feel/" + d + "/contents/splash")) return
-            var meta = nullos.readFile("/usr/share/plasma/look-and-feel/" + d + "/metadata.json")
-            var n = (meta.match(/"Name"\s*:\s*"([^"]+)"/) || [])[1] || d
-            sp.push({ id: d, name: n })
+        nullos.read("ls", [lnf]).split("\n").forEach(function (d) {
+            if (!d || d.indexOf("org.nullos.") === 0 || !nullos.exists(lnf + d + "/contents/splash")) return
+            sp.push({ id: d, name: (nullos.readFile(lnf + d + "/metadata.json").match(/"Name"\s*:\s*"([^"]+)"/) || [])[1] || d })
         })
         splashes = sp
     }
-    // the splash choices: follow, each nullos look, other themes' splashes, none
-    readonly property var splashChoices: {
-        var c = [ { v: "follow", name: "Follow the mode" } ]
-        looks.forEach(function (l) { c.push({ v: "org.nullos." + l.id + ".desktop", name: "nullos " + l.name }) })
-        splashes.forEach(function (s) { if (s.id.indexOf("org.nullos.") !== 0) c.push({ v: s.id, name: s.name }) })
-        c.push({ v: "none", name: "None (straight to the desktop)" })
-        return c
-    }
-    function setSplash(v) {
-        savePrefs(loginPref, v)
-        // a nullos splash comes in the sign-in style picked with null-login
-        var m = v === "follow" ? [v, nullos.mode || "dark"] : v.match(/^org\.nullos\.(dark|color|white)\.desktop$/)
-        var style = nullos.readFile(nullos.home + "/.config/nullos-login-style").trim()
-        var theme = !m ? v : "org.nullos." + (["arcade", "city", "holo"].indexOf(style) >= 0 ? "splash." + style + "." : "") + m[1] + ".desktop"
-        if (v === "none") {
-            nullos.start("splash", "sh", ["-c", "kwriteconfig6 --file ksplashrc --group KSplash --key Engine none && kwriteconfig6 --file ksplashrc --group KSplash --key Theme None"])
-        } else {
-            nullos.start("splash", "sh", ["-c", "kwriteconfig6 --file ksplashrc --group KSplash --key Engine KSplashQML && kwriteconfig6 --file ksplashrc --group KSplash --key Theme \"$1\"", "sh", theme])
-        }
-    }
-    function setLoginLook(v) {
-        savePrefs(v, splashPref)
-        nullos.start("login", "pkexec", ["/usr/libexec/nullos-login-look", v === "follow" ? (nullos.mode || "dark") : v])
-    }
+    function run(args) { message = ""; working = true; nullos.start("null-login", "null-login", args) }
+    property string next: ""               // the style to set once SDDM uses our theme again
     function setSddmTheme(id) {
-        nullos.start("login", "pkexec", ["/usr/bin/tee", "/etc/sddm.conf.d/20-nullos-theme.conf"],
-                     "[Theme]\nCurrent=" + id + "\nCursorTheme=breeze_cursors\n")
+        message = ""; working = true
+        nullos.start("sddm", "pkexec", ["/usr/bin/tee", "/etc/sddm.conf.d/20-nullos-theme.conf"], "[Theme]\nCurrent=" + id + "\nCursorTheme=breeze_cursors\n")
     }
+    function pickLogin(style) { if (ours) run(["login", style]); else { next = style; setSddmTheme("nullos") } }
 
     Component.onCompleted: refresh()
     Connections {
         target: nullos
         function onDone(tag, code, out) {
-            if (tag !== "login" && tag !== "splash" && tag !== "prefs" && tag !== "anim" && tag !== "style") return
-            if (code !== 0 && code !== 126) pg.message = out
-            pg.refresh()
+            if (tag !== "sddm" && tag !== "null-login") return
+            pg.working = false
+            if (code !== 0 && code !== 126) pg.message = out       // 126: the password window was closed
+            var style = pg.next; pg.next = ""
+            if (tag === "sddm" && code === 0 && style) { pg.sddmTheme = "nullos"; pg.run(["login", style]) }
+            else pg.refresh()
         }
     }
 
-    // ================= sign-in style (both screens together)
-    Section {
-        title: "Sign-in style"
-        QQC2.Label {
-            Layout.fillWidth: true; wrapMode: Text.WordWrap; opacity: 0.7
-            text: "A matching login screen and loading screen, in your mode's colours."
-        }
-        GridLayout {
-            Layout.fillWidth: true
-            columns: 4
-            columnSpacing: Kirigami.Units.largeSpacing
-            Repeater {
-                model: pg.styles
-                delegate: Choice {
-                    required property var modelData
-                    name: modelData.name
-                    blurb: modelData.blurb
-                    current: pg.style === modelData.id
-                    onClicked: nullos.start("style", "null-login", [modelData.id])
-                    Image { anchors.fill: parent; fillMode: Image.PreserveAspectCrop; asynchronous: true; source: pg.stylePreview(modelData.id) }
+    // the pictures, four to a row, in the look you'd get; loading screens play while you hover them
+    component Styles: GridLayout {
+        id: row
+        property string kind
+        property string current
+        property string look
+        signal picked(string style)
+        Layout.fillWidth: true
+        columns: 4
+        uniformCellWidths: true
+        columnSpacing: Kirigami.Units.largeSpacing
+        rowSpacing: Kirigami.Units.largeSpacing
+        Repeater {
+            model: row.kind === "login" ? pg.styles : pg.loaders
+            delegate: Choice {
+                id: tile
+                required property var modelData
+                Layout.alignment: Qt.AlignTop
+                name: modelData.name
+                blurb: modelData[row.kind]
+                enabled: !pg.working
+                current: row.current === modelData.id
+                onClicked: if (!current) row.picked(modelData.id)
+                Image {
+                    anchors.fill: parent
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    source: "file://" + (row.kind === "login" ? "/usr/share/nullos/login-previews/" + modelData.id + "-" + row.look + ".png"
+                                                              : modelData.file ? "/usr/share/nullos/loading-previews/" + modelData.id + "-" + row.look + ".png"
+                                                              : pg.lnf + pg.splashId(modelData.id, row.look) + "/contents/previews/splash.png")
+                }
+                property int step: 0
+                Timer {
+                    interval: 650; repeat: true; running: live.active
+                    onTriggered: tile.step = tile.step >= 5 ? 5 : tile.step + 1
+                    onRunningChanged: tile.step = 1
+                }
+                Item {   // drawn at a screen's size and scaled down, so it looks like the real one
+                    width: 1280; height: 800
+                    transformOrigin: Item.TopLeft
+                    scale: parent ? Math.max(parent.width / width, parent.height / height) : 1
+                    Loader {
+                        id: live
+                        anchors.fill: parent
+                        active: row.kind === "loading" && tile.hovered && tile.visible
+                        asynchronous: true
+                        source: "file://" + pg.lnf + pg.splashId(tile.modelData.id, row.look) + "/contents/splash/" + (tile.modelData.file ? "animations/" + tile.modelData.file
+                                                                                                          : tile.modelData.id === "horizon" ? "animations/Horizon.qml" : "Splash.qml")
+                    }
+                    Binding { target: live.item; property: "stage"; value: tile.step; when: live.status === Loader.Ready }
                 }
             }
         }
     }
+    // a drop-down that goes back to what is really set when a change is refused
+    component Drop: QQC2.ComboBox {
+        id: drop
+        property int want
+        enabled: !pg.working
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 12
+        currentIndex: want
+        onWantChanged: currentIndex = want
+        onCountChanged: currentIndex = want
+        Connections { target: pg; function onWorkingChanged() { if (!pg.working) drop.currentIndex = drop.want } }
+    }
+    component Look: Drop {
+        property string value
+        signal picked(string look)
+        model: pg.looks.map(function (l) { return l.name })
+        want: Math.max(0, pg.looks.findIndex(function (l) { return l.id === value }))
+        onActivated: function (i) { picked(pg.looks[i].id) }
+    }
 
-    // ================= login screen
     Section {
         title: "Login screen"
-        RowLayout {
-            spacing: Kirigami.Units.largeSpacing
-            Repeater {
-                model: pg.themes
-                delegate: Choice {
-                    required property var modelData
-                    name: modelData.name
-                    blurb: modelData.id === "nullos" ? "Your prompt on the horizon" : ""
-                    current: pg.sddmTheme === modelData.id
-                    onClicked: pg.setSddmTheme(modelData.id)
-                    Image {
-                        anchors.fill: parent
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        source: modelData.id === "nullos"
-                                ? "file:///usr/share/plasma/look-and-feel/org.nullos." + pg.nullLook + ".desktop/contents/previews/splash.png"
-                                : (modelData.shot ? "file://" + modelData.shot : "")
-                    }
-                }
-            }
-            Item { Layout.fillWidth: true; Layout.preferredWidth: 1; visible: pg.themes.length < 3 }
-            Item { Layout.fillWidth: true; Layout.preferredWidth: 1; visible: pg.themes.length < 2 }
-        }
+        Styles { kind: "login"; current: pg.ours ? pg.now.login : ""; look: pg.loginLook; onPicked: function (s) { pg.pickLogin(s) } }
         Row2 {
-            visible: pg.sddmTheme === "nullos"
-            label: "nullos look"
-            sub: pg.loginPref === "follow" ? "Changes with your mode (now " + pg.nullLook + ")" : "Stays the same whatever the mode"
-            QQC2.ComboBox {
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 11
-                model: ["Follow the mode"].concat(pg.looks.map(function (l) { return "Always " + l.name }))
-                currentIndex: pg.loginPref === "follow" ? 0 : 1 + pg.looks.findIndex(function (l) { return l.id === pg.loginPref })
-                onActivated: function (i) { pg.setLoginLook(i === 0 ? "follow" : pg.looks[i - 1].id) }
-            }
+            visible: pg.ours
+            label: "Colors"
+            sub: pg.now.login_look === "follow" ? "Changes with your mode" : "Stays the same whatever the mode"
+            Look { value: pg.now.login_look; onPicked: function (l) { pg.run(["look", "login", l]) } }
         }
         Row2 {
             label: "Try it"
@@ -190,84 +172,50 @@ SettingsPage {
                 onClicked: nullos.start("test", "sddm-greeter-qt6", ["--test-mode", "--theme", "/usr/share/sddm/themes/" + pg.sddmTheme])
             }
         }
+        Row2 {
+            visible: pg.themes.length > 0
+            label: "Another login screen"
+            sub: "KDE's own, or any other installed; asks for your password"
+            Drop {
+                model: ["Use a nullos one"].concat(pg.themes.map(function (t) { return t.name }))
+                want: 1 + pg.themes.findIndex(function (t) { return t.id === pg.sddmTheme })
+                onActivated: function (i) { pg.setSddmTheme(i === 0 ? "nullos" : pg.themes[i - 1].id) }
+            }
+        }
         QQC2.Label {
             Layout.fillWidth: true; wrapMode: Text.WordWrap; opacity: 0.6
             text: "The login screen is shared by everyone on this computer."
         }
     }
 
-    // ================= loading screen
     Section {
         title: "Loading screen"
+        Styles { kind: "loading"; current: pg.now.loading; look: pg.loadingLook; onPicked: function (s) { pg.run(["loading", s]) } }
         Row2 {
-            label: "After you sign in"
-            sub: pg.splashEngine === "none" ? "Nothing: the desktop appears when it's ready" : "Now: " + pg.splashTheme
-            QQC2.ComboBox {
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 14
-                model: pg.splashChoices.map(function (c) { return c.name })
-                currentIndex: Math.max(0, pg.splashChoices.findIndex(function (c) { return c.v === pg.splashPref }))
-                onActivated: function (i) { pg.setSplash(pg.splashChoices[i].v) }
-            }
+            visible: pg.oursLoading
+            label: "Colors"
+            sub: pg.now.loading_look === "follow" ? "Changes with your mode" : "Stays the same whatever the mode"
+            Look { value: pg.now.loading_look; onPicked: function (l) { pg.run(["look", "loading", l]) } }
         }
-        // ---- the animation, for the Horizon style's loading screen: live tiles, hover one to play it
-        QQC2.Label { visible: pg.nullSplash; text: "Animation"; font.bold: true; Layout.topMargin: Kirigami.Units.smallSpacing }
-        QQC2.Label {
-            visible: pg.splashEngine !== "none" && pg.style !== "horizon" && pg.splashTheme.indexOf("org.nullos.splash.") === 0
-            Layout.fillWidth: true; wrapMode: Text.WordWrap; opacity: 0.7
-            text: "The " + pg.style.charAt(0).toUpperCase() + pg.style.slice(1) + " style has its own animation. Pick Horizon above to choose from more."
-        }
-        GridLayout {
-            visible: pg.nullSplash
-            Layout.fillWidth: true
-            columns: 3
-            columnSpacing: Kirigami.Units.largeSpacing
-            rowSpacing: Kirigami.Units.largeSpacing
-            Repeater {
-                model: pg.nullSplash ? pg.animations : []
-                delegate: Choice {
-                    id: tile
-                    required property var modelData
-                    name: modelData.name
-                    blurb: modelData.blurb
-                    current: pg.animation === modelData.id
-                    onClicked: nullos.start("anim", "kwriteconfig6", Kcfg.set("nullos-splash.conf", ["Splash"], "animation", modelData.id))
-                    // plays while you hover it (and the chosen one), from the start each time
-                    readonly property bool playing: hovered || current
-                    property int step: 3
-                    Timer {
-                        interval: 650; repeat: true; running: tile.playing
-                        onTriggered: {
-                            if (tile.step >= 6) { live.active = false; tile.step = 0; live.active = true }
-                            else tile.step++
-                        }
-                        onRunningChanged: if (running) { live.active = false; tile.step = 0; live.active = true } else tile.step = 3
-                    }
-                    Loader {
-                        id: live
-                        anchors.fill: parent
-                        asynchronous: true
-                        source: "file:///usr/share/plasma/look-and-feel/" + pg.splashTheme + "/contents/splash/animations/" + tile.modelData.file
-                    }
-                    Binding { target: live.item; property: "stage"; value: Math.min(tile.step, 5); when: live.status === Loader.Ready }
-                }
-            }
-        }
-        RowLayout {
-            visible: pg.splashEngine !== "none"
-            spacing: Kirigami.Units.largeSpacing
-            Image {
-                visible: !pg.nullSplash
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 16
-                Layout.preferredHeight: width * 9 / 16
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                source: "file:///usr/share/plasma/look-and-feel/" + pg.splashTheme + "/contents/previews/splash.png"
-            }
+        Row2 {
+            visible: pg.now.loading !== "none"
+            label: "Try it"
+            sub: "Plays the loading screen in a window, about 8 seconds"
             QQC2.Button {
-                text: "Preview full screen"; icon.name: "media-playback-start"
-                onClicked: nullos.start("test", "ksplashqml", ["--test", "--window", pg.splashTheme])
+                text: "Preview"; icon.name: "media-playback-start"
+                onClicked: nullos.start("test", "ksplashqml", ["--test", "--window", pg.oursLoading ? pg.splashId(pg.now.loading, pg.loadingLook) : pg.now.loading])
             }
-
+        }
+        Row2 {
+            label: "Something else"
+            sub: pg.now.loading === "none" ? "Nothing shows; the desktop appears when it's ready" : "No loading screen, or another theme's"
+            Drop {
+                id: other
+                readonly property var ids: [pg.now.loading_style || "horizon", "none"].concat(pg.splashes.map(function (s) { return s.id }))
+                model: ["Use a nullos one", "None"].concat(pg.splashes.map(function (s) { return s.name }))
+                want: pg.oursLoading ? 0 : Math.max(0, ids.indexOf(pg.now.loading))
+                onActivated: function (i) { if (i > 0 || !pg.oursLoading) pg.run(["loading", ids[i]]) }
+            }
         }
     }
 }

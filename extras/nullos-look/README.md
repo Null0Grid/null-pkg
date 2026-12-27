@@ -49,7 +49,7 @@ Pages are grouped like KDE's, with a search box.
 | | Sound | output and input device, volume, mute | pactl (PipeWire) |
 | Look | Appearance | Dark / Color / White | null-mode |
 | | Taskbar | wall, floating or full, hiding | null-bar |
-| | Login & Loading | login screen theme (nullos or any SDDM theme) and its nullos look, follow the mode or fixed; loading screen (follow the mode, a fixed splash, KDE's, none) and its animation (Horizon, Terminal, Pulse, Scan, Minimal, as live tiles); test and preview | /etc/sddm.conf.d via pkexec tee, nullos-login-look; ksplashrc; ~/.config/nullos-login tells null-mode what's pinned |
+| | Login & Loading | login screen (seven nullos styles) and loading screen (those seven, plus Terminal, Pulse, Scan and Minimal), picked on their own from pictures that play when you hover them, in the mode's look or a fixed one; other SDDM themes, other splashes, none; test and preview | null-login; /etc/sddm.conf.d via pkexec tee |
 | Apps | Default Apps | browser, email, files, terminal, text, pictures, video, music, PDF | ~/.config/mimeapps.list, kdeglobals |
 | | Apps & Updates | check, install updates, install and remove apps | null via pkexec (builds as the null-build service, log in /var/log/null-build.log) |
 | | Autostart | apps that open at sign-in; switch off system ones | ~/.config/autostart |
@@ -96,7 +96,7 @@ shortcuts clear of a bar on a side wall.
 
 ## Sign-in styles
 
-Four ways to sign in. Each is a login screen and the splash that carries on from it, in all three modes:
+Seven ways to sign in. Each is a login screen and the splash that carries on from it, in all three modes:
 
 | `null-login` | Login | Splash |
 |---|---|---|
@@ -104,7 +104,12 @@ Four ways to sign in. Each is a login screen and the splash that carries on from
 | `arcade` | the boot menu's cabinet: 1UP, insert password | a row of blocks fills up |
 | `city` | the rooftop sign over a dark city | the power comes on floor by floor |
 | `holo` | a heads-up display; each key turns the rings | the lamps count up inside the finished Null mark |
+| `plain` | flat background, account picture, name, password box | a name and a progress bar |
+| `card` | a sign-in box in the middle | the same box with a progress bar |
+| `side` | a panel on the left, the wallpaper on the right | the same panel with a progress bar |
 
+`null-login holo` sets both screens; `null-login login holo` and `null-login loading city` set one, so
+they can be mixed. Settings > Login & Loading shows all of them as pictures and runs the same command.
 `null-login test city` plays a splash without signing out. The password handling is one shared
 core (`login/theme/Main.qml`, `styles/common`); a style is only `styles/<name>/Login.qml` and
 `Splash.qml`. If one fails to load, the login falls back to horizon. `make-styles.py` redraws
@@ -129,7 +134,8 @@ Back to KDE's login screen: `sudo rm /etc/sddm.conf.d/20-nullos-theme.conf`
 ## Sign-in screen (splash)
 
 `splash/Splash.qml` loads one of the animations in `splash/animations/` (Horizon, Terminal,
-Pulse, Scan, Minimal; they share `Progress.qml`), chosen in Settings > Login & Loading and kept
+Pulse, Scan, Minimal; they share `Progress.qml`), chosen with `null-login loading pulse` or in
+Settings > Login & Loading and kept
 in `~/.config/nullos-splash.conf` (`[Splash] animation=`). `make-splash.py` copies `splash/`
 into each mode's Global Theme.
 

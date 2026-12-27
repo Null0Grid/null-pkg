@@ -1,14 +1,14 @@
 #!/bin/sh
 # Sets how the login screen looks, as root:
-#   nullos-login-look dark|color|white [horizon|arcade|city|holo]
+#   nullos-login-look dark|color|white [horizon|arcade|city|holo|plain|card|side]
 # null-mode and null-login run it through pkexec. The policy file next to it lets whoever is
 # sitting at the computer do so without a password: it only ever writes these fixed words.
 T=/usr/share/sddm/themes/nullos
-usage() { echo "usage: nullos-login-look dark|color|white [horizon|arcade|city|holo]" >&2; exit 1; }
+usage() { echo "usage: nullos-login-look dark|color|white [horizon|arcade|city|holo|plain|card|side]" >&2; exit 1; }
 case "$1" in dark|color|white) ;; *) usage ;; esac
 STYLE=$2
 [ -n "$STYLE" ] || STYLE=$(sed -n 's/^style=//p' "$T/theme.conf.user" 2>/dev/null)
-case "$STYLE" in horizon|arcade|city|holo) ;; "") STYLE=horizon ;; *) usage ;; esac
+case "$STYLE" in horizon|arcade|city|holo|plain|card|side) ;; "") STYLE=horizon ;; *) usage ;; esac
 [ -d "$T" ] || { echo "nullos-login-look: the nullos login theme is not installed" >&2; exit 1; }
 printf '[General]\nlook=%s\nstyle=%s\n' "$1" "$STYLE" > "$T/theme.conf.user.new"
 chmod 644 "$T/theme.conf.user.new"

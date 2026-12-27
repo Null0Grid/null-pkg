@@ -1,49 +1,106 @@
 #!/bin/sh
-# null-login: pick how you sign in: the login screen and the splash that follows it.
-# Run it as yourself:  null-login horizon | arcade | city | holo | status
-#                      null-login test [style]    plays the splash now (about 8 seconds)
-#                      null-login sync            same style, new mode (null-mode runs this)
-# Settings > Login & Loading can pin either screen instead of following the mode:
-# ~/.config/nullos-login has "login=follow|dark|color|white" and
-# "splash=follow|org.nullos.<mode>.desktop|<another theme>|none". The style is kept apart from
-# that, in ~/.config/nullos-login-style.
-CONF="${XDG_CONFIG_HOME:-$HOME/.config}"; PREFS="$CONF/nullos-login"
+# null-login: pick how you sign in. There are two screens, each in any of these styles:
+#   horizon arcade city holo, and the quiet ones: plain card side.
+# the login screen, and the loading screen between it and the desktop.
+# Run it as yourself (Settings > Login & Loading does the same through this command):
+#   null-login holo              both screens
+#   null-login login arcade      only the login screen
+#   null-login loading city      only the loading screen; none = straight to the desktop;
+#                                also terminal, pulse, scan, minimal (loading only), or the
+#                                id of any other installed splash
+#   null-login look login color      always Color, whatever the mode (follow = with the mode)
+#   null-login look loading follow
+#   null-login test [style]      plays a loading screen now (about 8 seconds)
+#   null-login status | get      get prints key=value lines for Settings
+#   null-login sync              same styles, new mode (null-mode runs this)
+# Kept in ~/.config: nullos-login-style and nullos-loading-style hold the styles; nullos-login has
+# "login=follow|dark|color|white" and "splash=follow|org.nullos.<mode>.desktop|<another>|none".
+STYLES="horizon arcade city holo plain card side"; EXTRAS="terminal pulse scan minimal"
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}"; PREFS="$CONF/nullos-login"; LNF=/usr/share/plasma/look-and-feel
+HELPER=/usr/libexec/nullos-login-look
+die() { echo "null-login: $*" >&2; exit 1; }
+# loading screens that are animations inside the Horizon splash (splash/animations)
+isextra() { case "$1" in terminal|pulse|scan|minimal) ;; *) return 1 ;; esac; }
+isload() { isstyle "$1" || isextra "$1"; }
+isstyle() { case "$1" in horizon|arcade|city|holo|plain|card|side) ;; *) return 1 ;; esac; }
+islook() { case "$1" in dark|color|white) ;; *) return 1 ;; esac; }
+anim() { kwriteconfig6 --file nullos-splash.conf --group Splash --key animation "$1"; }
 pref() { sed -n "s/^$1=//p" "$PREFS" 2>/dev/null | head -1; }
-MODE=$(cat "$CONF/nullos-mode" 2>/dev/null); case "$MODE" in dark|color|white) ;; *) MODE=dark ;; esac
-STYLE=$(cat "$CONF/nullos-login-style" 2>/dev/null); case "$STYLE" in horizon|arcade|city|holo) ;; *) STYLE=horizon ;; esac
-theme() { if [ "$1" = horizon ]; then echo "org.nullos.$2.desktop"; else echo "org.nullos.splash.$1.$2.desktop"; fi; }
+theme() { if [ "$1" = horizon ] || isextra "$1"; then echo "org.nullos.$2.desktop"; else echo "org.nullos.splash.$1.$2.desktop"; fi; }
 
-LOGIN=$(pref login); case "$LOGIN" in dark|color|white) ;; *) LOGIN=$MODE ;; esac
-OTHER=                                          # another theme's splash, or none
-case "$(pref splash)" in
-  ""|follow) SPLASH=$MODE ;;
-  org.nullos.dark.desktop) SPLASH=dark ;; org.nullos.color.desktop) SPLASH=color ;; org.nullos.white.desktop) SPLASH=white ;;
-  *) SPLASH=$MODE; OTHER=1 ;;
+MODE=$(cat "$CONF/nullos-mode" 2>/dev/null); islook "$MODE" || MODE=dark
+LSTYLE=$(cat "$CONF/nullos-login-style" 2>/dev/null); isstyle "$LSTYLE" || LSTYLE=horizon
+SSTYLE=$(cat "$CONF/nullos-loading-style" 2>/dev/null); isload "$SSTYLE" || SSTYLE=$LSTYLE
+# an animation picked before loading screens were kept here
+if [ "$SSTYLE" = horizon ] && [ ! -e "$CONF/nullos-loading-style" ]; then
+  A=$(sed -n 's/^animation=//p' "$CONF/nullos-splash.conf" 2>/dev/null | head -1); isextra "$A" && SSTYLE=$A
+fi
+LPIN=$(pref login); islook "$LPIN" || LPIN=follow
+SPIN=$(pref splash); SPIN=${SPIN:-follow}
+OTHER=                                          # none, or a splash that isn't ours
+case "$SPIN" in
+  follow) ;;
+  org.nullos.dark.desktop) SPIN=dark ;; org.nullos.color.desktop) SPIN=color ;; org.nullos.white.desktop) SPIN=white ;;
+  *) OTHER=$SPIN; SPIN=follow ;;
 esac
 
-[ "$(id -u)" -eq 0 ] && { echo "null-login: run it as your own user, not with sudo" >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] && die "run it as your own user, not with sudo"
+login= loading=                                 # which screens to write
 case "$1" in
-  horizon|arcade|city|holo) STYLE=$1 ;;
-  sync) ;;
-  test) case "$2" in horizon|arcade|city|holo) STYLE=$2 ;; "") ;; *) echo "null-login: unknown style '$2'" >&2; exit 1 ;; esac
-        exec ksplashqml "$(theme "$STYLE" "$SPLASH")" --test ;;
-  status|"") echo "style: $STYLE (login $LOGIN, splash $([ -n "$OTHER" ] && pref splash || echo $SPLASH))"
-        echo "usage: null-login horizon | arcade | city | holo,  null-login test [style]"; exit 0 ;;
-  *) echo "null-login: unknown style '$1' (horizon, arcade, city or holo)" >&2; exit 1 ;;
+  horizon|arcade|city|holo|plain|card|side) LSTYLE=$1 SSTYLE=$1 OTHER= login=1 loading=1 ;;
+  login) isstyle "$2" || die "which login screen? $STYLES"; SSTYLE=$SSTYLE LSTYLE=$2 login=1 ;;
+  loading)
+    if isload "$2"; then SSTYLE=$2 OTHER=
+    elif [ "$2" = none ]; then OTHER=none
+    else case "$2" in ""|*[!A-Za-z0-9._-]*) die "which loading screen? $STYLES $EXTRAS none" ;; esac
+      [ -d "$LNF/$2/contents/splash" ] || die "no loading screen called '$2' ($STYLES $EXTRAS none)"; OTHER=$2
+    fi; loading=1 ;;
+  look)
+    islook "$3" || [ "$3" = follow ] || die "look login|loading follow|dark|color|white"
+    case "$2" in login) LPIN=$3 login=1 ;; loading) SPIN=$3 OTHER= loading=1 ;; *) die "look login|loading follow|dark|color|white" ;; esac ;;
+  sync) login=1 loading=1 ;;
+  test|get|status|"") ;;
+  *) die "unknown style '$1' ($STYLES)" ;;
 esac
-mkdir -p "$CONF"; echo "$STYLE" > "$CONF/nullos-login-style"
-if [ -n "$OTHER" ] && [ "$1" != sync ]; then    # picking a style asks for its splash too
-  L=$(pref login); printf 'login=%s\nsplash=follow\n' "${L:-follow}" > "$PREFS"
-  kwriteconfig6 --file ksplashrc --group KSplash --key Engine KSplashQML
-  OTHER=
+LLOOK=$LPIN; [ "$LLOOK" = follow ] && LLOOK=$MODE
+SLOOK=$SPIN; [ "$SLOOK" = follow ] && SLOOK=$MODE
+
+case "$1" in
+  test) S=${2:-$SSTYLE}; isload "$S" || die "unknown style '$S' ($STYLES $EXTRAS)"
+        # the Horizon splash reads which animation to play, so set it for the test and put it back
+        if [ "$S" != "$SSTYLE" ] && { [ "$S" = horizon ] || isextra "$S"; }; then
+          anim "$S"; ksplashqml "$(theme "$S" "$SLOOK")" --test; R=$?
+          if isextra "$SSTYLE"; then anim "$SSTYLE"; else anim horizon; fi; exit $R
+        fi
+        exec ksplashqml "$(theme "$S" "$SLOOK")" --test ;;
+  get) printf '%s\n' "mode=$MODE" "login=$LSTYLE" "login_look=$LPIN" "loading=${OTHER:-$SSTYLE}" "loading_style=$SSTYLE" "loading_look=$SPIN"; exit 0 ;;
+  status|"")
+    echo "login screen:   $LSTYLE, $LLOOK$([ "$LPIN" = follow ] && echo ' (follows the mode)')"
+    if [ -n "$OTHER" ]; then echo "loading screen: $OTHER"; else echo "loading screen: $SSTYLE, $SLOOK$([ "$SPIN" = follow ] && echo ' (follows the mode)')"; fi
+    echo "change: null-login [login|loading] horizon | arcade | city | holo | plain | card | side     try: null-login test city"; exit 0 ;;
+esac
+
+mkdir -p "$CONF"
+if [ "$1" != sync ]; then
+  echo "$LSTYLE" > "$CONF/nullos-login-style"; echo "$SSTYLE" > "$CONF/nullos-loading-style"
+  S=$SPIN; [ "$S" = follow ] || S="org.nullos.$S.desktop"
+  printf 'login=%s\nsplash=%s\n' "$LPIN" "${OTHER:-$S}" > "$PREFS"
 fi
-T=$(theme "$STYLE" "$SPLASH")
-[ -z "$OTHER" ] && [ -f "/usr/share/plasma/look-and-feel/$T/contents/splash/Splash.qml" ] &&
-  kwriteconfig6 --file ksplashrc --group KSplash --key Theme "$T"
+kset() { kwriteconfig6 --file ksplashrc --group KSplash --key "$1" "$2"; }
+if [ -n "$loading" ]; then
+  case "$OTHER" in
+    none) kset Engine none; kset Theme None ;;
+    "") T=$(theme "$SSTYLE" "$SLOOK"); [ -f "$LNF/$T/contents/splash/Splash.qml" ] && { kset Engine KSplashQML; kset Theme "$T"; }
+        if isextra "$SSTYLE"; then anim "$SSTYLE"; elif [ "$SSTYLE" = horizon ]; then anim horizon; fi ;;
+    *) kset Engine KSplashQML; kset Theme "$OTHER" ;;
+  esac
+fi
 # one login screen for the whole computer: allowed for whoever sits at it, not over SSH
-if [ -x /usr/libexec/nullos-login-look ]; then
-  pkexec --disable-internal-agent /usr/libexec/nullos-login-look "$LOGIN" "$STYLE" >/dev/null 2>&1 ||
-    echo "login screen not changed from here; to match it:  sudo /usr/libexec/nullos-login-look $LOGIN $STYLE"
+if [ -n "$login" ] && [ -x "$HELPER" ]; then
+  pkexec --disable-internal-agent "$HELPER" "$LLOOK" "$LSTYLE" >/dev/null 2>&1 || {
+    echo "login screen not changed from here; to match it:  sudo $HELPER $LLOOK $LSTYLE"
+    [ "$1" = sync ] || exit 3
+  }
 fi
-[ "$1" = sync ] || echo "sign-in style: $STYLE. You'll see it the next time you sign out."
+[ "$1" = sync ] || echo "saved. You'll see it the next time you sign out."
 exit 0

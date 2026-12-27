@@ -10,6 +10,7 @@ Item {
     property string dot: "•"
     property string hint: "password"
     property bool centred: false
+    property bool thin: false               // a line for a cursor, not a block
     property int gap: 0                     // between the dots
     readonly property int count: input.length
     implicitHeight: hintText.implicitHeight
@@ -33,7 +34,7 @@ Item {
         onTextEdited: secret.login.edited()
         Keys.onUpPressed: secret.login.choosePerson()
         cursorDelegate: Rectangle {
-            width: Math.round(secret.size * 0.53)
+            width: secret.thin ? 2 : Math.round(secret.size * 0.53)
             color: secret.look.accent
             visible: input.activeFocus && !secret.login.busy && blink.on
             Timer { id: blink; property bool on: true; interval: 530; repeat: true; running: input.activeFocus; onTriggered: on = !on }
@@ -44,7 +45,7 @@ Item {
         id: hintText
         visible: input.length === 0 && secret.login.note === ""
         anchors.horizontalCenter: secret.centred ? parent.horizontalCenter : undefined
-        x: secret.centred ? 0 : secret.size
+        x: secret.centred ? 0 : secret.thin ? 3 : secret.size
         text: secret.hint
         color: secret.look.quiet
         font: input.font

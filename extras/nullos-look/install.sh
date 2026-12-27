@@ -78,25 +78,29 @@ kwriteconfig6 --file /etc/xdg/kdeglobals --group KDE --key DefaultLightLookAndFe
 # this is the default for every user, null-mode switches it with the mode
 kwriteconfig6 --file /etc/xdg/ksplashrc --group KSplash --key Theme org.nullos.dark.desktop
 # the other sign-in styles' splashes (styles/), one Plasma theme for each style and mode
-for st in arcade city holo; do for m in dark color white; do
+for st in arcade city holo plain card side; do for m in dark color white; do
   d=/usr/share/plasma/look-and-feel/org.nullos.splash.$st.$m.desktop; s=$d/contents/splash
   rm -rf $d; install -d $s
-  install -m644 styles/$st/*.qml styles/common/Palette.js styles/common/Steps.qml $s/; rm -f $s/Login.qml
+  install -m644 styles/$st/*.qml styles/common/Palette.js styles/common/Steps.qml styles/common/Bar.qml styles/common/Scene.qml $s/; rm -f $s/Login.qml
   for f in styles/$st/*.js; do [ -f "$f" ] && install -m644 "$f" $s/; done
   [ -d styles/$st/$m ] && cp -r styles/$st/$m $s/
   install -m644 lookandfeel/org.nullos.$m.desktop/contents/splash/images/scene.jpg $s/
+  [ $st != card ] || install -m644 lookandfeel/org.nullos.$m.desktop/contents/splash/images/back.jpg $s/
   install -Dm644 styles/previews/$st-$m.png $d/contents/previews/splash.png
   printf '.pragma library\nvar mode = "%s";\n' $m > $s/Look.js
   printf '{ "KPlugin": { "Id": "org.nullos.splash.%s.%s.desktop", "Name": "Null %s splash (%s)", "Authors": [{ "Name": "Null Labs" }], "License": "GPL-3.0-only", "Version": "1.0" }, "KPackageStructure": "Plasma/LookAndFeel" }\n' $st $m $st $m > $d/metadata.json
 done; done
 install -m755 login/null-login /usr/bin/null-login
+install -d /usr/share/nullos/login-previews /usr/share/nullos/loading-previews   # pictures for Settings
+install -m644 login/previews/*.png /usr/share/nullos/login-previews/
+install -m644 splash/previews/*.png /usr/share/nullos/loading-previews/
 # the login screen (SDDM), with the splashes' pictures so one runs into the other
 if [ -d /usr/share/sddm ]; then
   T=/usr/share/sddm/themes/nullos
   LOOK=$(sed -n 's/^look=//p' $T/theme.conf.user 2>/dev/null || true)     # keep the choice across updates
   STYLE=$(sed -n 's/^style=//p' $T/theme.conf.user 2>/dev/null || true)
   rm -rf $T && install -d $T && cp -r login/theme/. styles/common/. $T/
-  for st in arcade city holo; do cp -r styles/$st $T/; rm -f $T/$st/Splash.qml; done
+  for st in arcade city holo plain card side; do cp -r styles/$st $T/; rm -f $T/$st/Splash.qml; done
   for m in dark color white; do
     install -d $T/$m && install -m644 lookandfeel/org.nullos.$m.desktop/contents/splash/images/* $T/$m/
   done
