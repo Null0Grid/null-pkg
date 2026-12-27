@@ -134,6 +134,49 @@ public:
         if (!input.isEmpty()) { p->write(input.toUtf8()); }
         p->closeWriteChannel();
     }
+    // ---- mice, touchpads and keyboards, live through KWin (Wayland). KWin saves each change
+    // to ~/.config/kcminputrc itself, per device, so it sticks after a restart.
+    Q_INVOKABLE QVariantList inputDevices()
+    {
+        QVariantList out;
+        QDBusConnection bus = QDBusConnection::sessionBus();
+        const QString kwin = QStringLiteral("org.kde.KWin");
+        if (!running(bus, kwin)) return out;
+        QDBusMessage r = bus.call(msg(kwin, QStringLiteral("/org/kde/KWin/InputDevice"), QStringLiteral("org.freedesktop.DBus.Properties"),
+                                      QStringLiteral("Get"), {QStringLiteral("org.kde.KWin.InputDeviceManager"), QStringLiteral("devicesSysNames")}), QDBus::Block, 3000);
+        if (r.type() != QDBusMessage::ReplyMessage || r.arguments().isEmpty()) return out;
+        const QStringList names = qvariant_cast<QDBusVariant>(r.arguments().at(0)).variant().toStringList();
+        for (const QString &n : names) {
+            QDBusMessage d = bus.call(msg(kwin, QStringLiteral("/org/kde/KWin/InputDevice/") + n, QStringLiteral("org.freedesktop.DBus.Properties"),
+                                          QStringLiteral("GetAll"), {QStringLiteral("org.kde.KWin.InputDevice")}), QDBus::Block, 3000);
+            if (d.type() != QDBusMessage::ReplyMessage || d.arguments().isEmpty()) continue;
+            QVariantMap m;
+            const QDBusArgument arg = d.arguments().at(0).value<QDBusArgument>();
+            arg >> m;
+            m.insert(QStringLiteral("sysName"), n);
+            out << m;
+        }
+        return out;
+    }
+    Q_INVOKABLE bool inputSet(const QString &sysName, const QString &prop, const QVariant &value)
+    {
+        static const QSet<QString> reals = {QStringLiteral("pointerAcceleration"), QStringLiteral("scrollFactor")};
+        const QVariant v = reals.contains(prop) ? QVariant(value.toDouble()) : value;
+        QDBusMessage r = QDBusConnection::sessionBus().call(
+            msg(QStringLiteral("org.kde.KWin"), QStringLiteral("/org/kde/KWin/InputDevice/") + sysName, QStringLiteral("org.freedesktop.DBus.Properties"),
+                QStringLiteral("Set"), {QStringLiteral("org.kde.KWin.InputDevice"), prop, QVariant::fromValue(QDBusVariant(v))}), QDBus::Block, 3000);
+        return r.type() == QDBusMessage::ReplyMessage;
+    }
+    // a test notification through the desktop's notification service
+    Q_INVOKABLE bool notify(const QString &summary, const QString &body)
+    {
+        QDBusMessage r = QDBusConnection::sessionBus().call(
+            msg(QStringLiteral("org.freedesktop.Notifications"), QStringLiteral("/org/freedesktop/Notifications"), QStringLiteral("org.freedesktop.Notifications"),
+                QStringLiteral("Notify"), {QStringLiteral("Settings"), 0u, QStringLiteral("preferences-desktop-notification"), summary, body,
+                                           QStringList(), QVariantMap(), -1}), QDBus::Block, 3000);
+        return r.type() == QDBusMessage::ReplyMessage;
+    }
+
     Q_INVOKABLE QString readFile(const QString &path) const
     {
         QFile f(path);
@@ -518,7 +561,7 @@ int main(int argc, char *argv[])
 
     QCommandLineParser cli;
     cli.addHelpOption();
-    cli.addOption({QStringLiteral("page"), QStringLiteral("Open this page: network, signals, display, sound, appearance, taskbar, login, defaults, apps, autostart, permissions, locking, region, spelling, datetime, daynight, about, power, users, session"),
+    cli.addOption({QStringLiteral("page"), QStringLiteral("Open this page: network, signals, display, sound, appearance, taskbar, login, defaults, apps, autostart, permissions, locking, region, spelling, datetime, daynight, about, power, users, session, mouse, keyboard, printers, notifications, storage, a11y"),
                    QStringLiteral("name")});
     cli.process(app);
 

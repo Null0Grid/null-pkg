@@ -47,19 +47,25 @@ Pages are grouped like KDE's, with a search box.
 | | Bluetooth & Signals | Bluetooth devices: name, MAC, maker, Classic/LE, 2.4 GHz, RSSI; pair, connect, forget. Wi-Fi access points: BSSID, maker, band, MHz, channel | BlueZ over D-Bus; nmcli; hwdata's oui.txt |
 | Hardware | Display | resolution, refresh rate, scale, brightness | kscreen-doctor |
 | | Sound | output and input device, volume, mute | pactl (PipeWire) |
+| | Mouse & Touchpad | per device: on/off, speed, acceleration, left-handed, natural scrolling, scroll speed; touchpads: tap to click, off while typing, two-finger scrolling; double-click speed | KWin's input devices over D-Bus (KWin saves to kcminputrc); kdeglobals |
+| | Keyboard | layouts (add, remove, main one), hold-a-key, repeat delay and speed, Num Lock at start, Caps Lock and Compose keys, test box; shortcuts open KDE's editor | kxkbrc + KWin's reloadConfig; kcminputrc; xkb's evdev.lst |
+| | Printers | printers, default, test page, queue, add a network printer (driverless IPP Everywhere), remove; offers to install CUPS when missing | lpstat, lpoptions, lp, cancel; lpadmin via pkexec |
 | Look | Appearance | Dark / Color / White | null-mode |
 | | Taskbar | wall, floating or full, hiding | null-bar |
 | | Login & Loading | login screen (seven nullos styles) and loading screen (those seven, plus Terminal, Pulse, Scan and Minimal), picked on their own from pictures that play when you hover them, in the mode's look or a fixed one; other SDDM themes, other splashes, none; test and preview | null-login; /etc/sddm.conf.d via pkexec tee |
 | Apps | Default Apps | browser, email, files, terminal, text, pictures, video, music, PDF | ~/.config/mimeapps.list, kdeglobals |
 | | Apps & Updates | check, install updates, install and remove apps | null via pkexec (builds as the null-build service, log in /var/log/null-build.log) |
 | | Autostart | apps that open at sign-in; switch off system ones | ~/.config/autostart |
+| | Notifications | Do Not Disturb (1 h, 4 h, till morning, till off), where pop-ups show and for how long, test, what's quiet when presenting, low-priority, progress, badges | plasmanotifyrc (Plasma watches it) |
 | Security | Permissions | camera, microphone, location, notifications, screenshots, background, screen sharing per app | the portal permission store over D-Bus |
 | | Screen Locking | lock after, lock on wake, grace period, lock now | kscreenlockerrc |
 | Language & Time | Region & Language | display language; region, numbers, dates, currency, measurement, paper; build more locales | plasma-localerc; localedef via pkexec |
 | | Spell Check | language, check as you type, skip caps / run-together words | Sonnet (QSettings), aspell |
 | | Date & Time | time zone by city (looked up online), or on a world map when offline; internet time, set by hand, 24-hour and seconds on the bar | Open-Meteo's geocoder via curl (only the city name is sent); zone1970.tab for the map; timedatectl; the bar clock's config |
 | | Day-Night Cycle | day and night modes, when night is (location or times), night light | kdeglobals, knighttimerc, kwinrc |
-| System | About this System | versions, hardware, rename the computer | hostnamectl via pkexec |
+| System | Storage | free space per drive, what fills your home folder, drives plugged in (open, eject), empty the Trash, clear caches | df, du, lsblk, udisksctl |
+| | Accessibility | text and pointer size, animations, zoom, inverted colors, color-blindness filter, screen reader (Orca), sticky / slow / bounce keys, visual bell | kdeglobals, kcminputrc, kaccessrc, kwinrc + KWin reconfigure |
+| | About this System | versions, hardware, rename the computer | hostnamectl via pkexec |
 | | Power Management | dim, screen off, sleep, power button, lid; plugged in / on battery | powerdevilrc |
 | | Users | picture, full name, password | ~/.face.icon; chfn, chpasswd via pkexec (password on stdin) |
 | | Session | on sign-in: reopen / saved / empty; confirm; sign out, restart, shut down | ksmserverrc; org.kde.Shutdown |
