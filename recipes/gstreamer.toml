@@ -1,0 +1,17 @@
+name = "gstreamer"
+version = "1.28.6"
+type = "source"
+source = "https://gstreamer.freedesktop.org/src/gstreamer/gstreamer-{version}.tar.xz"
+md5 = "3d16d7912727ea85ab90b9e5f3bc6e8a"        # from the BLFS 13.1 book
+sha256 = "62b6b9f0ad3147a6dd6420ac64a91180b14e990695bddd353b96041611d052ca"   # checked against the book md5 before pinning
+depends = ["glib"]
+
+[build]
+# xdg-desktop-portal checks notification sounds with it (through gst-plugins-base)
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D gst_debug=false -D examples=disabled -D tests=disabled'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "gstreamer"

@@ -4,13 +4,14 @@ type = "source"
 source = "https://github.com/flatpak/xdg-desktop-portal/releases/download/{version}/xdg-desktop-portal-{version}.tar.xz"
 md5 = "edfbfffe55a35920a303404b6c5d49a0"        # from the BLFS 13.1 book
 sha256 = "d4879ddb3d65ff1a8f19187497e6f13dc5d267bcac404a5d501218be355753d3"   # checked against the book md5 before pinning
-depends = ["fuse3", "gdk-pixbuf", "json-glib", "pipewire", "bubblewrap", "glib"]
+depends = ["fuse3", "gdk-pixbuf", "json-glib", "pipewire", "bubblewrap", "gst-plugins-base", "glib"]
 
 [build]
 # The front half of the portals: sandboxed apps ask it for files, screenshots, the camera,
 # screen sharing; it hands the work to xdg-desktop-portal-kde (built with Plasma) and keeps
 # the permission store that Settings > Permissions shows. Without bubblewrap it can't check
-# images safely, so the book insists on it. No GeoClue, so no location portal yet.
+# images safely, so the book insists on it. It checks notification sounds with GStreamer
+# (gst-plugins-base), which the book doesn't list. No GeoClue, so no location portal yet.
 subdir = "build"
 configure = '''meson setup .. --prefix=/usr --buildtype=release -D tests=disabled'''
 make = '''ninja'''

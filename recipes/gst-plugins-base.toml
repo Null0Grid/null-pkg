@@ -1,0 +1,18 @@
+name = "gst-plugins-base"
+version = "1.28.6"
+type = "source"
+source = "https://gstreamer.freedesktop.org/src/gst-plugins-base/gst-plugins-base-{version}.tar.xz"
+md5 = "cd0b2bd13e8196d5bfb20459c12a5d9b"        # from the BLFS 13.1 book
+sha256 = "0ba699c7c6c66f4ba640be78cb38a24715add9683f3e3a199f5369dc5a4f04ac"   # checked against the book md5 before pinning
+depends = ["gstreamer", "alsa-lib"]
+
+[build]
+# pbutils (the media discoverer xdg-desktop-portal needs) and the basic plugins. The OpenGL
+# plugin is left out for now: nothing on nullos plays video through GStreamer yet.
+subdir = "build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release --wrap-mode=nodownload -D gl=disabled -D examples=disabled -D tests=disabled -D doc=disabled'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install'''
+
+[upstream]
+anitya_name = "gst-plugins-base"
