@@ -518,7 +518,7 @@ int main(int argc, char *argv[])
 
     QCommandLineParser cli;
     cli.addHelpOption();
-    cli.addOption({QStringLiteral("page"), QStringLiteral("Open this page: network, signals, display, sound, appearance, taskbar, defaults, apps, autostart, permissions, locking, region, spelling, datetime, daynight, about, power, users, session"),
+    cli.addOption({QStringLiteral("page"), QStringLiteral("Open this page: network, signals, display, sound, appearance, taskbar, login, defaults, apps, autostart, permissions, locking, region, spelling, datetime, daynight, about, power, users, session"),
                    QStringLiteral("name")});
     cli.process(app);
 

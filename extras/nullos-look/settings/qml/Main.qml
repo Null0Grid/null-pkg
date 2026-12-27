@@ -24,6 +24,7 @@ QQC2.ApplicationWindow {
         { header: "Look" },
         { id: "appearance",  name: "Appearance",           icon: "preferences-desktop-theme-global", file: "AppearancePage.qml" },
         { id: "taskbar",     name: "Taskbar",              icon: "preferences-desktop-panel",       file: "TaskbarPage.qml" },
+        { id: "login",       name: "Login & Loading",      icon: "preferences-system-login",        file: "LoginPage.qml" },
         { header: "Apps" },
         { id: "defaults",    name: "Default Apps",         icon: "preferences-desktop-default-applications", file: "DefaultAppsPage.qml" },
         { id: "apps",        name: "Apps & Updates",       icon: "system-software-update",          file: "AppsPage.qml" },

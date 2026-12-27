@@ -1,0 +1,177 @@
+// Login & Loading: the login screen (SDDM, one for the whole computer) and the loading
+// screen after you sign in (KSplash, yours). Each can follow the nullos mode, which is
+// how null-mode sets them, or stay fixed: ~/.config/nullos-login tells null-mode which.
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import "Kcfg.js" as Kcfg
+
+SettingsPage {
+    id: pg
+    title: "Login & Loading"
+    note: "The screen where you sign in, and the one that shows while the desktop starts."
+
+    readonly property string prefsFile: nullos.home + "/.config/nullos-login"
+    readonly property var looks: [ { id: "dark", name: "Dark" }, { id: "color", name: "Color" }, { id: "white", name: "White" } ]
+    property var themes: []                // SDDM themes: {id, name, dir, shot}
+    property string sddmTheme: ""
+    property string nullLook: "dark"       // the nullos login theme's look now
+    property string loginPref: "follow"
+    property string splashPref: "follow"
+    property string splashTheme: ""
+    property string splashEngine: ""
+    property var splashes: []              // Global Themes that have a splash: {id, name}
+
+    function pref(key) {
+        var m = nullos.readFile(prefsFile).match(new RegExp("^" + key + "=(.*)$", "m"))
+        return m ? m[1].trim() : "follow"
+    }
+    function savePrefs(login, splash) {
+        nullos.start("prefs", "sh", ["-c", "mkdir -p \"$(dirname \"$1\")\" && printf 'login=%s\\nsplash=%s\\n' \"$2\" \"$3\" > \"$1\"", "sh", prefsFile, login, splash])
+    }
+    function metaValue(text, key) { var m = text.match(new RegExp("^" + key + "=(.*)$", "m")); return m ? m[1].trim() : "" }
+    function refresh() {
+        var list = []
+        nullos.read("ls", ["/usr/share/sddm/themes"]).split("\n").forEach(function (d) {
+            if (!d) return
+            var dir = "/usr/share/sddm/themes/" + d, meta = nullos.readFile(dir + "/metadata.desktop")
+            if (!meta) return
+            var shot = metaValue(meta, "Screenshot")
+            list.push({ id: d, name: metaValue(meta, "Name") || d, dir: dir, shot: shot ? dir + "/" + shot : "" })
+        })
+        themes = list.sort(function (a, b) { return (b.id === "nullos") - (a.id === "nullos") || a.name.localeCompare(b.name) })
+        var conf = nullos.read("sh", ["-c", "cat /etc/sddm.conf /etc/sddm.conf.d/*.conf 2>/dev/null"])
+        var cur = ""; conf.split("\n").forEach(function (l) { var m = l.match(/^Current=(.*)$/); if (m) cur = m[1].trim() })
+        sddmTheme = cur || "breeze"
+        nullLook = metaValue(nullos.readFile("/usr/share/sddm/themes/nullos/theme.conf.user"), "look") || "dark"
+        loginPref = pref("login"); splashPref = pref("splash")
+        splashTheme = Kcfg.get(nullos, "ksplashrc", ["KSplash"], "Theme", "org.nullos.dark.desktop")
+        splashEngine = Kcfg.get(nullos, "ksplashrc", ["KSplash"], "Engine", "KSplashQML")
+        var sp = []
+        nullos.read("ls", ["/usr/share/plasma/look-and-feel"]).split("\n").forEach(function (d) {
+            if (!d || !nullos.exists("/usr/share/plasma/look-and-feel/" + d + "/contents/splash")) return
+            var meta = nullos.readFile("/usr/share/plasma/look-and-feel/" + d + "/metadata.json")
+            var n = (meta.match(/"Name"\s*:\s*"([^"]+)"/) || [])[1] || d
+            sp.push({ id: d, name: n })
+        })
+        splashes = sp
+    }
+    // the splash choices: follow, each nullos look, other themes' splashes, none
+    readonly property var splashChoices: {
+        var c = [ { v: "follow", name: "Follow the mode" } ]
+        looks.forEach(function (l) { c.push({ v: "org.nullos." + l.id + ".desktop", name: "nullos " + l.name }) })
+        splashes.forEach(function (s) { if (s.id.indexOf("org.nullos.") !== 0) c.push({ v: s.id, name: s.name }) })
+        c.push({ v: "none", name: "None (straight to the desktop)" })
+        return c
+    }
+    function setSplash(v) {
+        savePrefs(loginPref, v)
+        var mode = nullos.mode || "dark"
+        var theme = v === "follow" ? "org.nullos." + mode + ".desktop" : v
+        if (v === "none") {
+            nullos.start("splash", "sh", ["-c", "kwriteconfig6 --file ksplashrc --group KSplash --key Engine none && kwriteconfig6 --file ksplashrc --group KSplash --key Theme None"])
+        } else {
+            nullos.start("splash", "sh", ["-c", "kwriteconfig6 --file ksplashrc --group KSplash --key Engine KSplashQML && kwriteconfig6 --file ksplashrc --group KSplash --key Theme \"$1\"", "sh", theme])
+        }
+    }
+    function setLoginLook(v) {
+        savePrefs(v, splashPref)
+        nullos.start("login", "pkexec", ["/usr/libexec/nullos-login-look", v === "follow" ? (nullos.mode || "dark") : v])
+    }
+    function setSddmTheme(id) {
+        nullos.start("login", "pkexec", ["/usr/bin/tee", "/etc/sddm.conf.d/20-nullos-theme.conf"],
+                     "[Theme]\nCurrent=" + id + "\nCursorTheme=breeze_cursors\n")
+    }
+
+    Component.onCompleted: refresh()
+    Connections {
+        target: nullos
+        function onDone(tag, code, out) {
+            if (tag !== "login" && tag !== "splash" && tag !== "prefs") return
+            if (code !== 0 && code !== 126) pg.message = out
+            pg.refresh()
+        }
+    }
+
+    // ================= login screen
+    Section {
+        title: "Login screen"
+        RowLayout {
+            spacing: Kirigami.Units.largeSpacing
+            Repeater {
+                model: pg.themes
+                delegate: Choice {
+                    required property var modelData
+                    name: modelData.name
+                    blurb: modelData.id === "nullos" ? "Your prompt on the horizon" : ""
+                    current: pg.sddmTheme === modelData.id
+                    onClicked: pg.setSddmTheme(modelData.id)
+                    Image {
+                        anchors.fill: parent
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        source: modelData.id === "nullos"
+                                ? "file:///usr/share/plasma/look-and-feel/org.nullos." + pg.nullLook + ".desktop/contents/previews/splash.png"
+                                : (modelData.shot ? "file://" + modelData.shot : "")
+                    }
+                }
+            }
+            Item { Layout.fillWidth: true; Layout.preferredWidth: 1; visible: pg.themes.length < 3 }
+            Item { Layout.fillWidth: true; Layout.preferredWidth: 1; visible: pg.themes.length < 2 }
+        }
+        Row2 {
+            visible: pg.sddmTheme === "nullos"
+            label: "nullos look"
+            sub: pg.loginPref === "follow" ? "Changes with your mode (now " + pg.nullLook + ")" : "Stays the same whatever the mode"
+            QQC2.ComboBox {
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 11
+                model: ["Follow the mode"].concat(pg.looks.map(function (l) { return "Always " + l.name }))
+                currentIndex: pg.loginPref === "follow" ? 0 : 1 + pg.looks.findIndex(function (l) { return l.id === pg.loginPref })
+                onActivated: function (i) { pg.setLoginLook(i === 0 ? "follow" : pg.looks[i - 1].id) }
+            }
+        }
+        Row2 {
+            label: "Try it"
+            sub: "Opens the login screen in a window; nothing signs in"
+            QQC2.Button {
+                text: "Test"; icon.name: "media-playback-start"
+                onClicked: nullos.start("test", "sddm-greeter-qt6", ["--test-mode", "--theme", "/usr/share/sddm/themes/" + pg.sddmTheme])
+            }
+        }
+        QQC2.Label {
+            Layout.fillWidth: true; wrapMode: Text.WordWrap; opacity: 0.6
+            text: "The login screen is shared by everyone on this computer."
+        }
+    }
+
+    // ================= loading screen
+    Section {
+        title: "Loading screen"
+        Row2 {
+            label: "After you sign in"
+            sub: pg.splashEngine === "none" ? "Nothing: the desktop appears when it's ready" : "Now: " + pg.splashTheme
+            QQC2.ComboBox {
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 14
+                model: pg.splashChoices.map(function (c) { return c.name })
+                currentIndex: Math.max(0, pg.splashChoices.findIndex(function (c) { return c.v === pg.splashPref }))
+                onActivated: function (i) { pg.setSplash(pg.splashChoices[i].v) }
+            }
+        }
+        RowLayout {
+            visible: pg.splashEngine !== "none"
+            spacing: Kirigami.Units.largeSpacing
+            Image {
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 16
+                Layout.preferredHeight: width * 9 / 16
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                source: "file:///usr/share/plasma/look-and-feel/" + pg.splashTheme + "/contents/previews/splash.png"
+            }
+            QQC2.Button {
+                text: "Preview"; icon.name: "media-playback-start"
+                onClicked: nullos.start("test", "ksplashqml", ["--test", "--window", pg.splashTheme])
+            }
+        }
+    }
+}

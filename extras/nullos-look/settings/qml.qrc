@@ -12,6 +12,7 @@
     <file>qml/DisplayPage.qml</file>
     <file>qml/Kcfg.js</file>
     <file>qml/LockingPage.qml</file>
+    <file>qml/LoginPage.qml</file>
     <file>qml/Main.qml</file>
     <file>qml/NetworkPage.qml</file>
     <file>qml/PermissionsPage.qml</file>

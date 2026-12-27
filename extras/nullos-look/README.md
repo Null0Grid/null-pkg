@@ -49,6 +49,7 @@ Pages are grouped like KDE's, with a search box.
 | | Sound | output and input device, volume, mute | pactl (PipeWire) |
 | Look | Appearance | Dark / Color / White | null-mode |
 | | Taskbar | wall, floating or full, hiding | null-bar |
+| | Login & Loading | login screen theme (nullos or any SDDM theme) and its nullos look, follow the mode or fixed; loading screen (follow the mode, a fixed splash, KDE's, none); test and preview | /etc/sddm.conf.d via pkexec tee, nullos-login-look; ksplashrc; ~/.config/nullos-login tells null-mode what's pinned |
 | Apps | Default Apps | browser, email, files, terminal, text, pictures, video, music, PDF | ~/.config/mimeapps.list, kdeglobals |
 | | Apps & Updates | check, install updates, install and remove apps | null via pkexec (builds as the null-build service, log in /var/log/null-build.log) |
 | | Autostart | apps that open at sign-in; switch off system ones | ~/.config/autostart |
