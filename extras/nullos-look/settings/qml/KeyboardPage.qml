@@ -195,7 +195,7 @@ SettingsPage {
         width: Math.min(parent ? parent.width - 40 : 500, Kirigami.Units.gridUnit * 26)
         modal: true
         title: "Detect the layout of " + (kb.selected ? kb.selected.name : "")
-        standardButtons: QQC2.Dialog.Cancel
+        contentHeight: detectCol.implicitHeight   // the window's X cancels
         property int step: 0
         property var codes: []
         property var found: []
@@ -233,6 +233,7 @@ SettingsPage {
         }
         Timer { id: checkLater; interval: 200; property int code: 0; onTriggered: detect.accept(code) }
         ColumnLayout {
+            id: detectCol
             width: detect.availableWidth
             spacing: Kirigami.Units.largeSpacing
             Item {      // takes the keys while the questions show

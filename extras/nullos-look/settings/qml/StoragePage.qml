@@ -155,7 +155,8 @@ SettingsPage {
         y: parent ? Math.round((parent.height - height) / 3) : 0
         modal: true
         title: "Empty the Trash?"
-        QQC2.Label { text: "Everything in the Trash is deleted for good." }
+        contentHeight: trashText.implicitHeight
+        QQC2.Label { id: trashText; text: "Everything in the Trash is deleted for good." }
         footer: QQC2.DialogButtonBox {
             QQC2.Button { text: "Cancel"; QQC2.DialogButtonBox.buttonRole: QQC2.DialogButtonBox.RejectRole }
             QQC2.Button { text: "Empty the Trash"; QQC2.DialogButtonBox.buttonRole: QQC2.DialogButtonBox.AcceptRole }

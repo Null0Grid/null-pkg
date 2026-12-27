@@ -175,8 +175,9 @@ ColumnLayout {
         width: Math.min(parent ? parent.width - 40 : 500, Kirigami.Units.gridUnit * 28)
         modal: true
         title: "Add a " + picker.noun
-        standardButtons: QQC2.Dialog.Close
+        contentHeight: addCol.implicitHeight      // the window's X closes it
         ColumnLayout {
+            id: addCol
             width: addDialog.availableWidth
             spacing: Kirigami.Units.largeSpacing
             QQC2.Label {
