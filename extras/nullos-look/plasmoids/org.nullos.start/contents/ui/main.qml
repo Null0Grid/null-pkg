@@ -126,12 +126,22 @@ PlasmoidItem {
     toolTipMainText: "Start"
     toolTipSubText: "Apps, search and power"
 
-    // the Null mark in the bar
+    // the Null mark in the bar: a square as thick as the bar, like KDE's own menu button
+    readonly property bool vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
+    readonly property bool inPanel: [PlasmaCore.Types.TopEdge, PlasmaCore.Types.RightEdge, PlasmaCore.Types.BottomEdge,
+                                     PlasmaCore.Types.LeftEdge].includes(Plasmoid.location)
     compactRepresentation: MouseArea {
         id: button
         property bool wasExpanded
-        Layout.minimumWidth: Kirigami.Units.iconSizes.medium
-        Layout.minimumHeight: Kirigami.Units.iconSizes.medium
+        readonly property real side: !start.inPanel ? Kirigami.Units.iconSizes.large
+                                     : start.vertical ? (parent ? parent.width : Kirigami.Units.iconSizes.large)
+                                                      : (parent ? parent.height : Kirigami.Units.iconSizes.large)
+        Layout.minimumWidth: start.vertical ? -1 : side
+        Layout.minimumHeight: start.vertical ? side : -1
+        Layout.preferredWidth: side
+        Layout.preferredHeight: side
+        Layout.maximumWidth: start.vertical ? Infinity : side
+        Layout.maximumHeight: start.vertical ? side : Infinity
         hoverEnabled: true
         onPressed: wasExpanded = start.expanded
         onClicked: {
