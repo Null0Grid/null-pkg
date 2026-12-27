@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch for blocked keyboards and mice
+
+[Path]
+PathChanged=/run/nullos/input-blocked.json
+
+[Install]
+WantedBy=default.target

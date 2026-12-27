@@ -1,0 +1,2 @@
+# nullos: decide which keyboards and mice work whenever one comes or goes (null-input-guard)
+SUBSYSTEM=="input", KERNEL=="input[0-9]*", ACTION=="add|remove", RUN+="/usr/libexec/null-input-guard apply"

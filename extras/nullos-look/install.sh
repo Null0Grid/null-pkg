@@ -132,6 +132,15 @@ grep -q nullos-applications /etc/zsh/zshenv 2>/dev/null ||
 install -m644 systemd/nullos-applications.path systemd/nullos-applications.service /usr/lib/systemd/user/
 systemctl --global enable nullos-applications.path nullos-applications.service >/dev/null 2>&1 || true
 systemctl --global enable nullos-mode-sync.path >/dev/null 2>&1 || true
+# which keyboards and mice work (null-input-guard): udev asks it whenever one comes or goes;
+# Settings > Keyboard / Mouse & Touchpad change it with your password
+install -Dm755 input-guard/null-input-guard /usr/libexec/null-input-guard
+install -Dm644 input-guard/70-nullos-input-guard.rules /usr/lib/udev/rules.d/70-nullos-input-guard.rules
+install -Dm644 input-guard/org.nullos.input-guard.policy /usr/share/polkit-1/actions/org.nullos.input-guard.policy
+install -m644 input-guard/nullos-input-notify.path input-guard/nullos-input-notify.service /usr/lib/systemd/user/
+systemctl --global enable nullos-input-notify.path >/dev/null 2>&1 || true
+udevadm control --reload 2>/dev/null || true
+/usr/libexec/null-input-guard apply || echo "keyboard and mouse lock: see the line above" >&2
 echo "installed: Null Dark, Null Color, Null White"
 echo "now run (as yourself, not sudo):  null-mode dark,  null-bar setup  and  null-desktop"
 echo "(after an update, restart the desktop once:  systemctl --user restart plasma-plasmashell; animations need a log out and back in)"

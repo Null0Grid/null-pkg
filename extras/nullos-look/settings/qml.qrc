@@ -10,6 +10,7 @@
     <file>qml/DateTimePage.qml</file>
     <file>qml/DayNightPage.qml</file>
     <file>qml/DefaultAppsPage.qml</file>
+    <file>qml/DeviceGuard.qml</file>
     <file>qml/DisplayPage.qml</file>
     <file>qml/Kcfg.js</file>
     <file>qml/KeyboardPage.qml</file>

@@ -86,6 +86,8 @@ SettingsPage {
         }
     }
 
+    DeviceGuard { kind: "keyboard"; page: pg }
+
     Section {
         title: "Layouts"
         Repeater {

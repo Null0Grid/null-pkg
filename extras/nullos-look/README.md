@@ -47,8 +47,8 @@ Pages are grouped like KDE's, with a search box.
 | | Bluetooth & Signals | Bluetooth devices: name, MAC, maker, Classic/LE, 2.4 GHz, RSSI; pair, connect, forget. Wi-Fi access points: BSSID, maker, band, MHz, channel | BlueZ over D-Bus; nmcli; hwdata's oui.txt |
 | Hardware | Display | resolution, refresh rate, scale, brightness | kscreen-doctor |
 | | Sound | output and input device, volume, mute | pactl (PipeWire) |
-| | Mouse & Touchpad | per device: on/off, speed, acceleration, left-handed, natural scrolling, scroll speed; touchpads: tap to click, off while typing, two-finger scrolling; double-click speed | KWin's input devices over D-Bus (KWin saves to kcminputrc); kdeglobals |
-| | Keyboard | layouts (add, remove, main one), hold-a-key, repeat delay and speed, Num Lock at start, Caps Lock and Compose keys, test box; shortcuts open KDE's editor | kxkbrc + KWin's reloadConfig; kcminputrc; xkb's evdev.lst |
+| | Mouse & Touchpad | which mice and touchpads work (see below); per device: on/off, speed, acceleration, left-handed, natural scrolling, scroll speed; touchpads: tap to click, off while typing, two-finger scrolling; double-click speed | KWin's input devices over D-Bus (KWin saves to kcminputrc); kdeglobals |
+| | Keyboard | which keyboards work (see below); layouts (add, remove, main one), hold-a-key, repeat delay and speed, Num Lock at start, Caps Lock and Compose keys, test box; shortcuts open KDE's editor | kxkbrc + KWin's reloadConfig; kcminputrc; xkb's evdev.lst |
 | | Printers | printers, default, test page, queue, add a network printer (driverless IPP Everywhere), remove; offers to install CUPS when missing | lpstat, lpoptions, lp, cancel; lpadmin via pkexec |
 | Look | Appearance | Dark / Color / White | null-mode |
 | | Taskbar | wall, floating or full, hiding | null-bar |
@@ -69,6 +69,28 @@ Pages are grouped like KDE's, with a search box.
 | | Power Management | dim, screen off, sleep, power button, lid; plugged in / on battery | powerdevilrc |
 | | Users | picture, full name, password | ~/.face.icon; chfn, chpasswd via pkexec (password on stdin) |
 | | Session | on sign-in: reopen / saved / empty; confirm; sign out, restart, shut down | ksmserverrc; org.kde.Shutdown |
+
+### Which keyboards and mice work (`input-guard/`)
+
+`null-input-guard` (in `/usr/libexec`) decides which keyboards, mice and touchpads work. udev runs
+it whenever one comes or goes. A device that must not work is switched off in the kernel
+(`/sys/class/input/inputN/inhibited`), so its keys reach nothing: not the desktop, the login
+screen or a console. Settings > Keyboard and Mouse & Touchpad show the list:
+
+- **Block new keyboards and mice**: anything plugged in (USB) or connected (Bluetooth) later
+  stays off, with a notification, until you press Allow. That needs your password, so a device
+  can't allow itself. Turning it on allows what is plugged in at that moment.
+- Each allowed device has its own switch; two work at once only if both are on. Forget removes it.
+- The built-in keyboard and touchpad are **Always on** or **Off while another works**: then you
+  can rest things on the laptop's keyboard, and it comes back when the other one is gone.
+- It refuses to switch off or forget your last working keyboard.
+- Locked out anyway (your only allowed keyboard broke)? Add `nullos.input=open` to the kernel line
+  at the boot menu: everything works for that boot.
+- Never touched: the power button, lid, sound jacks, and virtual devices made by programs.
+- Limit: a device is known by its USB IDs and serial, or its Bluetooth address. A malicious USB
+  device that copies the exact IDs of a keyboard you allowed gets in.
+
+The rules live in `/etc/nullos/input-guard.json`.
 
 The offline map's dots (`settings/qml/WorldDots.js`) are made by `settings/make-worldmap.py`
 from Natural Earth's 110m land outlines (public domain).

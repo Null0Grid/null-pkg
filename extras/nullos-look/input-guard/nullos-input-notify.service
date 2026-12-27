@@ -1,0 +1,6 @@
+[Unit]
+Description=Tell you about a blocked keyboard or mouse
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/null-input-guard notify

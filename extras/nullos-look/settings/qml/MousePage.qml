@@ -1,4 +1,4 @@
-// Mouse & Touchpad: one card per device, changed live through KWin (which saves each change
+// Mouse & Touchpad: which devices work (DeviceGuard), then one card per device, changed live through KWin (which saves each change
 // to ~/.config/kcminputrc for that device). Double-click speed is shared, in kdeglobals.
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -17,7 +17,7 @@ SettingsPage {
     function refresh() {
         devices = nullos.inputDevices().filter(function (d) { return d.pointer && d.enabled !== undefined })
         dclick = parseInt(Kcfg.get(nullos, "kdeglobals", ["KDE"], "DoubleClickInterval", 400)) || 400
-        note = devices.length ? "" : "No mouse or touchpad found. This page needs the Plasma (Wayland) session."
+        note = devices.length ? "" : "Speed and scrolling settings show up in the Plasma (Wayland) session."
     }
     function set(d, prop, value) {
         if (!nullos.inputSet(d.sysName, prop, value)) message = "Couldn't change " + d.name
@@ -30,6 +30,8 @@ SettingsPage {
         function onDone(tag, code, out) { if (tag === "dclick") { if (code !== 0) pg.message = out; pg.refresh() } }
     }
 
+    DeviceGuard { kind: "pointer"; page: pg }
+
     Repeater {
         model: pg.devices
         delegate: Section {
@@ -37,11 +39,6 @@ SettingsPage {
             required property var modelData
             readonly property var d: modelData
             title: (d.touchpad ? "Touchpad · " : "Mouse · ") + d.name
-            Row2 {
-                label: "Use this device"
-                sub: d.touchpad ? "Turn off to use only a mouse" : ""
-                QQC2.Switch { checked: card.d.enabled; onToggled: pg.set(card.d, "enabled", checked) }
-            }
             Row2 {
                 label: "Pointer speed"
                 visible: !!card.d.supportsPointerAcceleration

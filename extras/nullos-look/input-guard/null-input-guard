@@ -1,0 +1,326 @@
+#!/usr/bin/env python3
+# null-input-guard: which keyboards and mice work on nullos.
+#
+# udev runs "null-input-guard apply" whenever an input device comes or goes. It groups the
+# kernel's input devices by the physical thing they belong to (a USB keyboard is often 3 of
+# them: keys, media keys, power keys), decides for each thing, and blocks the ones that must
+# not work through the kernel's own switch, /sys/class/input/inputN/inhibited: a blocked
+# device's keys and moves reach nothing, not the desktop, the login screen or a console.
+#
+#   * New USB and Bluetooth keyboards and mice are blocked until you allow them, when
+#     "block new" is on. Allowing needs your password (pkexec), so a device can't allow itself.
+#   * You can switch off an allowed device without forgetting it.
+#   * The laptop's own keyboard and touchpad are "always" on, or "fallback": off while an
+#     allowed external one of the same kind works, back on when it's gone.
+#   * It never leaves you with no keyboard by your own switch: "off" refuses the last one.
+#   * nullos.input=open on the kernel command line lets everything work for that boot.
+#   * Devices that aren't keyboards or mice (power button, lid, sound jacks, virtual devices
+#     made by programs) are never touched.
+#
+# Commands (all but list and notify need root; Settings runs them through pkexec):
+#   list                       devices and the rules, as JSON
+#   apply                      decide and set every device (udev calls this)
+#   allow ID | forget ID       allow a device / forget it (blocked again if block new is on)
+#   on ID | off ID             switch an allowed device on or off
+#   builtin keyboard|pointer always|fallback
+#   block on|off               block new devices (turning it on allows what is plugged in now)
+#   notify                     (as you) show a notification for newly blocked devices
+import fcntl, json, os, re, subprocess, sys
+
+SYS = os.environ.get("NULL_INPUT_SYSFS", "/sys")             # test overrides
+CONF = os.environ.get("NULL_INPUT_CONF", "/etc/nullos/input-guard.json")
+RUN = os.environ.get("NULL_INPUT_RUN", "/run/nullos")
+CMDLINE = os.environ.get("NULL_INPUT_CMDLINE", "/proc/cmdline")
+BLOCKED = RUN + "/input-blocked.json"
+
+BUS = {0x03: "usb", 0x05: "bluetooth", 0x06: "virtual", 0x10: "builtin", 0x11: "builtin", 0x18: "builtin",
+       0x19: "builtin", 0x1C: "builtin", 0x1E: "builtin"}   # isa, i8042 (PS/2), i2c, host, spi, rmi
+KEY_Q, KEY_A, KEY_Z, KEY_SPACE, BTN_LEFT, BTN_TOOL_FINGER, BTN_TOUCH = 16, 30, 44, 57, 272, 325, 330
+
+
+def die(msg):
+    print("null-input-guard: " + msg, file=sys.stderr)
+    sys.exit(1)
+
+
+def read(path, default=""):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
+def bits(text):
+    """A sysfs capability bitmap ("120013 0 ...", most significant long first) as a set of bit numbers."""
+    out, words = set(), text.split()
+    for i, w in enumerate(reversed(words)):
+        v = int(w, 16)
+        n = 0
+        while v:
+            if v & 1:
+                out.add(i * 64 + n)
+            v >>= 1
+            n += 1
+    return out
+
+
+def load_conf():
+    try:
+        with open(CONF) as f:
+            c = json.load(f)
+    except (OSError, ValueError):
+        c = {}
+    c.setdefault("block", False)
+    c.setdefault("allowed", {})       # id -> {"name", "kind", "bus"}
+    c.setdefault("off", [])
+    c.setdefault("builtin", {"keyboard": "always", "pointer": "always"})
+    return c
+
+
+def save_conf(c):
+    os.makedirs(os.path.dirname(CONF), exist_ok=True)
+    tmp = CONF + ".new"
+    with open(tmp, "w") as f:
+        json.dump(c, f, indent=2, sort_keys=True)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, CONF)
+
+
+def physical(dev):
+    """The USB device directory an input device hangs off, if any."""
+    d = os.path.realpath(dev)
+    while d and d != "/" and not d.endswith("/devices"):
+        if os.path.exists(d + "/idVendor") and os.path.exists(d + "/idProduct"):
+            return d
+        d = os.path.dirname(d)
+    return None
+
+
+def kind_of(inp):
+    keys = bits(read(inp + "/capabilities/key", "0"))
+    rel = bits(read(inp + "/capabilities/rel", "0"))
+    ab = bits(read(inp + "/capabilities/abs", "0"))
+    props = bits(read(inp + "/properties", "0"))
+    if {KEY_Q, KEY_A, KEY_Z, KEY_SPACE} <= keys:
+        return "keyboard"
+    if {0, 1} <= ab and BTN_TOOL_FINGER in keys and 1 not in props:   # 1 = INPUT_PROP_DIRECT (a touchscreen)
+        return "touchpad"
+    if {0, 1} <= rel or ({0, 1} <= ab and (BTN_LEFT in keys or BTN_TOUCH in keys)):
+        return "mouse"
+    return "keys" if keys else None
+
+
+def scan():
+    """Physical devices: id -> {id, name, bus, builtin, kinds, inputs}."""
+    things = {}
+    base = SYS + "/class/input"
+    try:
+        names = sorted(n for n in os.listdir(base) if re.fullmatch(r"input\d+", n))
+    except OSError:
+        names = []
+    for n in names:
+        inp = base + "/" + n
+        try:
+            bus = BUS.get(int(read(inp + "/id/bustype", "0"), 16), "other")
+        except ValueError:
+            bus = "other"
+        kind = kind_of(inp)
+        if bus in ("virtual", "other") or kind is None:
+            continue
+        name = read(inp + "/name", n)
+        builtin = bus == "builtin"
+        if bus == "usb":
+            usb = physical(inp + "/device")
+            if not usb:
+                continue
+            if read(usb + "/removable") == "fixed":                       # a laptop's internal USB keyboard
+                builtin = True
+            serial = read(usb + "/serial")
+            dev_id = "usb:%s:%s:%s" % (read(usb + "/idVendor"), read(usb + "/idProduct"), serial or read(usb + "/product") or name)
+            name = (read(usb + "/manufacturer") + " " + read(usb + "/product")).strip() or name
+        elif bus == "bluetooth":
+            mac = read(inp + "/uniq").lower()
+            dev_id = "bt:" + (mac or name)
+        else:
+            if kind == "keys":                # power button, lid, hotkeys: leave alone
+                continue
+            dev_id = "builtin:" + kind + ":" + name
+        label = ("Built-in " + ("keyboard" if kind == "keyboard" else "touchpad" if kind == "touchpad" else "mouse")) if builtin else name
+        t = things.setdefault(dev_id, {"id": dev_id, "name": label, "detail": name, "bus": "builtin" if builtin else bus,
+                                       "builtin": builtin, "kinds": [], "inputs": []})
+        if kind not in t["kinds"]:
+            t["kinds"].append(kind)
+        t["inputs"].append(n)
+    # an external thing with only extra keys (a remote, a headset) isn't a keyboard or mouse
+    return {k: t for k, t in things.items() if t["builtin"] or set(t["kinds"]) & {"keyboard", "mouse", "touchpad"}}
+
+
+def group(t):
+    """keyboard or pointer: what a device counts as, for the built-in fallback and the pages."""
+    return "keyboard" if "keyboard" in t["kinds"] else "pointer"
+
+
+def decide(things, c):
+    """id -> (works, why)."""
+    if "nullos.input=open" in read(CMDLINE).split():
+        return {k: (True, "open") for k in things}
+    out = {}
+    for k, t in things.items():
+        if t["builtin"]:
+            continue
+        if k in c["allowed"]:
+            out[k] = (k not in c["off"], "allowed" if k not in c["off"] else "off")
+        else:
+            out[k] = (not c["block"], "new" if c["block"] else "unknown")
+    for k, t in things.items():
+        if not t["builtin"]:
+            continue
+        g = group(t)
+        others = [o for o, (works, _) in out.items() if works and group(things[o]) == g]
+        if c["builtin"].get(g) == "fallback" and others:
+            out[k] = (False, "fallback")
+        else:
+            out[k] = (True, "builtin")
+    return out
+
+
+def apply(c=None):
+    c = c or load_conf()
+    os.makedirs(RUN, exist_ok=True)
+    with open(RUN + "/input-guard.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        things = scan()
+        verdict = decide(things, c)
+        failed = []
+        for k, t in things.items():
+            want = "0" if verdict[k][0] else "1"
+            for n in t["inputs"]:
+                p = SYS + "/class/input/" + n + "/inhibited"
+                if read(p, None) is None:
+                    failed.append(n)
+                    continue
+                if read(p) != want:
+                    try:
+                        with open(p, "w") as f:
+                            f.write(want)
+                    except OSError:
+                        failed.append(n)
+        blocked = [{"id": k, "name": things[k]["name"], "kind": group(things[k])} for k, (w, why) in verdict.items() if why == "new"]
+        tmp = BLOCKED + ".new"
+        with open(tmp, "w") as f:
+            json.dump(blocked, f)
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, BLOCKED)
+    if failed:
+        die("couldn't switch " + ", ".join(failed) + " (the kernel needs inhibited support, 5.11 or newer)")
+
+
+def listing():
+    c = load_conf()
+    things = scan()
+    verdict = decide(things, c)
+    devs = []
+    for k, t in sorted(things.items(), key=lambda kv: (not kv[1]["builtin"], kv[1]["name"].lower())):
+        works, why = verdict[k]
+        devs.append({"id": k, "name": t["name"], "detail": t["detail"], "bus": t["bus"], "builtin": t["builtin"], "kind": group(t),
+                     "kinds": t["kinds"], "allowed": k in c["allowed"], "works": works, "why": why})
+    # allowed devices that aren't plugged in now, so you can forget them
+    for k, a in sorted(c["allowed"].items()):
+        if k not in things:
+            devs.append({"id": k, "name": a.get("name", k), "detail": "", "bus": a.get("bus", ""), "builtin": False, "kind": a.get("kind", "keyboard"),
+                         "kinds": [], "allowed": True, "works": False, "why": "away" if k not in c["off"] else "off"})
+    print(json.dumps({"block": c["block"], "builtin": c["builtin"], "open": "nullos.input=open" in read(CMDLINE).split(),
+                      "devices": devs}))
+
+
+def working_keyboards(things, c):
+    return [k for k, (w, _) in decide(things, c).items() if w and group(things[k]) == "keyboard"]
+
+
+def need_root():
+    if os.geteuid() != 0:
+        die("run this as root (Settings uses pkexec)")
+
+
+def notify():
+    """Run as the signed-in user (a user unit watches the blocked list): tell them once per device."""
+    try:
+        with open(BLOCKED) as f:
+            blocked = json.load(f)
+    except (OSError, ValueError):
+        return
+    seen_path = os.path.expanduser("~/.cache/nullos-input-notified")
+    seen = set(read(seen_path).split("\n")) if os.path.exists(seen_path) else set()
+    for b in blocked:
+        if b["id"] in seen:
+            continue
+        what = "keyboard" if b["kind"] == "keyboard" else "mouse"
+        subprocess.call(["gdbus", "call", "--session", "--dest", "org.freedesktop.Notifications",
+                         "--object-path", "/org/freedesktop/Notifications", "--method", "org.freedesktop.Notifications.Notify",
+                         "Settings", "0", "input-keyboard" if what == "keyboard" else "input-mouse",
+                         "Blocked a new " + what, b["name"] + " was plugged in or connected and can't be used. "
+                         "If it's yours, allow it in Settings > " + ("Keyboard" if what == "keyboard" else "Mouse & Touchpad") + ".",
+                         "[]", "{'urgency': <byte 2>}", "0"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        seen.add(b["id"])
+    # keep only what is still blocked, so plugging it in again later tells you again
+    now = {b["id"] for b in blocked}
+    os.makedirs(os.path.dirname(seen_path), exist_ok=True)
+    with open(seen_path, "w") as f:
+        f.write("\n".join(sorted(s for s in seen if s in now)))
+
+
+def main(argv):
+    if not argv:
+        die("usage: null-input-guard list|apply|allow|forget|on|off|builtin|block|notify")
+    cmd, args = argv[0], argv[1:]
+    if cmd == "list":
+        return listing()
+    if cmd == "notify":
+        return notify()
+    need_root()
+    c = load_conf()
+    things = scan()
+    if cmd == "apply":
+        return apply(c)
+    if cmd in ("allow", "forget", "on", "off") and len(args) == 1:
+        k = args[0]
+        if cmd == "allow":
+            if k not in things:
+                die("that device isn't plugged in")
+            t = things[k]
+            c["allowed"][k] = {"name": t["name"], "kind": group(t), "bus": t["bus"]}
+            if k in c["off"]:
+                c["off"].remove(k)
+        elif cmd == "forget":
+            c["allowed"].pop(k, None)
+            c["off"] = [o for o in c["off"] if o != k]
+            if k in things and group(things[k]) == "keyboard" and not working_keyboards(things, c) and working_keyboards(things, load_conf()):
+                die("that's your only working keyboard; plug in or allow another one first")
+        elif cmd == "on":
+            if k not in c["allowed"]:
+                die("allow the device first")
+            c["off"] = [o for o in c["off"] if o != k]
+        else:
+            if k not in c["allowed"]:
+                die("allow the device first")
+            if k not in c["off"]:
+                c["off"].append(k)
+            if k in things and group(things[k]) == "keyboard" and not working_keyboards(things, c):
+                die("that's your only working keyboard; you'd have no way to type")
+    elif cmd == "builtin" and len(args) == 2 and args[0] in ("keyboard", "pointer") and args[1] in ("always", "fallback"):
+        c["builtin"][args[0]] = args[1]
+    elif cmd == "block" and len(args) == 1 and args[0] in ("on", "off"):
+        c["block"] = args[0] == "on"
+        if c["block"]:      # what is plugged in now is yours
+            for k, t in things.items():
+                if not t["builtin"] and k not in c["allowed"]:
+                    c["allowed"][k] = {"name": t["name"], "kind": group(t), "bus": t["bus"]}
+    else:
+        die("unknown command: " + " ".join(argv))
+    save_conf(c)
+    apply(c)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
