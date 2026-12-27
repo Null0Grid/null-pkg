@@ -3,6 +3,7 @@ Description=Keep ~/Applications in step with installed apps
 
 [Path]
 PathChanged=%h/Applications/.store/flatpak/app
+PathChanged=%h/Applications/.store/null
 PathChanged=/var/lib/null/apps
 MakeDirectory=yes
 Unit=nullos-applications.service

@@ -29,7 +29,7 @@ import tomllib
 import urllib.parse
 import urllib.request
 
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 ROOT = os.environ.get("NULL_ROOT", "").rstrip("/")   # testing: NULL_ROOT=/tmp/nulltest
 TARGET = ROOT or "/"                                 # where packages get installed
 STATE_DIR = ROOT + "/var/lib/null"
@@ -93,6 +93,15 @@ def is_newer(candidate, current):
 def open_db(readonly=False):
     if readonly:
         if not os.path.exists(DB_PATH):
+            if os.geteuid() != 0 and user_apps():   # only your own apps so far: show those
+                con = sqlite3.connect(":memory:")
+                con.row_factory = sqlite3.Row
+                con.executescript("CREATE TABLE packages (name TEXT PRIMARY KEY, version TEXT, installed_at TEXT, "
+                                  "source TEXT, reason TEXT, kind TEXT); CREATE TABLE upstream (name TEXT, "
+                                  "anitya_id INTEGER, latest TEXT, checked_at TEXT, error TEXT); "
+                                  "CREATE TABLE files (pkg TEXT, path TEXT, kind TEXT); "
+                                  "CREATE TABLE app_revisions (app TEXT, rev INTEGER, version TEXT, installed_at TEXT);")
+                return con
             die("no database yet - run: sudo null init")
         con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
         con.row_factory = sqlite3.Row
@@ -143,7 +152,27 @@ def load_recipes():
             print(yellow("warning: ") + f"skipping {path}: {e}", file=sys.stderr)
     return recipes
 
+USER_MODE = False      # set when you install, remove or revert apps without sudo
+
+def enter_user_mode():
+    """Apps installed without sudo are yours: their files go in ~/Applications/.store/null,
+    with their own small database in ~/.local/share/null. No password needed; system
+    packages still need sudo."""
+    global USER_MODE, STATE_DIR, DB_PATH, CACHE_DIR, SRC_DIR, BUILD_ROOT, LOG_DIR, LOCK_PATH, APPS_REL, APPS_DIR
+    home = os.path.expanduser("~")
+    USER_MODE = True
+    STATE_DIR = os.path.join(home, ".local/share/null")
+    DB_PATH = os.path.join(STATE_DIR, "apps.db")
+    CACHE_DIR = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(home, ".cache"), "null")
+    SRC_DIR = os.path.join(CACHE_DIR, "src")
+    BUILD_ROOT = os.path.join(CACHE_DIR, "build")
+    LOG_DIR = os.path.join(CACHE_DIR, "log")
+    LOCK_PATH = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or CACHE_DIR, "null-user.lock")
+    APPS_REL = APPS_DIR = os.path.join(home, "Applications/.store/null")
+
 def require_root():
+    if USER_MODE:
+        return
     if os.geteuid() != 0:
         die("this command changes the system - run it with sudo")
 
@@ -301,13 +330,14 @@ def ensure_build_user():
                     "-s", "/bin/false", "-c", "null build user", BUILD_USER], check=True)
 
 def as_build_user(cmd, cwd, env, log):
-    """Run a shell command as the build user, output appended to the log file."""
+    """Run a shell command as the build user (as you, for your own apps), output appended
+    to the log file."""
+    who = {} if USER_MODE else {"user": BUILD_USER, "group": BUILD_USER, "extra_groups": []}
     with open(log, "a") as lf:
         lf.write(f"\n$ {cmd}\n")
         lf.flush()
         p = subprocess.run(["bash", "-e", "-c", cmd], cwd=cwd, env=env,
-                           user=BUILD_USER, group=BUILD_USER, extra_groups=[],
-                           stdout=lf, stderr=subprocess.STDOUT)
+                           stdout=lf, stderr=subprocess.STDOUT, **who)
     return p.returncode
 
 def chown_tree(path, user):
@@ -499,6 +529,15 @@ def status_of(row, up):
         return pink(f"-> {up['latest']}")
     return green("up to date")
 
+def user_apps():
+    """Your own apps (installed without sudo), from ~/.local/share/null/apps.db."""
+    db = os.path.join(os.path.expanduser("~"), ".local/share/null/apps.db")
+    if os.geteuid() == 0 or not os.path.exists(db):
+        return []
+    with contextlib.closing(sqlite3.connect(f"file:{db}?mode=ro", uri=True)) as c:
+        c.row_factory = sqlite3.Row
+        return [dict(r) for r in c.execute("SELECT * FROM packages ORDER BY name")]
+
 def list_json(con, available):
     """null list --json (for nullos Settings): one object per package, no colors."""
     recipes = load_recipes()
@@ -528,6 +567,17 @@ def list_json(con, available):
                         "upstream_newer": bool(latest and is_newer(latest, rec["version"] if rec else r["version"])),
                         "checked_at": up["checked_at"] if up else None,
                         "sandbox": (sandbox_interfaces(r["name"], rec) if rec and is_app(rec) else None)})
+        for r in user_apps():          # yours, in ~/Applications
+            rec = recipes.get(r["name"])
+            out.append({"name": r["name"], "version": r["version"], "kind": "app", "source": "null",
+                        "user": True, "description": (rec or {}).get("description", ""), "core": False,
+                        "recipe_version": rec["version"] if rec else None,
+                        "upgradable": bool(rec and is_newer(rec["version"], r["version"])),
+                        "latest": None, "upstream_newer": False, "checked_at": None,
+                        "sandbox": sandbox_interfaces(r["name"], rec) if rec else None})
+    if available:                      # an app you already have isn't "available"
+        mine = {r["name"] for r in user_apps()}
+        out = [o for o in out if o["name"] not in mine]
     print(json.dumps(out))
 
 def cmd_list(args):
@@ -757,7 +807,7 @@ def run_script(recipe, which, log=None):
                        capture_output=True, text=True)
     if log:
         with open(log, "a") as lf:
-            lf.write(f"\n# {which} (as root)\n$ {cmd}\n{p.stdout}{p.stderr}")
+            lf.write(f"\n# {which} ({'as you' if USER_MODE else 'as root'})\n$ {cmd}\n{p.stdout}{p.stderr}")
     if p.returncode != 0:
         print(yellow(f"   warning: {which} script failed:\n{p.stdout}{p.stderr}"), file=sys.stderr)
 
@@ -844,7 +894,7 @@ def desktop_text(name, recipe):
     d = recipe.get("desktop", {}) if isinstance(recipe.get("desktop"), dict) else {}
     lines = ["[Desktop Entry]", "Type=Application",
              f"Name={d.get('name', recipe.get('title', name))}",
-             f"Exec={name} %U",
+             f"Exec={os.path.expanduser('~/.local/bin/' + name) if USER_MODE else name} %U",
              f"Terminal={'true' if d.get('terminal') else 'false'}",
              f"Categories={d.get('categories', 'Utility;')}",
              "X-Null-Managed=true"]
@@ -859,12 +909,16 @@ def wants_desktop(recipe):
     return bool(recipe.get("desktop"))
 
 def app_extra_files(name, recipe):
-    """The files an app puts outside its bundle: (recorded path, content, mode)."""
-    out = [(f"/usr/bin/{name}", launcher_text(name, recipe), 0o755)]
+    """The files an app puts outside its bundle: (recorded path, content, mode).
+    Yours (no sudo): the launcher in ~/.local/bin and the menu entry in ~/.local/share."""
+    home = os.path.expanduser("~")
+    bindir = os.path.join(home, ".local/bin") if USER_MODE else "/usr/bin"
+    appsdir = os.path.join(home, ".local/share/applications") if USER_MODE else "/usr/share/applications"
+    out = [(f"{bindir}/{name}", launcher_text(name, recipe), 0o755)]
     if sandbox_interfaces(name, recipe) is not None:
         out.append((f"{APPS_REL}/{name}/sandbox", sandbox_text(name, recipe), 0o644))
     if wants_desktop(recipe):
-        out.append((f"/usr/share/applications/null-{name}.desktop", desktop_text(name, recipe), 0o644))
+        out.append((f"{appsdir}/null-{name}.desktop", desktop_text(name, recipe), 0o644))
     return out
 
 def on_target(p):
@@ -875,15 +929,18 @@ def write_root_file(path, content, mode):
     tmp = os.path.join(os.path.dirname(path), f".null-tmp-{os.getpid()}-{os.path.basename(path)}")
     with open(tmp, "w") as f:
         f.write(content)
-    os.chown(tmp, 0, 0)
+    if not USER_MODE:
+        os.chown(tmp, 0, 0)
     os.chmod(tmp, mode)
     os.replace(tmp, path)
 
 def harden_tree(path):
-    """Bundles are owned by root and read-only for everyone else; no setuid/setgid."""
+    """Bundles are owned by root (yours, for your own apps) and read-only for everyone else;
+    no setuid/setgid."""
     for dirpath, dirnames, filenames in os.walk(path):
         for p in [dirpath] + [os.path.join(dirpath, n) for n in dirnames + filenames]:
-            os.lchown(p, 0, 0)
+            if not USER_MODE:
+                os.lchown(p, 0, 0)
             if not os.path.islink(p):
                 m = stat.S_IMODE(os.lstat(p).st_mode)
                 os.chmod(p, (m & ~0o7022) | (0o755 if os.path.isdir(p) else 0o644 if not m & 0o111 else 0o755))
@@ -940,13 +997,15 @@ def install_app(con, name, recipe, reason, args, position, keep_reason=False):
             f"the download was deleted. Do not install this file.")
     print(f"   {green('ok')} {dim(got)}")
 
-    # 3. unpack as the build user (never as root), then check the bundle
-    ensure_build_user()
+    # 3. unpack as the build user (never as root; as you for your own apps), then check it
+    if not USER_MODE:
+        ensure_build_user()
     work = os.path.join(BUILD_ROOT, "app-" + name)
     shutil.rmtree(work, ignore_errors=True)
     stage = os.path.join(work, "bundle")
     os.makedirs(stage)
-    chown_tree(work, BUILD_USER)
+    if not USER_MODE:
+        chown_tree(work, BUILD_USER)
     os.chmod(archive, 0o644)
     os.makedirs(LOG_DIR, exist_ok=True)
     log = os.path.join(LOG_DIR, f"{name}-{version}.log")
@@ -1000,7 +1059,7 @@ def install_app(con, name, recipe, reason, args, position, keep_reason=False):
     shutil.rmtree(work, ignore_errors=True)
     extra = dim(f" (removed old revision {', '.join(map(str, pruned))})") if pruned else ""
     print(f"{green('ok')}  installed {cyan(name)} {pink(version)} as revision {rev}{extra} - "
-          f"run it with: {name}")
+          f"run it with: {name}" + (dim(f"  (files: ~/Applications/.store/null/{name})") if USER_MODE else ""))
 
 def prune_revisions(con, name):
     """Keep the newest KEEP_REVISIONS, and never the one 'current' points at."""
@@ -1241,6 +1300,11 @@ def cmd_install(args):
         if not wanted:
             return
         order = plan(wanted, recipes, installed)
+        if USER_MODE:
+            system = [n for n, _ in order if not is_app(recipes[n])]
+            if system:
+                die(f"{', '.join(system)} {'is a system package' if len(system) == 1 else 'are system packages'} - "
+                    f"install {'it' if len(system) == 1 else 'them'} with sudo; apps install without it")
         for n, _ in order:
             check_installable(n, recipes[n])          # refuse before building anything
         print(f"{cyan('plan')}")
@@ -1585,6 +1649,19 @@ def main():
 
     args = p.parse_args()
     USE_COLOR = sys.stdout.isatty() and not args.no_color and "NO_COLOR" not in os.environ
+    # Without sudo, apps are yours: they install into ~/Applications (see enter_user_mode)
+    if os.geteuid() != 0 and args.cmd in ("install", "remove", "revert", "info"):
+        user_db = os.path.join(os.path.expanduser("~"), ".local/share/null/apps.db")
+        if args.cmd == "install":
+            recipes = load_recipes()
+            if args.packages and all(n in recipes and is_app(recipes[n]) for n in args.packages):
+                enter_user_mode()
+        else:
+            name = getattr(args, "package", None) or getattr(args, "app", None)
+            if name and os.path.exists(user_db):
+                with contextlib.closing(sqlite3.connect(f"file:{user_db}?mode=ro", uri=True)) as c:
+                    if c.execute("SELECT 1 FROM packages WHERE name=?", (name,)).fetchone():
+                        enter_user_mode()
     {"init": cmd_init, "list": cmd_list, "update": cmd_update, "info": cmd_info,
      "install": cmd_install, "upgrade": cmd_upgrade, "revert": cmd_revert, "fill-hashes": cmd_fill_hashes, "remove": cmd_remove, "sha256": cmd_sha256}[args.cmd](args)
 

@@ -109,6 +109,14 @@ icon = "nvim-linux-x86_64/share/icons/hicolor/128x128/apps/nvim.png"
 interfaces = ["home"]
 ```
 
+## Your own apps (no sudo)
+Run `null install <app>` without sudo and the app is yours: its files go in
+`~/Applications/.store/null/<app>` (shown as `~/Applications/<App name>/` by nullos), its
+launcher in `~/.local/bin`, its menu entry in `~/.local/share/applications`, and null keeps
+track of it in `~/.local/share/null/apps.db`. No password needed. `null remove` and
+`null revert` work the same way without sudo, and `null list` shows your apps alongside
+the system's. System packages, and apps for everyone, still use sudo.
+
 ## Sandbox (v0.5)
 Every app bundle runs inside bubblewrap through `/usr/libexec/null-sandbox`. With no
 interfaces it gets the system read-only, its own bundle, a private home in
@@ -122,7 +130,7 @@ cleaned environment (no `SSH_AUTH_SOCK`, no session bus). Each interface opens o
 | `audio` | PipeWire / PulseAudio sockets |
 | `gpu` | `/dev/dri` and what Mesa reads in `/sys` |
 | `camera` | `/dev/video*` |
-| `home` | your home, but never `~/.ssh`, `~/.gnupg`, keyrings, the wallet, other apps' `~/.var` or `~/.config/null-sandbox` |
+| `home` | your home, but never `~/.ssh`, `~/.gnupg`, keyrings, the wallet, other apps' `~/.var`, `~/.config/null-sandbox`, or where something could be planted to run outside the sandbox later (`~/Applications/.store`, `~/.local/bin`, menu entries, autostart, user services). Shell start-up files are still reachable, as with Flatpak's `home`: give it only to apps you trust |
 | `downloads` | `~/Downloads` only |
 | `removable-media` | `/run/media`, `/media` |
 | `desktop` | the session bus through xdg-dbus-proxy: portals, notifications, the tray watcher; nothing else |

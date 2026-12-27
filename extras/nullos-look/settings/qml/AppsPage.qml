@@ -63,6 +63,10 @@ SettingsPage {
             if (tag === "build") {
                 if (code === 0) pg.building = true
                 else { pg.buildLine = ""; if (code !== 126) pg.message = out }   // 126: password dialog cancelled
+            } else if (tag === "myapp") {           // your own apps: no password, straight into ~/Applications
+                pg.checking = ""
+                if (code !== 0) pg.message = out.split("\n").filter(function (l) { return l.trim() }).slice(-1)[0] || "That didn't work"
+                pg.refresh()
             } else if (tag === "check" || tag === "remove") {
                 pg.checking = ""
                 if (code !== 0 && code !== 126) pg.message = out.split("\n").slice(-1)[0]
@@ -116,10 +120,15 @@ SettingsPage {
                 required property var modelData
                 label: modelData.name
                 sub: modelData.version + (modelData.description ? "  ·  " + modelData.description : "")
+                QQC2.Label { visible: !!modelData.user; text: "in ~/Applications"; opacity: 0.6; font: Kirigami.Theme.smallFont }
                 QQC2.Button {
                     text: "Remove"
                     enabled: !pg.building && pg.checking === ""
-                    onClicked: { pg.checking = "remove"; nullos.start("remove", "pkexec", ["/usr/bin/null", "remove", modelData.name]) }
+                    onClicked: {
+                        pg.checking = "remove"
+                        if (modelData.user) nullos.start("myapp", "null", ["--no-color", "remove", modelData.name])
+                        else nullos.start("remove", "pkexec", ["/usr/bin/null", "remove", modelData.name])
+                    }
                 }
             }
         }
@@ -135,9 +144,10 @@ SettingsPage {
                 label: modelData.name
                 sub: modelData.version + (modelData.description ? "  ·  " + modelData.description : "")
                 QQC2.Button {
-                    text: "Install"
-                    enabled: !pg.building
-                    onClicked: pg.build(["install", modelData.name])
+                    // apps are yours: they go straight into ~/Applications, no password
+                    text: pg.checking === "install-" + modelData.name ? "Installing…" : "Install"
+                    enabled: !pg.building && pg.checking === ""
+                    onClicked: { pg.checking = "install-" + modelData.name; nullos.start("myapp", "null", ["--no-color", "install", modelData.name]) }
                 }
             }
         }

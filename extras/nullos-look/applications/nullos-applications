@@ -11,7 +11,8 @@ set -u
 A="$HOME/Applications"
 STORE="$A/.store"
 FP="${FLATPAK_USER_DIR:-$STORE/flatpak}"
-NULLAPPS=/var/lib/null/apps
+NULLAPPS=/var/lib/null/apps          # null apps installed for everyone (sudo)
+MYNULL="$STORE/null"                  # null apps installed for you (no sudo)
 mkdir -p "$STORE" "$FP"
 
 # Flathub, for your own installs (no password needed); added once
@@ -41,11 +42,16 @@ for d in "$FP"/app/*/; do
   id=$(basename "$d")
   add "$(name_of "$FP/exports/share/applications/$id.desktop" "${id##*.}")" "$FP/app/$id/current/active/files" flatpak
 done
-# null apps
+# null apps: yours, then everyone's
+for d in "$MYNULL"/*/; do
+  [ -d "$d/current" ] || continue
+  id=$(basename "$d")
+  add "$(name_of "$HOME/.local/share/applications/null-$id.desktop" "$id")" "$MYNULL/$id/current" null
+done
 for d in "$NULLAPPS"/*/; do
   [ -d "$d/current" ] || continue
   id=$(basename "$d")
-  add "$(name_of "/usr/share/applications/$id.desktop" "$id")" "$NULLAPPS/$id/current" null
+  add "$(name_of "/usr/share/applications/null-$id.desktop" "$id")" "$NULLAPPS/$id/current" null
 done
 
 # make the folders (links to the real files), and drop ours whose app is gone
@@ -60,7 +66,7 @@ done
 for l in "$A"/*; do
   [ -L "$l" ] || continue
   t=$(readlink "$l")
-  case "$t" in "$FP"/app/*|"$NULLAPPS"/*) ;; *) continue ;; esac   # only links this script makes
+  case "$t" in "$FP"/app/*|"$MYNULL"/*|"$NULLAPPS"/*) ;; *) continue ;; esac   # only links this script makes
   printf '%s' "$WANT" | cut -f2 | grep -qxF "$t" || rm -f "$l"
 done
 exit 0
