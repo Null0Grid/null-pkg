@@ -181,7 +181,9 @@ opens KDE's System Settings for Wi-Fi, displays and the rest. `install.sh` build
 
 `null-bar place bottom|left|right [float|full]` moves the bar; it keeps where the bar is in
 `~/.config/nullos-bar` (`null-bar status` prints it), and `null-desktop` keeps the desktop
-shortcuts clear of a bar on a side wall.
+shortcuts clear of a bar on a side wall. Plasma rearranges those shortcut widgets whenever the
+desktop restarts or the screen size changes, so `nullos-desktop.service` (each time the
+desktop starts) and `nullos-desktop-refit.path` (a new screen size) run `null-desktop` again.
 
 ## Sign-in styles
 

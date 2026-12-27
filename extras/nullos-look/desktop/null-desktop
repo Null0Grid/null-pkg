@@ -5,7 +5,8 @@
 #                               each shown once its app is installed; run it again after
 #                               installing one.
 # Run it as yourself inside Plasma (or over SSH with the session's environment).
-# After changing the screen size (or resizing the VM window), run it again.
+# It runs again by itself whenever the desktop restarts or the screen size changes
+# (nullos-desktop.service, nullos-desktop-refit.path), since Plasma rearranges the widgets then.
 set -e
 [ "$(id -u)" -eq 0 ] && { echo "null-desktop: run it as your own user, not with sudo" >&2; exit 1; }
 DESK=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")

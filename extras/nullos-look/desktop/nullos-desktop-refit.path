@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch for a new screen size (KWin writes it here)
+
+[Path]
+PathChanged=%h/.config/kwinoutputconfig.json
+
+[Install]
+WantedBy=plasma-workspace.target

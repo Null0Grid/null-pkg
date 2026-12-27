@@ -1,0 +1,14 @@
+[Unit]
+Description=Put the nullos desktop shortcuts back in their columns
+# runs each time the desktop (re)starts: Plasma rearranges the shortcut widgets when it
+# comes back or the screen size changes, and null-desktop lays them out again
+After=plasma-plasmashell.service
+PartOf=plasma-plasmashell.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'sleep 4; exec /usr/bin/null-desktop'
+
+[Install]
+WantedBy=plasma-plasmashell.service

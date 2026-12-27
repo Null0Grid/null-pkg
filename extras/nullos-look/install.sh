@@ -64,6 +64,10 @@ done
 # desktop shortcuts (step 41)
 install -m644 desktop/nullos-desktop.js /usr/share/nullos/
 install -m755 desktop/null-desktop /usr/bin/null-desktop
+# keep them in place: Plasma rearranges the shortcut widgets when the desktop restarts or the
+# screen size changes, so null-desktop runs again then
+install -m644 desktop/nullos-desktop.service desktop/nullos-desktop-refit.path desktop/nullos-desktop-refit.service /usr/lib/systemd/user/
+systemctl --global enable nullos-desktop.service nullos-desktop-refit.path >/dev/null 2>&1 || true
 gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
 # window decorations (design #8: Neon Lab dots, quiet in background windows)
 install -d /usr/share/aurorae/themes

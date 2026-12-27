@@ -1,0 +1,6 @@
+[Unit]
+Description=Lay the nullos desktop shortcuts out again for the new screen size
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'sleep 2; exec /usr/bin/null-desktop'
