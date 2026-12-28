@@ -108,7 +108,7 @@ QQC2.ScrollView {
                     QQC2.Label { text: "Installs to"; opacity: 0.6 }
                     QQC2.Label { text: "~/Applications/" + sv.app.name; font.family: "JetBrains Mono" }
                     QQC2.Label { visible: !!sv.info.license; text: "License"; opacity: 0.6 }
-                    QQC2.Label { visible: !!sv.info.license; text: (sv.info.license || "").replace("LicenseRef-proprietary", "Proprietary") }
+                    QQC2.Label { visible: !!sv.info.license; text: sv.info.license || "" }
                     QQC2.Label { visible: !!sv.info.homepage; text: "Website"; opacity: 0.6 }
                     QQC2.Label {
                         visible: !!sv.info.homepage

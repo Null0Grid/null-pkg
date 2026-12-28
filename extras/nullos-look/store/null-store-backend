@@ -105,6 +105,13 @@ def description(el):
     return "\n\n".join(l for l in lines if l)
 
 
+def license_words(spdx):
+    """SPDX as people read it: LicenseRef-proprietary=<url> is 'Proprietary'."""
+    out = re.sub(r"LicenseRef-proprietary(=\S+)?", "Proprietary", spdx or "")
+    out = re.sub(r"LicenseRef-[^ =]+(=\S+)?", "Other", out)
+    return out.replace(" AND ", " and ").replace(" OR ", " or ")
+
+
 # ---------- Flathub (AppStream) ----------
 def appstream_dir():
     d = os.path.join(FP, "appstream", "flathub", ARCH, "active")
@@ -171,9 +178,10 @@ def parse_flathub(full=False):
                 if src:
                     shots.append(src[0].text.strip())
             a.update({
-                "description": description(comp.find("description")),
+                # one <description> per language: the untranslated one (no xml:lang)
+                "description": description(first(comp, "description")),
                 "developer": text(dev),
-                "license": text(comp.find("project_license")),
+                "license": license_words(text(comp.find("project_license"))),
                 "homepage": next((text(u) for u in comp.findall("url") if u.get("type") == "homepage"), ""),
                 "screenshots": shots[:6],
             })
