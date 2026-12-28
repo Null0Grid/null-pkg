@@ -1,0 +1,13 @@
+[Desktop Entry]
+# KDE's System Settings app ID, kept so the parts of Plasma that look it up by name open
+# nullos Settings (through the systemsettings redirect). Hidden: nullos-settings.desktop is
+# the menu entry.
+Type=Application
+Name=Settings
+GenericName=System Settings
+Comment=nullos Settings
+Exec=systemsettings %u
+Icon=preferences-system
+Categories=Qt;KDE;Settings;
+NoDisplay=true
+X-DBUS-StartupType=Unique

@@ -68,6 +68,12 @@ if [ -x /usr/bin/systemsettings ] && head -c 4 /usr/bin/systemsettings | grep -q
 else
   install -m755 settings/systemsettings /usr/bin/systemsettings
   rm -f /usr/local/share/applications/systemsettings.desktop /usr/local/share/applications/org.kde.systemsettings.desktop /usr/local/share/applications/kdesystemsettings.desktop
+  # and KDE's app IDs, for the parts of Plasma that look System Settings up by name instead of
+  # running it: they find nullos Settings (hidden from menus: nullos-settings.desktop is the entry)
+  for id in org.kde.systemsettings systemsettings; do
+    install -m644 settings/org.kde.systemsettings.desktop /usr/share/applications/$id.desktop
+  done
+  update-desktop-database -q /usr/share/applications 2>/dev/null || true
 fi
 # the desktop (step 41): your Desktop folder as icons; null-desktop clears the old shortcut columns
 install -m644 desktop/nullos-desktop.js /usr/share/nullos/
