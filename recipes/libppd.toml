@@ -9,7 +9,8 @@ depends = ["libcupsfilters", "ghostscript"]
 [build]
 configure = '''./configure --prefix=/usr --disable-static --with-cups-rundir=/run/cups --enable-ppdc-utils --docdir=/usr/share/doc/libppd-2.1.1'''
 make = '''make'''
-install = '''make DESTDIR=$DESTDIR install'''
+# CUPS 2.4 already installs ppdc, ppdhtml, ppdi, ppdmerge and ppdpo: keep CUPS's copies
+install = '''make DESTDIR=$DESTDIR install && rm -f $DESTDIR/usr/bin/ppd{c,html,i,merge,po}'''
 
 [upstream]
 anitya_name = "libppd"
