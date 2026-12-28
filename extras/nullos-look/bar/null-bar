@@ -9,6 +9,10 @@
 #   null-bar start kickoff|terminal|grid|rail|hud
 #                                        the start menu: KDE's own, or Null Start in one of its
 #                                        four looks (between those four it changes at once)
+#   null-bar edit                        rearrange the bar: drag apps, readouts, notifications
+#                                        and the tray where you want them (Plasma's edit mode;
+#                                        Done or Esc ends it). Rebuilds keep your order.
+#   null-bar reset                       back to nullos's own order and pinned apps
 #   null-bar status                      print wall, style, hiding and start menu,
 #                                        e.g. "bottom float dodge kickoff"
 # Run it as yourself inside Plasma (or over SSH with the session's environment).
@@ -22,7 +26,7 @@ run() {   # evaluate a Plasma shell script in the running session; prints what i
 # so its hidden-items list is written straight into the config file, with the shell
 # stopped so it doesn't write over it.
 CFG="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"
-HIDE="org.kde.plasma.networkmanagement,org.kde.plasma.volume,org.kde.plasma.battery,org.kde.plasma.brightness,org.kde.plasma.nightlight,org.kde.plasma.clipboard,org.kde.plasma.manage-inputmethod,org.kde.kscreen,org.kde.plasma.keyboardlayout"
+HIDE="org.kde.plasma.notifications,org.kde.plasma.networkmanagement,org.kde.plasma.volume,org.kde.plasma.battery,org.kde.plasma.brightness,org.kde.plasma.nightlight,org.kde.plasma.clipboard,org.kde.plasma.manage-inputmethod,org.kde.kscreen,org.kde.plasma.keyboardlayout"
 wait_shell() {   # until the restarted shell answers on D-Bus (up to 15 s)
   i=0
   while [ $i -lt 30 ] && ! dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \
@@ -59,8 +63,51 @@ save() { mkdir -p "$(dirname "$STATE")"; echo "$EDGE $STYLE $HIDE_MODE $START" >
 plasma_hiding() {
   case "$1" in autohide) echo autohide ;; always) echo none ;; *) echo dodgewindows ;; esac
 }
-build() {   # (re)build the bar on $EDGE in $STYLE, then tidy the tray
-  run "var EDGE = \"$EDGE\", STYLE = \"$STYLE\", HIDING = \"$(plasma_hiding "$HIDE_MODE")\", START = \"$START\"; $(cat /usr/share/nullos/nullos-bar.js)"
+# the order you left the bar in, and your pinned apps: read from Plasma before every rebuild
+# and kept in ~/.config/nullos-bar-layout, so moving the bar or switching the start menu
+# doesn't undo your arrangement ("start" is whichever start menu; spacers are the style's)
+LAYOUT="${XDG_CONFIG_HOME:-$HOME/.config}/nullos-bar-layout"
+remember() {
+  line=$(run 'var p = panels()[0]; if (p) {
+    p.currentConfigGroup = ["General"];
+    var ids = String(p.readConfig("AppletOrder", "")).split(";").filter(function (x) { return x !== ""; }).map(Number);
+    if (!ids.length) ids = p.widgetIds;
+    var names = [], launchers = [];
+    ids.forEach(function (id) {
+      var w = p.widgetById(id); if (!w) return;
+      var t = w.type;
+      if (t == "org.kde.plasma.panelspacer") return;
+      if (t == "org.kde.plasma.kickoff" || t == "org.nullos.start") t = "start";
+      if (t == "org.kde.plasma.marginsseparator") t = "sep";
+      if (t == "org.kde.plasma.icontasks") { w.currentConfigGroup = ["General"]; launchers = String(w.readConfig("launchers", "")).split(","); }
+      names.push(t);
+    });
+    print("O " + names.join(" ") + " | L " + launchers.filter(function (x) { return x !== ""; }).join(" "));
+  }' 2>/dev/null) || true
+  case "$line" in
+    "O "*)
+      order=${line#O }; order=${order%% | L*}
+      launchers=${line##* | L}; launchers=${launchers# }
+      # notifications got their own place on the bar (Dec 28): add it once to older layouts
+      if ! grep -q "^notifications-added" "$LAYOUT" 2>/dev/null; then
+        case " $order " in *" org.kde.plasma.notifications "*) ;; *)
+          case " $order " in
+            *" org.kde.plasma.systemtray "*) order=$(echo " $order " | sed 's/ org\.kde\.plasma\.systemtray / org.kde.plasma.notifications org.kde.plasma.systemtray /; s/^ //; s/ $//') ;;
+            *) order="$order org.kde.plasma.notifications" ;;
+          esac ;;
+        esac
+      fi
+      mkdir -p "$(dirname "$LAYOUT")"
+      printf 'order %s\nlaunchers %s\nnotifications-added\n' "$order" "$launchers" > "$LAYOUT" ;;
+  esac
+}
+js_list() { printf '['; first=1; for w in $1; do [ $first = 1 ] || printf ', '; printf '"%s"' "$w"; first=0; done; printf ']'; }
+
+build() {   # (re)build the bar on $EDGE in $STYLE in your order, then tidy the tray
+  remember
+  ORDER_WORDS=$(sed -n 's/^order //p' "$LAYOUT" 2>/dev/null)
+  LAUNCHER_WORDS=$(sed -n 's/^launchers //p' "$LAYOUT" 2>/dev/null)
+  run "var EDGE = \"$EDGE\", STYLE = \"$STYLE\", HIDING = \"$(plasma_hiding "$HIDE_MODE")\", START = \"$START\", ORDER = $(js_list "$ORDER_WORDS"), LAUNCHERS = $(js_list "$LAUNCHER_WORDS"); $(cat /usr/share/nullos/nullos-bar.js)"
   save
   sleep 2   # let Plasma create the tray and write it to its config
   hide_tray_items
@@ -92,7 +139,18 @@ case "$1" in
       build
     fi
     echo "start menu: $START" ;;
+  edit)
+    # Plasma's edit mode: drag any part of the bar; Done (or Esc) ends it
+    dbus-send --session --type=method_call --dest=org.kde.plasmashell /PlasmaShell \
+      org.freedesktop.DBus.Properties.Set string:org.kde.PlasmaShell string:editMode variant:boolean:true
+    echo "drag the parts of the bar where you want them, then press Done" ;;
+  reset)
+    rm -f "$LAYOUT"
+    LAYOUT=/dev/null   # this rebuild: nullos's own order and pinned apps
+    run "var EDGE = \"$EDGE\", STYLE = \"$STYLE\", HIDING = \"$(plasma_hiding "$HIDE_MODE")\", START = \"$START\"; $(cat /usr/share/nullos/nullos-bar.js)"
+    save; sleep 2; hide_tray_items
+    echo "bar back to nullos's own order" ;;
   status)
     echo "$EDGE $STYLE $HIDE_MODE $START" ;;
-  *) echo "usage: null-bar setup | null-bar place bottom|left|right [float|full] | null-bar dodge|autohide|always | null-bar start kickoff|terminal|grid|rail|hud | null-bar status" >&2; exit 1 ;;
+  *) echo "usage: null-bar setup | null-bar place bottom|left|right [float|full] | null-bar dodge|autohide|always | null-bar start kickoff|terminal|grid|rail|hud | null-bar edit | null-bar reset | null-bar status" >&2; exit 1 ;;
 esac

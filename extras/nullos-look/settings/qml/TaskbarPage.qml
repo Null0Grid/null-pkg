@@ -9,6 +9,34 @@ SettingsPage {
     message: nullos.error
     note: nullos.busy ? "Changing the bar…" : "Moving the bar, or switching to or from KDE's menu, rebuilds it and restarts the desktop for a moment."
     Section {
+        title: "Arrange"
+        Row2 {
+            label: "Rearrange the bar"
+            sub: "Drag anything on the bar where you want it, then press Done"
+            QQC2.Button { text: "Rearrange"; icon.name: "transform-move"; enabled: !nullos.busy; onClicked: nullos.start("bar-edit", "null-bar", ["edit"]) }
+        }
+        Row2 {
+            label: "Back to nullos's order"
+            sub: "The original order and pinned apps"
+            QQC2.Button { text: "Reset"; enabled: !nullos.busy; onClicked: resetBar.open() }
+        }
+    }
+    QQC2.Dialog {
+        id: resetBar
+        parent: QQC2.Overlay.overlay
+        x: parent ? Math.round((parent.width - width) / 2) : 0
+        y: parent ? Math.round((parent.height - height) / 3) : 0
+        modal: true
+        title: "Reset the bar?"
+        contentHeight: resetText.implicitHeight
+        QQC2.Label { id: resetText; text: "Your order and pinned apps go back to nullos's own. The desktop restarts for a moment." }
+        footer: QQC2.DialogButtonBox {
+            QQC2.Button { text: "Cancel"; QQC2.DialogButtonBox.buttonRole: QQC2.DialogButtonBox.RejectRole }
+            QQC2.Button { text: "Reset the bar"; QQC2.DialogButtonBox.buttonRole: QQC2.DialogButtonBox.AcceptRole }
+        }
+        onAccepted: nullos.start("bar-edit", "null-bar", ["reset"])
+    }
+    Section {
         title: "Start menu"
         GridLayout {
             columns: 3

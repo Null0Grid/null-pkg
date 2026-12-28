@@ -185,6 +185,13 @@ opens KDE's System Settings for Wi-Fi, displays and the rest. `install.sh` build
 `null-bar place bottom|left|right [float|full]` moves the bar; it keeps where the bar is in
 `~/.config/nullos-bar` (`null-bar status` prints it).
 
+Rearranging: Settings > Taskbar > Rearrange (or `null-bar edit`) turns on Plasma's edit mode;
+drag apps, the readouts, notifications, the tray and the clock, then Done. Notifications have
+their own place on the bar (out of the tray) so they can move too. Every rebuild (moving the
+bar, switching to or from KDE's menu) first reads your order and pinned apps from Plasma into
+`~/.config/nullos-bar-layout` and builds in that order; widgets you added come back too.
+`null-bar reset` goes back to nullos's own order.
+
 The desktop works like Windows: whatever is in your Desktop folder shows as an icon, lined up
 from the top left. In the start menu (any look, KDE's too), right-click an app and pick
 **Add to desktop**; drag files there, or right-click the desktop for New. `null-desktop`

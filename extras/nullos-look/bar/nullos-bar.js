@@ -23,29 +23,45 @@ function add(plugin, groups) {
 }
 function sep() { add("org.kde.plasma.marginsseparator", {}); }
 
+// Each part of the bar, with its settings. ORDER (from null-bar, the order you left the bar
+// in, remembered across rebuilds) lists them by plugin; "start" is whichever start menu is
+// picked. Parts you added yourself come back too (with Plasma's default settings).
+var DEFAULT_ORDER = ["start", "org.kde.plasma.icon", "sep", "org.kde.plasma.icontasks", "sep",
+                     "org.nullos.stats", "sep", "org.kde.plasma.networkmanagement", "org.nullos.levels",
+                     "org.kde.plasma.notifications", "org.kde.plasma.systemtray", "sep", "org.kde.plasma.digitalclock"];
+var parts = {
+  "start": function () {
+    // the start menu: KDE's own (Kickoff), or Null Start in one of its looks (null-bar start)
+    if (typeof START == "undefined" || START == "kickoff") add("org.kde.plasma.kickoff", { General: { icon: "nullos-start" } });
+    else add("org.nullos.start", { General: { icon: "nullos-start", style: START } });
+  },
+  "org.kde.plasma.icon": function () { add("org.kde.plasma.icon", { General: { url: "file:///usr/share/applications/nullos-taskview.desktop" } }); },
+  "sep": sep,
+  "org.kde.plasma.icontasks": function () {
+    add("org.kde.plasma.icontasks", { General: {
+      // your pinned apps, kept across rebuilds; the first time, nullos's three
+      launchers: (typeof LAUNCHERS != "undefined" && LAUNCHERS.length) ? LAUNCHERS :
+                 ["applications:org.kde.konsole.desktop", "applications:null-file-phosphor.desktop",
+                  "applications:org.kde.spectacle.desktop"],
+      showOnlyCurrentDesktop: false } });
+  },
+  // notifications have their own place on the bar (out of the tray), so they can be moved too
+  "org.kde.plasma.notifications": function () { add("org.kde.plasma.notifications", {}); },
+  // the tray stays for the rest; null-bar hides the items the bar shows itself (in a second
+  // pass, once Plasma has created the tray's inner containment)
+  "org.kde.plasma.systemtray": function () { add("org.kde.plasma.systemtray", {}); },
+  "org.kde.plasma.digitalclock": function () {
+    add("org.kde.plasma.digitalclock", { Appearance: {
+      showDate: true, dateDisplayFormat: "BelowTime", dateFormat: "custom", customDateFormat: "dd / MM",
+      use24hFormat: 2, autoFontAndSize: false, fontFamily: "JetBrains Mono", fontWeight: 700 } });
+  }
+};
+var order = (typeof ORDER != "undefined" && ORDER.length) ? ORDER : DEFAULT_ORDER;
+
 // a full bar keeps its icons in the middle of the wall: a stretching spacer at each end
 if (STYLE == "full") add("org.kde.plasma.panelspacer", {});
-// the start menu: KDE's own (Kickoff), or Null Start in one of its looks (null-bar start)
-if (typeof START == "undefined" || START == "kickoff") add("org.kde.plasma.kickoff", { General: { icon: "nullos-start" } });
-else add("org.nullos.start", { General: { icon: "nullos-start", style: START } });
-add("org.kde.plasma.icon", { General: { url: "file:///usr/share/applications/nullos-taskview.desktop" } });
-sep();
-add("org.kde.plasma.icontasks", { General: {
-  launchers: ["applications:org.kde.konsole.desktop",
-              "applications:null-file-phosphor.desktop",
-              "applications:org.kde.spectacle.desktop"],
-  showOnlyCurrentDesktop: false } });
-sep();
-add("org.nullos.stats", {});
-sep();
-add("org.kde.plasma.networkmanagement", {});
-add("org.nullos.levels", {});
-
-// The tray stays for notifications; null-bar hides the items the bar shows itself
-// (in a second pass, once Plasma has created the tray's inner containment).
-add("org.kde.plasma.systemtray", {});
-sep();
-add("org.kde.plasma.digitalclock", { Appearance: {
-  showDate: true, dateDisplayFormat: "BelowTime", dateFormat: "custom", customDateFormat: "dd / MM",
-  use24hFormat: 2, autoFontAndSize: false, fontFamily: "JetBrains Mono", fontWeight: 700 } });
+order.forEach(function (name) {
+  if (parts[name]) parts[name]();
+  else add(name, {});
+});
 if (STYLE == "full") add("org.kde.plasma.panelspacer", {});
