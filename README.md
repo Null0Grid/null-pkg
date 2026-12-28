@@ -142,8 +142,7 @@ An unknown interface name in a recipe stops the install. Apps installed before v
 their sandbox with `sudo null install --reinstall <app>`.
 
 ## Install
-    sudo install -m755 null /usr/bin/null
-    sudo install -Dm755 null-sandbox /usr/libexec/null-sandbox
+    sudo ./install.sh        # null and null-sandbox, recorded as the package "null"
     sudo install -dm755 /var/lib/null/recipes
     sudo install -m644 recipes/*.toml /var/lib/null/recipes/
     sudo null init && sudo null update && null list

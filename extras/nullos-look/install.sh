@@ -49,6 +49,7 @@ fi
 install -m755 bar/null-bar /usr/bin/null-bar
 # nullos Settings, our own settings app (step 45): mode and taskbar, built here
 find /usr/lib /usr/lib64 -name kcm_nullos.so -delete 2>/dev/null || true   # an earlier version was a System Settings page
+rm -f /usr/share/applications/kcm_nullos.desktop
 B=$(mktemp -d)
 cmake -S settings -B "$B" -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -Wno-dev >/dev/null
 cmake --build "$B" -j"$(nproc)" >/dev/null
@@ -177,6 +178,36 @@ systemctl enable --now null-input-watch.service >/dev/null 2>&1 || echo "couldn'
 systemctl --global enable nullos-keyboard-layouts.service >/dev/null 2>&1 || true
 udevadm control --reload 2>/dev/null || true
 /usr/libexec/null-input-guard apply || echo "keyboard and mouse lock: see the line above" >&2
+# record all of it as the package nullos-look, so  null owns,  null audit  and
+# null remove nullos-look  know these files (null adopt; it skips paths that aren't there)
+if command -v null >/dev/null 2>&1 && null adopt --help >/dev/null 2>&1; then
+  V=$(git -C "$(dirname "$0")" log -1 --format=%cd.%h --date=format:%Y.%m.%d 2>/dev/null || date +%Y.%m.%d)
+  set --
+  for f in color-schemes/*.colors; do set -- "$@" /usr/share/color-schemes/$(basename "$f"); done
+  for f in konsole/*; do set -- "$@" "/usr/share/konsole/$(basename "$f")"; done
+  for f in bar/*.desktop; do set -- "$@" /usr/share/applications/$(basename "$f"); done
+  for f in icons/*.svg; do set -- "$@" /usr/share/icons/hicolor/scalable/apps/$(basename "$f"); done
+  for w in plasmoids/*/; do set -- "$@" /usr/share/plasma/plasmoids/$(basename "$w"); done
+  for d in decorations/*/; do set -- "$@" /usr/share/aurorae/themes/$(basename "$d"); done
+  for m in Focus Fun Whiteout; do for f in icons/apps/NullLine-$m/*.svg; do
+    set -- "$@" /usr/share/icons/NullLine-$m/scalable/apps/$(basename "$f"); done; done
+  head -c 4 /usr/bin/systemsettings 2>/dev/null | grep -q ELF ||   # ours, not KDE's
+    set -- "$@" /usr/bin/systemsettings /usr/share/applications/org.kde.systemsettings.desktop /usr/share/applications/systemsettings.desktop
+  null adopt nullos-look "$V" "$@" \
+    /usr/bin/null-mode /usr/bin/null-bar /usr/bin/null-settings /usr/bin/null-desktop /usr/bin/null-login /usr/bin/nullos-applications \
+    /usr/share/fonts/null-mono /usr/share/nullos /usr/share/applications/nullos-settings.desktop \
+    /usr/share/icons/NullLine/index.theme /usr/share/icons/Null-Dark /usr/share/icons/Null-Color /usr/share/icons/Null-White \
+    /usr/share/plasma/look-and-feel/org.nullos.* /usr/share/sddm/themes/nullos \
+    /usr/local/share/applications/null-file-phosphor.desktop /usr/local/share/applications/systemsettings.desktop \
+    /usr/local/share/applications/org.kde.systemsettings.desktop /usr/local/share/applications/kdesystemsettings.desktop \
+    /usr/libexec/nullos-login-look /usr/libexec/null-input-guard \
+    /usr/share/polkit-1/actions/org.nullos.login-look.policy /usr/share/polkit-1/actions/org.nullos.input-guard.policy \
+    /usr/lib/environment.d/90-nullos-kwin.conf /usr/lib/environment.d/61-nullos-applications.conf \
+    /usr/lib/systemd/user/nullos-* /usr/lib/systemd/system/null-input-watch.service \
+    /usr/lib/udev/rules.d/70-nullos-input-guard.rules
+else
+  echo "(update null to 0.5.3 or later to have these files recorded: sudo ../../install.sh)" >&2
+fi
 echo "installed: Null Dark, Null Color, Null White"
 echo "now run (as yourself, not sudo):  null-mode dark,  null-bar setup  and  null-desktop"
 echo "(after an update, restart the desktop once:  systemctl --user restart plasma-plasmashell; animations need a log out and back in)"

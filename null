@@ -29,7 +29,7 @@ import tomllib
 import urllib.parse
 import urllib.request
 
-VERSION = "0.5.2"
+VERSION = "0.5.3"
 ROOT = os.environ.get("NULL_ROOT", "").rstrip("/")   # testing: NULL_ROOT=/tmp/nulltest
 TARGET = ROOT or "/"                                 # where packages get installed
 STATE_DIR = ROOT + "/var/lib/null"
@@ -604,6 +604,9 @@ def cmd_list(args):
     width = max(len(r["name"]) for r in rows)
     for r in rows:
         kind = row_get(r, "kind")
+        if r["source"] == "local":
+            print(f"{cyan(r['name'].ljust(width))}  {r['version']:<12} {dim('local')} {dim('installed by its own script')}")
+            continue
         src = dim("base") if r["source"] == "lfs-base" else (
             pink("app ") if kind == "app" else cyan("grp ") if kind == "group" else pink("null"))
         print(f"{cyan(r['name'].ljust(width))}  {r['version']:<12} {src}  "
@@ -1589,6 +1592,50 @@ def cmd_fill_hashes(args):
     if bad:
         sys.exit(1)
 
+def cmd_adopt(args):
+    """Record files that were put in place another way (an install script, a self-install)
+    as package NAME, so null owns, null remove and null audit know them. Replaces what was
+    recorded for NAME before. Files of other packages are left to them."""
+    require_root()
+    with locked():
+        con = open_db()
+        cur = con.execute("SELECT source FROM packages WHERE name=?", (args.name,)).fetchone()
+        if cur and cur["source"] != "local":
+            die(f"'{args.name}' was installed from a recipe - adopt is for files put in place another way")
+        found = {}                                      # recorded path -> kind
+        for p in args.paths:
+            rel = os.path.relpath(os.path.abspath(p), TARGET)
+            full = os.path.join(TARGET, rel)
+            if not os.path.lexists(full):
+                continue                                # optional parts (e.g. no sddm) just aren't there
+            todo = [full]
+            if os.path.isdir(full) and not os.path.islink(full):
+                for dirpath, dirnames, filenames in os.walk(full):
+                    todo += [os.path.join(dirpath, n) for n in dirnames + filenames]
+            for f in todo:
+                kind = "link" if os.path.islink(f) else "dir" if os.path.isdir(f) else "file"
+                _, rec = real_dest(os.path.relpath(f, TARGET))
+                found[rec] = kind
+        if not any(k != "dir" for k in found.values()):
+            die("none of those paths are there - nothing to adopt")
+        others, keep = 0, []
+        for rec, kind in sorted(found.items()):
+            if kind != "dir":
+                owners = {r["pkg"] for r in con.execute("SELECT pkg FROM files WHERE path=?", (rec,))}
+                if owners - {args.name}:
+                    others += 1
+                    continue
+            keep.append((rec, kind))
+        con.execute("DELETE FROM files WHERE pkg=?", (args.name,))
+        con.executemany("INSERT INTO files VALUES (?,?,?)", [(args.name, r, k) for r, k in keep])
+        con.execute("INSERT OR REPLACE INTO packages (name, version, installed_at, source, reason, kind) "
+                    "VALUES (?,?,?,?,?,?)", (args.name, args.version,
+                    datetime.datetime.now().isoformat(timespec="seconds"), "local", "explicit", "local"))
+        con.commit()
+    n = sum(1 for _, k in keep if k != "dir")
+    print(f"{green('ok')}  {cyan(args.name)} {args.version}: {n} file(s) recorded"
+          + (dim(f" ({others} belong to other packages, left to them)") if others else ""))
+
 # ---------- audit: what got onto the system without null ----------
 AUDIT_DIRS = ["/usr", "/opt"]
 # made on the machine by caches and triggers, not installed: no recipe owns these
@@ -1597,6 +1644,7 @@ AUDIT_GENERATED = (
     "immodules.cache", "ld.so.cache", "locale-archive", "hwdb.bin", "fonts.dir", "fonts.scale",
     "ksycoca", ".uuid", "info/dir", "/mime/", "/__pycache__/", ".pyc", "/doc/", "/man/",
     "/lib/modules/", "/src/", "/share/info/", "/lib/locale/", "/fontconfig/cache",
+    "/lib/cracklib/pw_dict",                           # built on the machine by create-cracklib-dict
 )
 
 def audit_group(path):
@@ -1747,6 +1795,11 @@ def main():
     ow = sub.add_parser("owns", help="which package put a file there")
     ow.add_argument("paths", nargs="+", metavar="path")
 
+    ad = sub.add_parser("adopt", help="record files put in place another way (an install script) as a package")
+    ad.add_argument("name")
+    ad.add_argument("version")
+    ad.add_argument("paths", nargs="+", metavar="path", help="files or folders (folders: everything in them)")
+
     au = sub.add_parser("audit", help="find files null didn't install (put there by hand)")
     au.add_argument("dirs", nargs="*", metavar="dir", help="default: /usr and /opt")
     au.add_argument("--all", action="store_true",
@@ -1771,7 +1824,7 @@ def main():
                         enter_user_mode()
     {"init": cmd_init, "list": cmd_list, "update": cmd_update, "info": cmd_info,
      "install": cmd_install, "upgrade": cmd_upgrade, "revert": cmd_revert, "fill-hashes": cmd_fill_hashes, "remove": cmd_remove, "sha256": cmd_sha256,
-     "owns": cmd_owns, "audit": cmd_audit}[args.cmd](args)
+     "owns": cmd_owns, "audit": cmd_audit, "adopt": cmd_adopt}[args.cmd](args)
 
 if __name__ == "__main__":
     try:
