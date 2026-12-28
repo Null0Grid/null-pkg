@@ -275,3 +275,15 @@ network, volume, battery) redrawn in the accent, cyan, blue or black, instead of
 column on the left and the app shortcuts (Null Grid, VS Code, Obsidian, Steam, Discord,
 Settings) in a frameless column on the right edge, at 64 px. An app's shortcut appears once
 the app is installed: run `null-desktop` again after installing one.
+
+## Null Store
+
+`null-store` (store/): apps from null's app recipes and Flathub in one place, in the
+Settings layout with the Neon Lab title, featured banner and app tiles (design C). Discover
+(picks in `store-featured.json`), one search across both (nullos first), each app's page with
+its sandbox in words, and Installed with Update all. It installs your own apps with
+`flatpak --user` (into ~/Applications/.store/flatpak) and `null` without sudo; system-wide null
+apps go through pkexec. `null-store-backend` (in /usr/libexec) reads the Flathub listing that
+Flatpak keeps (AppStream) and caches it in ~/.cache/null-store; it checks for updates on its own
+every 6 hours. Open it on a page: `null-store --page updates`, `--app flathub:<id>`, or
+`null-store file.flatpakref`. AppImages come with null get (step 48d).

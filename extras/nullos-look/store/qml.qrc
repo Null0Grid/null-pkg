@@ -1,0 +1,15 @@
+<RCC>
+  <qresource prefix="/">
+    <file>qml/Main.qml</file>
+    <file>qml/Sidebar.qml</file>
+    <file>qml/HomePage.qml</file>
+    <file>qml/SearchPage.qml</file>
+    <file>qml/AppPage.qml</file>
+    <file>qml/InstalledPage.qml</file>
+    <file>qml/AppTile.qml</file>
+    <file>qml/AppRow.qml</file>
+    <file>qml/AppIcon.qml</file>
+    <file>qml/SourceTag.qml</file>
+    <file>qml/ActionButton.qml</file>
+  </qresource>
+</RCC>

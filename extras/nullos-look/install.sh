@@ -56,6 +56,14 @@ cmake --build "$B" -j"$(nproc)" >/dev/null
 cmake --install "$B" >/dev/null
 rm -rf "$B"
 echo "nullos Settings installed (null-settings)"
+# Null Store (step 48b): apps from null and Flathub, built the same way
+B=$(mktemp -d)
+cmake -S store -B "$B" -D CMAKE_INSTALL_PREFIX=/usr -D CMAKE_BUILD_TYPE=Release -Wno-dev >/dev/null
+cmake --build "$B" -j"$(nproc)" >/dev/null
+cmake --install "$B" >/dev/null
+rm -rf "$B"
+update-desktop-database -q /usr/share/applications 2>/dev/null || true
+echo "Null Store installed (null-store)"
 # nullos Settings replaces KDE's System Settings. Once KDE's is removed
 # (sudo null remove systemsettings), "systemsettings" opens the matching nullos page, since
 # parts of Plasma still call it (Configure Display Settings, the volume popup's Configure...)
@@ -194,6 +202,7 @@ if command -v null >/dev/null 2>&1 && null adopt --help >/dev/null 2>&1; then
   head -c 4 /usr/bin/systemsettings 2>/dev/null | grep -q ELF ||   # ours, not KDE's
     set -- "$@" /usr/bin/systemsettings /usr/share/applications/org.kde.systemsettings.desktop /usr/share/applications/systemsettings.desktop
   null adopt nullos-look "$V" "$@" \
+    /usr/bin/null-store /usr/libexec/null-store-backend /usr/share/applications/nullos-store.desktop \
     /usr/bin/null-mode /usr/bin/null-bar /usr/bin/null-settings /usr/bin/null-desktop /usr/bin/null-login /usr/bin/nullos-applications \
     /usr/share/fonts/null-mono /usr/share/nullos /usr/share/applications/nullos-settings.desktop \
     /usr/share/icons/NullLine/index.theme /usr/share/icons/Null-Dark /usr/share/icons/Null-Color /usr/share/icons/Null-White \

@@ -1,0 +1,412 @@
+#!/usr/bin/env python3
+"""null-store-backend: the Null Store's data, as JSON on stdout.
+
+  catalog            every app the Store can show: null's app recipes and Flathub
+                     (from the AppStream listing Flatpak keeps), marked installed / update
+  info <source:id>   one app in full: description, screenshots, developer, license
+  perms <flatpak id> what a Flathub app may use (its sandbox), installed or not
+  updates            check null and Flathub for updates (network); cached for catalog
+  refresh            download a fresh Flathub listing (network)
+
+Nothing here changes an app: the Store installs, updates and removes through
+flatpak --user and null (your own apps need no password).
+"""
+import gzip
+import json
+import os
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+HOME = os.path.expanduser("~")
+FP = os.environ.get("FLATPAK_USER_DIR") or os.path.join(HOME, "Applications/.store/flatpak")
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache"), "null-store")
+ARCH = os.uname().machine
+FEATURED = "/usr/share/nullos/store-featured.json"
+XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
+
+# freedesktop main categories -> the Store's categories
+CATEGORIES = [
+    ("Development", "Development", ["Development"]),
+    ("Games", "Games", ["Game"]),
+    ("Graphics", "Graphics & Photo", ["Graphics"]),
+    ("Internet", "Internet & Chat", ["Network"]),
+    ("Media", "Music & Video", ["AudioVideo", "Audio", "Video"]),
+    ("Office", "Office", ["Office"]),
+    ("Education", "Learning & Science", ["Education", "Science"]),
+    ("Utilities", "Utilities", ["Utility", "System", "Settings"]),
+]
+
+
+def env():
+    e = dict(os.environ)
+    e["FLATPAK_USER_DIR"] = FP
+    return e
+
+
+def run(args, timeout=60):
+    try:
+        p = subprocess.run(args, capture_output=True, text=True, timeout=timeout, env=env())
+        return p.returncode, p.stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return 1, ""
+
+
+def store_categories(cats):
+    out = []
+    for key, _, fd in CATEGORIES:
+        if any(c in fd for c in cats):
+            out.append(key)
+    return out
+
+
+def text(el):
+    """The untranslated text of an element (AppStream repeats each one per language)."""
+    return " ".join("".join(el.itertext()).split()) if el is not None else ""
+
+
+def first(parent, tag):
+    for el in parent.findall(tag):
+        if el.get(XML_LANG) is None:
+            return el
+    return None
+
+
+def description(el):
+    """AppStream's <description> (paragraphs and lists, each per language) as plain text."""
+    if el is None:
+        return ""
+    lines = []
+    for child in el:
+        if child.get(XML_LANG) is not None:
+            continue
+        if child.tag == "p":
+            lines.append(text(child))
+        elif child.tag in ("ul", "ol"):
+            lines.append("\n".join("• " + text(li) for li in child.findall("li") if li.get(XML_LANG) is None))
+    return "\n\n".join(l for l in lines if l)
+
+
+# ---------- Flathub (AppStream) ----------
+def appstream_dir():
+    d = os.path.join(FP, "appstream", "flathub", ARCH, "active")
+    return d if os.path.isdir(d) else None
+
+
+def appstream_file():
+    d = appstream_dir()
+    if not d:
+        return None
+    for n in ("appstream.xml.gz", "appstream.xml"):
+        if os.path.exists(os.path.join(d, n)):
+            return os.path.join(d, n)
+    return None
+
+
+def icon_of(comp, flatpak_id):
+    d = appstream_dir()
+    for size in ("128x128", "64x64"):
+        for el in comp.findall("icon"):
+            if el.get("type") == "cached" and el.text:
+                p = os.path.join(d, "icons", size, el.text.strip())
+                if os.path.exists(p):
+                    return p
+        p = os.path.join(d, "icons", size, flatpak_id + ".png")
+        if os.path.exists(p):
+            return p
+    return ""
+
+
+def parse_flathub(full=False):
+    """The Flathub apps in the listing: brief fields for the catalog, or everything (full)."""
+    path = appstream_file()
+    if not path:
+        return {}
+    opener = gzip.open if path.endswith(".gz") else open
+    with opener(path, "rb") as f:
+        root = ET.parse(f).getroot()
+    apps = {}
+    for comp in root.findall("component"):
+        if comp.get("type") not in ("desktop-application", "desktop", "console-application"):
+            continue
+        ref = text(comp.find("bundle"))            # app/<id>/<arch>/<branch>
+        fid = ref.split("/")[1] if ref.startswith("app/") else text(comp.find("id")).removesuffix(".desktop")
+        if not fid or fid.endswith((".BaseApp", ".Debug", ".Locale", ".Sources")):
+            continue
+        cats = [text(c) for c in comp.findall("categories/category")]
+        a = {
+            "key": "flathub:" + fid, "source": "flathub", "id": fid,
+            "name": text(first(comp, "name")) or fid.rsplit(".", 1)[-1],
+            "summary": text(first(comp, "summary")),
+            "categories": store_categories(cats),
+            "icon": icon_of(comp, fid),
+            "version": (comp.find("releases/release").get("version", "") if comp.find("releases/release") is not None else ""),
+        }
+        if full:
+            dev = first(comp, "developer/name")
+            if dev is None:
+                dev = first(comp, "developer_name")
+            shots = []
+            for s in comp.findall("screenshots/screenshot"):
+                imgs = [i for i in s.findall("image") if i.text]
+                src = [i for i in imgs if i.get("type") == "source"] or imgs
+                if src:
+                    shots.append(src[0].text.strip())
+            a.update({
+                "description": description(comp.find("description")),
+                "developer": text(dev),
+                "license": text(comp.find("project_license")),
+                "homepage": next((text(u) for u in comp.findall("url") if u.get("type") == "homepage"), ""),
+                "screenshots": shots[:6],
+            })
+        apps[fid] = a
+    return apps
+
+
+def flathub_catalog():
+    """Parsing thousands of apps takes a few seconds: cached until the listing changes."""
+    path = appstream_file()
+    if not path:
+        return {}
+    os.makedirs(CACHE, exist_ok=True)
+    cache = os.path.join(CACHE, "flathub.json")
+    stamp = str(os.path.getmtime(path))
+    try:
+        with open(cache) as f:
+            c = json.load(f)
+        if c.get("stamp") == stamp:
+            return c["apps"]
+    except (OSError, ValueError, KeyError):
+        pass
+    apps = parse_flathub()
+    with open(cache + ".tmp", "w") as f:
+        json.dump({"stamp": stamp, "apps": apps}, f)
+    os.replace(cache + ".tmp", cache)
+    return apps
+
+
+def flatpak_installed():
+    """Your Flatpak apps: id -> {name, version}."""
+    code, out = run(["flatpak", "list", "--user", "--app", "--columns=application,name,version"], 20)
+    got = {}
+    for line in out.splitlines() if code == 0 else []:
+        f = line.split("\t")
+        if f and f[0]:
+            got[f[0]] = {"name": f[1] if len(f) > 1 else f[0], "version": f[2] if len(f) > 2 else ""}
+    return got
+
+
+# ---------- null ----------
+def null_json(*args):
+    code, out = run(["null", "--no-color", "list", "--json", *args], 30)
+    try:
+        return json.loads(out) if code == 0 else []
+    except ValueError:
+        return []
+
+
+def null_recipes():
+    """App recipes: their title, summary and menu entry (name, icon, categories)."""
+    try:
+        import tomllib
+    except ImportError:
+        return {}
+    out = {}
+    d = "/var/lib/null/recipes"
+    for n in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if not n.endswith(".toml"):
+            continue
+        try:
+            with open(os.path.join(d, n), "rb") as f:
+                r = tomllib.load(f)
+        except (OSError, ValueError):
+            continue
+        if r.get("type") == "app":
+            out[r["name"]] = r
+    return out
+
+
+def null_icon(name, recipe):
+    """The icon of an installed null app (its file inside the bundle), else a theme name."""
+    rel = (recipe.get("desktop") or {}).get("icon", "")
+    if rel:
+        for base in (os.path.join(HOME, "Applications/.store/null", name, "current"),
+                     os.path.join("/var/lib/null/apps", name, "current")):
+            p = os.path.join(base, rel.strip("/"))
+            if os.path.exists(p):
+                return p
+    return name
+
+
+def null_catalog():
+    recipes = null_recipes()
+    installed = {p["name"]: p for p in null_json() if p.get("kind") == "app"}
+    apps = {}
+    for name, r in recipes.items():
+        d = r.get("desktop") or {}
+        cur = installed.get(name)
+        apps[name] = {
+            "key": "null:" + name, "source": "null", "id": name,
+            "name": r.get("title") or d.get("name") or name,
+            "summary": r.get("summary") or d.get("comment") or "",
+            "categories": store_categories([c for c in d.get("categories", "").split(";") if c]),
+            "icon": null_icon(name, r),
+            "version": r.get("version", ""),
+            "installed": bool(cur),
+            "installedVersion": cur["version"] if cur else "",
+            "update": bool(cur and cur.get("upgradable")),
+            "user": bool(cur and cur.get("user")),
+            "sandbox": (cur or {}).get("sandbox") or (r.get("sandbox") or {}).get("interfaces", []),
+        }
+    return apps
+
+
+# ---------- commands ----------
+def cached_updates():
+    try:
+        with open(os.path.join(CACHE, "updates.json")) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {"checked": 0, "flathub": {}}
+
+
+def cmd_catalog():
+    fh = flathub_catalog()
+    mine = flatpak_installed()
+    ups = cached_updates()
+    for fid, a in fh.items():
+        a["installed"] = fid in mine
+        a["installedVersion"] = mine.get(fid, {}).get("version", "")
+        a["update"] = fid in mine and fid in ups["flathub"]
+    # installed apps the listing doesn't know (from another remote, or an old listing)
+    for fid, m in mine.items():
+        if fid not in fh:
+            fh[fid] = {"key": "flathub:" + fid, "source": "flathub", "id": fid, "name": m["name"],
+                       "summary": "", "categories": [], "icon": "", "version": m["version"],
+                       "installed": True, "installedVersion": m["version"], "update": fid in ups["flathub"]}
+    featured = []
+    try:
+        with open(FEATURED) as f:
+            featured = json.load(f)
+        if isinstance(featured, dict):
+            featured = featured.get("picks", [])
+    except (OSError, ValueError):
+        pass
+    print(json.dumps({
+        "apps": list(null_catalog().values()) + list(fh.values()),
+        "featured": featured,
+        "categories": [{"key": k, "name": n} for k, n, _ in CATEGORIES],
+        "flathub": bool(appstream_file()),
+        "listingDate": int(os.path.getmtime(appstream_file())) if appstream_file() else 0,
+        "checked": ups["checked"],
+    }))
+
+
+def cmd_info(key):
+    src, _, ident = key.partition(":")
+    if src == "flathub":
+        a = parse_flathub(full=True).get(ident)
+        if a is None:
+            a = {"key": key, "source": "flathub", "id": ident, "name": ident}
+        print(json.dumps(a))
+    else:
+        r = null_recipes().get(ident, {})
+        d = r.get("desktop") or {}
+        print(json.dumps({"key": key, "source": "null", "id": ident,
+                          "name": r.get("title") or d.get("name") or ident,
+                          "summary": r.get("summary", ""), "description": r.get("summary") or d.get("comment") or "",
+                          "developer": "", "license": r.get("license", ""),
+                          "homepage": r.get("homepage", ""), "screenshots": []}))
+
+
+# Flatpak's [Context] keys, in words
+PERM_WORDS = {
+    "network": ("Network", "Can reach the internet"),
+    "ipc": ("Shared memory", "Talks to other programs faster (X11)"),
+    "wayland": ("Wayland", "Shows its own windows"),
+    "x11": ("X11", "Shows its own windows, and can see other X11 windows"),
+    "fallback-x11": ("X11 when needed", "Shows its windows through X11 if Wayland isn't there"),
+    "pulseaudio": ("Sound", "Plays sound, and can record from the microphone"),
+    "dri": ("GPU", "Faster drawing"),
+    "all": ("All devices", "Cameras, game controllers, USB and the rest"),
+    "kvm": ("Virtual machines", "Can run virtual machines"),
+    "shm": ("Shared memory", ""),
+}
+
+
+def perms_from_metadata(meta):
+    out, sec = [], ""
+    for line in meta.splitlines():
+        line = line.strip()
+        if line.startswith("["):
+            sec = line
+            continue
+        if sec != "[Context]" or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        for item in [x for x in v.split(";") if x]:
+            neg = item.startswith("!")
+            item = item.lstrip("!")
+            if neg:
+                continue
+            if k in ("shared", "sockets", "devices", "features"):
+                w = PERM_WORDS.get(item)
+                if w and w[1]:
+                    out.append({"name": w[0], "detail": w[1]})
+            elif k == "filesystems":
+                where = item.split(":")[0]
+                ro = item.endswith(":ro")
+                names = {"home": "Your home folder", "host": "All your files and the system's",
+                         "host-os": "The system's files", "host-etc": "The system's settings (/etc)",
+                         "xdg-download": "Downloads", "xdg-documents": "Documents", "xdg-pictures": "Pictures",
+                         "xdg-music": "Music", "xdg-videos": "Videos", "xdg-desktop": "Desktop"}
+                out.append({"name": "Files", "detail": names.get(where, where) + (" (read only)" if ro else "")})
+    # one row per kind, joined
+    rows = {}
+    for p in out:
+        rows.setdefault(p["name"], []).append(p["detail"])
+    return [{"name": n, "detail": "; ".join(dict.fromkeys(d))} for n, d in rows.items()]
+
+
+def cmd_perms(fid):
+    code, meta = run(["flatpak", "info", "--user", "--show-permissions", fid], 15)
+    if code != 0 or not meta.strip():
+        code, meta = run(["flatpak", "remote-info", "--user", "--show-metadata", "flathub", fid], 30)
+        meta = meta if code == 0 else ""
+    print(json.dumps({"id": fid, "known": bool(meta.strip()), "perms": perms_from_metadata(meta)}))
+
+
+def cmd_updates():
+    fh = {}
+    code, out = run(["flatpak", "remote-ls", "--user", "--updates", "--app", "--columns=application,version"], 90)
+    for line in out.splitlines() if code == 0 else []:
+        f = line.split("\t")
+        if f and f[0]:
+            fh[f[0]] = f[1] if len(f) > 1 else ""
+    os.makedirs(CACHE, exist_ok=True)
+    with open(os.path.join(CACHE, "updates.json"), "w") as f:
+        json.dump({"checked": int(time.time()), "flathub": fh}, f)
+    print(json.dumps({"ok": code == 0, "flathub": len(fh)}))
+
+
+def cmd_refresh():
+    code, out = run(["flatpak", "update", "--user", "--appstream", "-y", "--noninteractive"], 300)
+    print(json.dumps({"ok": code == 0}))
+
+
+def main():
+    a = sys.argv[1:]
+    if not a:
+        print(__doc__.strip(), file=sys.stderr)
+        sys.exit(2)
+    cmd = {"catalog": lambda: cmd_catalog(), "updates": cmd_updates, "refresh": cmd_refresh,
+           "info": lambda: cmd_info(a[1]), "perms": lambda: cmd_perms(a[1])}.get(a[0])
+    if cmd is None or (a[0] in ("info", "perms") and len(a) < 2):
+        print(__doc__.strip(), file=sys.stderr)
+        sys.exit(2)
+    cmd()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,19 @@
+{
+  "_": "Picked for nullos: the Home banner is the first entry, the tiles are the rest. Keys are flathub:<app id> or null:<recipe>. Apps the listing doesn't have are skipped.",
+  "picks": [
+    "flathub:md.obsidian.Obsidian",
+    "flathub:org.mozilla.firefox",
+    "flathub:com.discordapp.Discord",
+    "null:nvim",
+    "flathub:org.videolan.VLC",
+    "flathub:com.valvesoftware.Steam",
+    "flathub:com.visualstudio.code",
+    "flathub:org.kde.krita",
+    "flathub:org.gimp.GIMP",
+    "flathub:org.libreoffice.LibreOffice",
+    "flathub:org.blender.Blender",
+    "flathub:com.obsproject.Studio",
+    "flathub:org.signal.Signal",
+    "flathub:org.torproject.torbrowser-launcher"
+  ]
+}
