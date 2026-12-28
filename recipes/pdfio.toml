@@ -1,0 +1,15 @@
+name = "pdfio"
+version = "1.6.4"
+type = "source"
+source = "https://github.com/michaelrsweet/pdfio/releases/download/v{version}/pdfio-{version}.tar.gz"
+md5 = "21d128da7e16b8035e5eab0676c7496d"        # from the BLFS 13.1 book
+sha256 = "1b5e5e945f4fc214b55d575554c1aec11d7ba91b397cef92ffe877462155af06"   # checked against the book md5 before pinning
+depends = ["libpng"]
+
+[build]
+configure = '''./configure --prefix=/usr --disable-static --enable-shared'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install && if [ -d $DESTDIR/usr/share/doc/pdfio ]; then mv -v $DESTDIR/usr/share/doc/pdfio{,-1.6.4}; fi'''
+
+[upstream]
+anitya_name = "pdfio"

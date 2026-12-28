@@ -17,7 +17,7 @@ SettingsPage {
 
     function refresh() {
         hasCups = nullos.exists("/usr/bin/lpstat")
-        canInstall = !hasCups && nullos.exists("/var/lib/null/recipes/cups.toml")
+        canInstall = !hasCups && nullos.exists("/var/lib/null/recipes/printing.toml")
         if (!hasCups) return
         def = (nullos.read("lpstat", ["-d"]).match(/:\s*(\S+)/) || [, ""])[1]
         printers = nullos.read("lpstat", ["-p"]).split("\n").map(function (l) {
@@ -28,7 +28,8 @@ SettingsPage {
             var m = l.match(/^((\S+)-\d+)\s+\S+\s+(\d+)/)
             return m ? { id: m[1], printer: m[2], size: +m[3] } : null
         }).filter(function (j) { return j })
-        if (!printers.length && !nullos.read("sh", ["-c", "pgrep -x cupsd"]).trim()) note = "The printing service isn't running. Start it with: sudo systemctl enable --now cups"
+        // CUPS starts when something asks for it, so ask it (lpstat -r) instead of looking for cupsd
+        if (!printers.length && nullos.read("lpstat", ["-r"]).indexOf("not running") >= 0) note = "The printing service isn't running. Start it with: sudo systemctl enable --now cups.socket cups"
         else note = ""
     }
     function run(cmd, args) { busy = true; nullos.start("print", cmd, args) }
@@ -45,13 +46,13 @@ SettingsPage {
         visible: !pg.hasCups
         Row2 {
             label: "Printing isn't installed yet"
-            sub: pg.canInstall ? "Installs CUPS, the printing service. Most printers made since 2015 work without a driver"
-                               : "nullos needs CUPS, the printing service, which isn't packaged for nullos yet"
+            sub: pg.canInstall ? "Installs CUPS, the printing service, with its filters and Ghostscript. Builds from source: allow an hour or two. Most printers made since 2015 work without a driver"
+                               : "Update null's recipes first (sudo install -m644 recipes/*.toml /var/lib/null/recipes/), then come back here"
             QQC2.Button {
                 visible: pg.canInstall
                 text: pg.busy ? "Installing…" : "Install printing"
                 enabled: !pg.busy
-                onClicked: { pg.busy = true; nullos.start("install", "pkexec", ["/usr/bin/null", "install", "cups"]) }
+                onClicked: { pg.busy = true; nullos.start("install", "pkexec", ["/usr/bin/null", "install", "printing"]) }
             }
         }
     }
@@ -92,7 +93,7 @@ SettingsPage {
         Row2 {
             label: "More options"
             sub: "USB printers, drivers and sharing, in the CUPS page"
-            QQC2.Button { text: "Open"; onClicked: nullos.start("web", "xdg-open", ["http://localhost:631/printers"]) }
+            QQC2.Button { text: "Open"; onClicked: Qt.openUrlExternally("http://localhost:631/printers") }
         }
     }
 

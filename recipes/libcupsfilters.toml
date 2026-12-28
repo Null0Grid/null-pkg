@@ -1,0 +1,16 @@
+name = "libcupsfilters"
+version = "2.1.1"
+type = "source"
+source = "https://github.com/OpenPrinting/libcupsfilters/releases/download/{version}/libcupsfilters-{version}.tar.xz"
+md5 = "1e3144c242e7ddcee112d41c79266885"        # from the BLFS 13.1 book
+sha256 = "6c303e36cfde05a6c88fb940c62b6a18e7cdbfb91f077733ebc98f104925ce36"   # checked against the book md5 before pinning
+# DejaVu: the build fails without it (the book), though only the tests use it
+depends = ["cups", "glib", "ghostscript", "mupdf", "lcms2", "pdfio", "poppler", "qpdf", "fonts-dejavu", "libexif", "libjpeg-turbo", "libpng", "tiff"]
+
+[build]
+configure = '''./configure --prefix=/usr --disable-static --docdir=/usr/share/doc/libcupsfilters-2.1.1'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "libcupsfilters"

@@ -1,0 +1,5 @@
+name = "printing"
+title = "Printing: CUPS, its filters and Ghostscript (Settings > Printers)"
+version = "13.1"
+type = "group"
+depends = ["cups", "ghostscript", "cups-filters"]

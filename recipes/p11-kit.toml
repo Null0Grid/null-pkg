@@ -1,0 +1,19 @@
+name = "p11-kit"
+version = "0.26.5"
+type = "source"
+source = "https://github.com/p11-glue/p11-kit/releases/download/{version}/p11-kit-{version}.tar.xz"
+md5 = "308306e889850bff08fae74ae7897a21"        # from the BLFS 13.1 book
+sha256 = "f2cc09111e44bf3fea58f023180b33acea90aa82d042d6fbb623fbc5ba033bb7"   # checked against the book md5 before pinning
+depends = ["libtasn1"]
+
+[build]
+# the book's trust-extract-compat: hand trust changes to make-ca
+prepare = '''sed '20,$ d' -i trust/trust-extract-compat &&
+printf '%s\n' '# Copy existing anchor modifications to /etc/ssl/local' '/usr/libexec/make-ca/copy-trust-modifications' '' '# Update trust stores' '/usr/sbin/make-ca -r' >> trust/trust-extract-compat'''
+subdir = "p11-build"
+configure = '''meson setup .. --prefix=/usr --buildtype=release -D trust_paths=/etc/pki/anchors'''
+make = '''ninja'''
+install = '''DESTDIR=$DESTDIR ninja install && ln -sfv /usr/libexec/p11-kit/trust-extract-compat $DESTDIR/usr/bin/update-ca-certificates'''
+
+[upstream]
+anitya_name = "p11-kit"

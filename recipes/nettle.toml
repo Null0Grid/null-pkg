@@ -1,0 +1,16 @@
+name = "nettle"
+version = "4.0"
+type = "source"
+source = "https://ftpmirror.gnu.org/nettle/nettle-{version}.tar.gz"
+md5 = "144401453f9f35e53938bcacfc59800e"        # from the BLFS 13.1 book
+sha256 = "3addbc00da01846b232fb3bc453538ea5468da43033f21bb345cb1e9073f5094"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+configure = '''./configure --prefix=/usr --disable-static'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install && chmod -v 755 $DESTDIR/usr/lib/lib{hogweed,nettle}.so &&
+install -v -m755 -d $DESTDIR/usr/share/doc/nettle-4.0 && install -v -m644 nettle.{html,pdf} $DESTDIR/usr/share/doc/nettle-4.0'''
+
+[upstream]
+anitya_name = "nettle"

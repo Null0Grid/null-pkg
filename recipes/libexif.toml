@@ -1,0 +1,15 @@
+name = "libexif"
+version = "0.6.26"
+type = "source"
+source = "https://github.com/libexif/libexif/releases/download/v{version}/libexif-{version}.tar.bz2"
+md5 = "d659a750d1be6330105de54eb3bf627a"        # from the BLFS 13.1 book
+sha256 = "0830ed253fceeb60444fb309598bc8a9491d3007dc054aad3a50a347c5597c57"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+configure = '''./configure --prefix=/usr --disable-static --with-doc-dir=/usr/share/doc/libexif-0.6.26'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "libexif"

@@ -1,0 +1,16 @@
+name = "openjpeg"
+version = "2.5.4"
+type = "source"
+source = "https://github.com/uclouvain/openjpeg/archive/v{version}/openjpeg-{version}.tar.gz"
+md5 = "6160de075bb5191e482bc0f024b375e4"        # from the BLFS 13.1 book
+sha256 = "a695fbe19c0165f295a8531b1e4e855cd94d0875d2f88ec4b61080677e27188a"   # checked against the book md5 before pinning
+depends = ["cmake", "libpng", "tiff", "lcms2"]
+
+[build]
+subdir = "build"
+configure = '''cmake -D CMAKE_BUILD_TYPE=Release -D CMAKE_INSTALL_PREFIX=/usr -D BUILD_STATIC_LIBS=OFF ..'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install && install -d $DESTDIR/usr/share/man && cp -rv ../doc/man -T $DESTDIR/usr/share/man'''
+
+[upstream]
+anitya_name = "openjpeg"

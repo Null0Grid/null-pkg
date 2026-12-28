@@ -140,7 +140,7 @@ SettingsPage {
                         QQC2.Button {
                             visible: !!modelData.mountpoint && modelData.mountpoint !== "[SWAP]"
                             text: "Open"
-                            onClicked: nullos.start("open", "xdg-open", [modelData.mountpoint])
+                            onClicked: Qt.openUrlExternally("file://" + modelData.mountpoint)
                         }
                     }
                 }

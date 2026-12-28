@@ -1,0 +1,22 @@
+name = "cups-filters"
+version = "2.0.1"
+type = "source"
+source = "https://github.com/OpenPrinting/cups-filters/releases/download/{version}/cups-filters-{version}.tar.xz"
+md5 = "b40d0f135af414666e1c3917983a1bb3"        # from the BLFS 13.1 book
+sha256 = "39e71de3ce06762b342749f1dc7cba6817738f7bf4d322c1bb9ab10b8569ab80"   # checked against the book md5 before pinning
+depends = ["libcupsfilters", "libppd", "glib"]
+
+[build]
+# the book's fix for newer GCC, and its patch for CVE-2025-64524 (upstream commit 0fe46c5)
+prepare = '''sed -i '/proc_func)()/s/()/(FILE*, FILE*, void*)/' filter/foomatic-rip/process.h &&
+patch -Np1 -i $PATCHES/cups-filters-2.0.1-security_fix-1.patch'''
+configure = '''./configure --prefix=/usr --disable-static --docdir=/usr/share/doc/cups-filters-2.0.1'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[[patch]]
+url = "https://www.linuxfromscratch.org/patches/blfs/13.1/cups-filters-2.0.1-security_fix-1.patch"
+sha256 = "52e73c96d896d18b28eabc6f507eb1011686d9c436c69983ba485312ed3e573b"   # pinned from linuxfromscratch.org (the book lists no md5 for it), reviewed
+
+[upstream]
+anitya_name = "cups-filters"

@@ -1,0 +1,20 @@
+name = "ghostscript"
+version = "10.07.1"
+type = "source"
+source = "https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download/gs10071/ghostscript-{version}.tar.xz"
+md5 = "9e987b203c535d3c7829e1daefb85e98"        # from the BLFS 13.1 book
+sha256 = "1cdb766de8db8f1e589c817f09c5855ea5f65dfc8540e465a69ac14c18416025"   # checked against the book md5 before pinning
+# cups first: its "cups" output device is what cups-filters needs
+depends = ["cups", "fontconfig", "freetype", "lcms2", "libjpeg-turbo", "libpng", "tiff", "openjpeg"]
+
+[build]
+prepare = '''rm -rf freetype lcms2mt jpeg libpng openjpeg zlib'''
+configure = '''./configure --prefix=/usr --disable-compile-inits --with-system-libtiff CFLAGS="${CFLAGS:--g -O3} -fPIC"'''
+make = '''make && make so'''
+install = '''make DESTDIR=$DESTDIR install && make DESTDIR=$DESTDIR soinstall &&
+install -v -m644 base/*.h $DESTDIR/usr/include/ghostscript && ln -sfvn ghostscript $DESTDIR/usr/include/ps &&
+if [ -d $DESTDIR/usr/share/doc/ghostscript/10.07.1 ]; then mv -v $DESTDIR/usr/share/doc/ghostscript/10.07.1 $DESTDIR/usr/share/doc/ghostscript-10.07.1 && rmdir $DESTDIR/usr/share/doc/ghostscript; fi &&
+cp -r examples/ -T $DESTDIR/usr/share/ghostscript/10.07.1/examples'''
+
+[upstream]
+anitya_name = "ghostscript"

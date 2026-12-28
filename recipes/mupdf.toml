@@ -1,0 +1,19 @@
+name = "mupdf"
+version = "1.26.12"
+type = "source"
+source = "https://www.mupdf.com/downloads/archive/mupdf-{version}-source.tar.gz"
+md5 = "d10eb7e1ef0f4a44f5c14a29b9d6f906"        # from the BLFS 13.1 book
+sha256 = "6baf910928f404167ba49be6340195dec340795724722b331f5a2143f5aa0d01"   # checked against the book md5 before pinning
+depends = ["xorg-libs", "harfbuzz", "freetype", "libjpeg-turbo", "openjpeg", "zlib"]
+
+[build]
+# the book's user.make, minus Brotli and freeglut (not on nullos): MuPDF uses its own Brotli
+# and skips the OpenGL viewer; libcupsfilters needs only the library
+prepare = '''printf '%s\n' 'USE_SYSTEM_BROTLI := no' 'USE_SYSTEM_FREETYPE := yes' 'USE_SYSTEM_HARFBUZZ := yes' 'USE_SYSTEM_JBIG2DEC := no' 'USE_SYSTEM_JPEGXR := no' 'USE_SYSTEM_LCMS2 := no' 'USE_SYSTEM_LIBJPEG := yes' 'USE_SYSTEM_MUJS := no' 'USE_SYSTEM_OPENJPEG := yes' 'USE_SYSTEM_ZLIB := yes' 'USE_SYSTEM_GLUT := no' 'HAVE_GLUT := no' 'USE_SYSTEM_CURL := yes' 'USE_SYSTEM_GUMBO := no' > user.make'''
+make = '''XCFLAGS=-fPIC make build=release shared=yes verbose=yes'''
+install = '''make DESTDIR=$DESTDIR prefix=/usr shared=yes docdir=/usr/share/doc/mupdf-1.26.12 install &&
+ln -sfv libmupdf.so.26.12 $DESTDIR/usr/lib/libmupdf.so.26 && ln -sfv libmupdf.so.26 $DESTDIR/usr/lib/libmupdf.so &&
+chmod 755 $DESTDIR/usr/lib/libmupdf.so.26.12 && if [ -e $DESTDIR/usr/bin/mupdf-x11 ]; then ln -sfv mupdf-x11 $DESTDIR/usr/bin/mupdf; fi'''
+
+[upstream]
+anitya_name = "mupdf"

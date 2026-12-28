@@ -1,0 +1,45 @@
+name = "cups"
+title = "CUPS, the printing service"
+version = "2.4.19"
+type = "source"
+source = "https://github.com/OpenPrinting/cups/releases/download/v{version}/cups-{version}-source.tar.gz"
+md5 = "06b7a3921812988cdb3198ff74ae381d"        # from the BLFS 13.1 book
+sha256 = "820984b12a67f98705785aae2dd1347fe0ac097828001d4583ff64574aed6389"   # checked against the book md5 before pinning
+depends = ["gnutls", "libusb", "linux-pam"]
+
+[build]
+# no xdg-utils on nullos: the CUPS menu entry opens the web page with kde-open;
+# and the book's fix for a pointer bug in ipp.c
+prepare = '''sed -i 's#@CUPS_HTMLVIEW@#kde-open#' desktop/cups.desktop.in &&
+sed -i '/& ipp->prev)/s/prev/& \&\& ipp->prev->next == *attr/' cups/ipp.c'''
+configure = '''./configure --libdir=/usr/lib --with-rundir=/run/cups --with-system-groups=lpadmin --with-docdir=/usr/share/cups/doc-2.4.19'''
+make = '''make'''
+# null builds as an unprivileged user: CUPS's install-sh only warns when it can't give folders
+# to the lp group, and post_install sets the same owners and modes as root.
+# /run/cups is made at run time, not shipped.
+install = '''make DESTDIR=$DESTDIR install &&
+rm -rf $DESTDIR/run &&
+install -dm755 $DESTDIR/usr/share/doc && ln -svnf ../cups/doc-2.4.19 $DESTDIR/usr/share/doc/cups-2.4.19 &&
+echo "ServerName /run/cups/cups.sock" > $DESTDIR/etc/cups/client.conf &&
+install -dm755 $DESTDIR/etc/pam.d && rm -f $DESTDIR/etc/pam.d/cups &&
+printf '%s\n' '# Begin /etc/pam.d/cups' '' 'auth    include system-auth' 'account include system-account' 'session include system-session' '' '# End /etc/pam.d/cups' > $DESTDIR/etc/pam.d/cups'''
+
+[scripts]
+# the book's lp user (UID 9) and lpadmin group (GID 19), then what make install would have
+# set as root; printing starts when something asks for it (cups.socket / cups.path)
+post_install = """getent group lp >/dev/null || groupadd -g 9 lp
+getent passwd lp >/dev/null || useradd -c "Print Service User" -d /var/spool/cups -g lp -s /bin/false -u 9 lp
+getent group lpadmin >/dev/null || groupadd -g 19 lpadmin
+R="$NULL_ROOT"
+chgrp lp "$R/etc/cups" "$R/etc/cups/ppd" "$R/etc/cups/ssl" "$R/var/spool/cups" "$R/var/spool/cups/tmp" "$R/var/cache/cups" 2>/dev/null
+chmod 755 "$R/etc/cups" "$R/etc/cups/ppd"; chmod 700 "$R/etc/cups/ssl"
+chmod 710 "$R/var/spool/cups"; chmod 1770 "$R/var/spool/cups/tmp"; chmod 770 "$R/var/cache/cups"
+for f in cupsd.conf cups-files.conf snmp.conf cupsd.conf.default cups-files.conf.default snmp.conf.default; do
+  [ -e "$R/etc/cups/$f" ] && chgrp lp "$R/etc/cups/$f" && chmod 640 "$R/etc/cups/$f"
+done
+gtk-update-icon-cache -qtf "$R/usr/share/icons/hicolor" 2>/dev/null
+[ -n "$R" ] || systemctl enable cups.socket cups.path cups.service >/dev/null 2>&1
+true"""
+
+[upstream]
+anitya_name = "cups"

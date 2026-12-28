@@ -1,0 +1,15 @@
+name = "libunistring"
+version = "1.4.2"
+type = "source"
+source = "https://ftpmirror.gnu.org/libunistring/libunistring-{version}.tar.xz"
+md5 = "e033195d90d0803063f3fecc77148124"        # from the BLFS 13.1 book
+sha256 = "5b46e74377ed7409c5b75e7a96f95377b095623b689d8522620927964a41499c"   # checked against the book md5 before pinning
+depends = []
+
+[build]
+configure = '''./configure --prefix=/usr --disable-static --docdir=/usr/share/doc/libunistring-1.4.2'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "libunistring"

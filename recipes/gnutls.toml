@@ -1,0 +1,15 @@
+name = "gnutls"
+version = "3.8.13"
+type = "source"
+source = "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-{version}.tar.xz"
+md5 = "a97671c1839340c6b43c23ccb3237180"        # from the BLFS 13.1 book
+sha256 = "ffed8ec1bf09c2426d4f14aae377de4753b53e537d685e604e99a8b16ca9c97e"   # checked against the book md5 before pinning
+depends = ["nettle", "libunistring", "libtasn1", "p11-kit"]
+
+[build]
+configure = '''./configure --prefix=/usr --docdir=/usr/share/doc/gnutls-3.8.13 --with-default-trust-store-pkcs11="pkcs11:"'''
+make = '''make'''
+install = '''make DESTDIR=$DESTDIR install'''
+
+[upstream]
+anitya_name = "gnutls"
