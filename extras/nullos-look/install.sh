@@ -55,12 +55,20 @@ cmake --build "$B" -j"$(nproc)" >/dev/null
 cmake --install "$B" >/dev/null
 rm -rf "$B"
 echo "nullos Settings installed (null-settings)"
-# nullos Settings replaces KDE's System Settings in the menus and search; KDE's stays
-# installed underneath, since parts of Plasma still open its pages directly
+# nullos Settings replaces KDE's System Settings. Once KDE's is removed
+# (sudo null remove systemsettings), "systemsettings" opens the matching nullos page, since
+# parts of Plasma still call it (Configure Display Settings, the volume popup's Configure...)
 install -d /usr/local/share/applications
-for f in systemsettings.desktop org.kde.systemsettings.desktop kdesystemsettings.desktop; do
-  [ -f /usr/share/applications/$f ] && { sed '/^NoDisplay=/d' /usr/share/applications/$f; echo NoDisplay=true; } > /usr/local/share/applications/$f
-done
+if [ -x /usr/bin/systemsettings ] && head -c 4 /usr/bin/systemsettings | grep -q "ELF"; then
+  # KDE's is still installed: keep it out of the menus and search
+  for f in systemsettings.desktop org.kde.systemsettings.desktop kdesystemsettings.desktop; do
+    [ -f /usr/share/applications/$f ] && { sed '/^NoDisplay=/d' /usr/share/applications/$f; echo NoDisplay=true; } > /usr/local/share/applications/$f
+  done
+  echo "KDE's System Settings is still installed; remove it with: sudo null remove systemsettings (then run this again)"
+else
+  install -m755 settings/systemsettings /usr/bin/systemsettings
+  rm -f /usr/local/share/applications/systemsettings.desktop /usr/local/share/applications/org.kde.systemsettings.desktop /usr/local/share/applications/kdesystemsettings.desktop
+fi
 # the desktop (step 41): your Desktop folder as icons; null-desktop clears the old shortcut columns
 install -m644 desktop/nullos-desktop.js /usr/share/nullos/
 install -m755 desktop/null-desktop /usr/bin/null-desktop

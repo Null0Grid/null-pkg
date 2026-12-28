@@ -1,3 +1,6 @@
+# KDE System Settings: removed from nullos on Dec 28; nullos Settings (null-settings)
+# replaces it, and extras/nullos-look installs a systemsettings redirect. Kept so it can
+# be put back with: sudo null install systemsettings
 name = "systemsettings"
 version = "6.7.4"
 type = "source"

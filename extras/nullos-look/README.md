@@ -137,7 +137,10 @@ The rules live in `/etc/nullos/input-guard.json`.
 The offline map's dots (`settings/qml/WorldDots.js`) are made by `settings/make-worldmap.py`
 from Natural Earth's 110m land outlines (public domain).
 
-Every change applies at once. `install.sh` builds it with cmake. `null list --json` gives the
+Every change applies at once. KDE's System Settings is removed (`sudo null remove systemsettings`); `systemsettings` is now
+a small redirect (`settings/systemsettings`) that opens the matching nullos page when Plasma
+calls it with a KDE page name, or KDE's standalone page (`kcmshell6`) where nullos has none.
+`install.sh` builds it with cmake. `null list --json` gives the
 Apps page its data.
 
 `null-bar place bottom|left|right [float|full]` moves it (see nullos Settings below).

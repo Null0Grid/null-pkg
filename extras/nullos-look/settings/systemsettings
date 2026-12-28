@@ -1,0 +1,43 @@
+#!/bin/sh
+# systemsettings: KDE's System Settings is gone from nullos; this name opens nullos Settings
+# instead. Parts of Plasma still call it with one of KDE's page names (kcm_kscreen from
+# "Configure Display Settings", kcm_pulseaudio from the volume popup, ...): each goes to the
+# matching nullos page. A KDE page nullos has none of opens on its own (kcmshell6), so no
+# button anywhere ends up doing nothing.
+kcm="" skip=0
+for a in "$@"; do
+  if [ $skip = 1 ]; then skip=0; continue; fi
+  case "$a" in --args|--platform) skip=1 ;; -*) ;; *) kcm=${a%.desktop}; break ;; esac
+done
+case "$kcm" in
+  "")                                            exec null-settings ;;
+  kcm_networkmanagement|kcm_proxy|kcm_firewall)  page=network ;;
+  kcm_bluetooth)                                 page=signals ;;
+  kcm_kscreen|kcm_kwin_effects|kcm_kgamma)       page=display ;;
+  kcm_pulseaudio|kcm_soundtheme)                 page=sound ;;
+  kcm_mouse|kcm_touchpad|kcm_gamecontroller)     page=mouse ;;
+  kcm_keyboard)                                  page=keyboard ;;
+  kcm_printer_manager)                           page=printers ;;
+  kcm_colors|kcm_lookandfeel|kcm_style|kcm_icons|kcm_fonts|kcm_cursortheme|kcm_desktoptheme|kcm_kwindecoration|kcm_gtk|kcm_feedback|kcm_workspace)
+                                                 page=appearance ;;
+  kcm_sddm|kcm_splashscreen)                     page=login ;;
+  kcm_componentchooser|kcm_filetypes)            page=defaults ;;
+  kcm_autostart)                                 page=autostart ;;
+  kcm_notifications)                             page=notifications ;;
+  kcm_app-permissions|kcm_flatpak)               page=permissions ;;
+  kcm_screenlocker)                              page=locking ;;
+  kcm_regionandlang|kcm_formats)                 page=region ;;
+  kcm_spellchecking|spellchecking)               page=spelling ;;
+  kcm_clock|clock)                               page=datetime ;;
+  kcm_nightlight|kcm_nighttime)                  page=daynight ;;
+  kcm_about-distro|kcm_energyinfo)               page=about ;;
+  kcm_powerdevilprofilesconfig|powerdevilprofilesconfig) page=power ;;
+  kcm_users)                                     page=users ;;
+  kcm_smserver)                                  page=session ;;
+  kcm_access)                                    page=a11y ;;
+  *)
+    # nullos has no page for it: KDE's own page, on its own
+    if command -v kcmshell6 >/dev/null 2>&1; then exec kcmshell6 "$kcm"; fi
+    exec null-settings ;;
+esac
+exec null-settings --page "$page"
