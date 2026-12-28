@@ -39,9 +39,10 @@ Rectangle {
             Layout.margins: 6; Layout.bottomMargin: 14
             spacing: 10
             Rectangle {
-                width: 32; height: 32; radius: 9
+                width: 36; height: 36; radius: 10
                 color: Qt.rgba(Kirigami.Theme.highlightColor.r, Kirigami.Theme.highlightColor.g, Kirigami.Theme.highlightColor.b, 0.14)
-                Kirigami.Icon { anchors.centerIn: parent; width: 18; height: 18; source: "system-software-install"; color: Kirigami.Theme.highlightColor; isMask: true }
+                // our own logo, built in (the bag with the Null mark), in the mode's accent
+                Kirigami.Icon { anchors.centerIn: parent; width: 24; height: 24; source: "qrc:/icons/nullos-store.svg"; color: Kirigami.Theme.highlightColor; isMask: true }
             }
             QQC2.Label { text: "NULL STORE"; font.family: "Silkscreen"; font.pixelSize: 17; font.letterSpacing: 0.7; color: Kirigami.Theme.highlightColor }
         }

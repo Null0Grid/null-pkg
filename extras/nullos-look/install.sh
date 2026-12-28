@@ -63,6 +63,7 @@ cmake --build "$B" -j"$(nproc)" >/dev/null
 cmake --install "$B" >/dev/null
 rm -rf "$B"
 update-desktop-database -q /usr/share/applications 2>/dev/null || true
+gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
 echo "Null Store installed (null-store)"
 # nullos Settings replaces KDE's System Settings. Once KDE's is removed
 # (sudo null remove systemsettings), "systemsettings" opens the matching nullos page, since
@@ -203,6 +204,7 @@ if command -v null >/dev/null 2>&1 && null adopt --help >/dev/null 2>&1; then
     set -- "$@" /usr/bin/systemsettings /usr/share/applications/org.kde.systemsettings.desktop /usr/share/applications/systemsettings.desktop
   null adopt nullos-look "$V" "$@" \
     /usr/bin/null-store /usr/libexec/null-store-backend /usr/share/applications/nullos-store.desktop \
+    /usr/share/icons/hicolor/scalable/apps/nullos-store.svg \
     /usr/bin/null-mode /usr/bin/null-bar /usr/bin/null-settings /usr/bin/null-desktop /usr/bin/null-login /usr/bin/nullos-applications \
     /usr/share/fonts/null-mono /usr/share/nullos /usr/share/applications/nullos-settings.desktop \
     /usr/share/icons/NullLine/index.theme /usr/share/icons/Null-Dark /usr/share/icons/Null-Color /usr/share/icons/Null-White \

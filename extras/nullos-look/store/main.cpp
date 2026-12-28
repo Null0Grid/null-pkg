@@ -89,7 +89,7 @@ int main(int argc, char *argv[])
     app.setApplicationName(QStringLiteral("null-store"));
     app.setApplicationDisplayName(QStringLiteral("Null Store"));
     app.setDesktopFileName(QStringLiteral("nullos-store"));
-    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("system-software-install")));
+    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("nullos-store"), QIcon(QStringLiteral(":/icons/nullos-store.svg"))));
     QCommandLineParser cli;
     cli.addHelpOption();
     cli.addOption({QStringLiteral("page"), QStringLiteral("Open this page: home, search, installed, updates"), QStringLiteral("page")});

@@ -11,5 +11,6 @@
     <file>qml/AppIcon.qml</file>
     <file>qml/SourceTag.qml</file>
     <file>qml/ActionButton.qml</file>
+    <file>icons/nullos-store.svg</file>
   </qresource>
 </RCC>
