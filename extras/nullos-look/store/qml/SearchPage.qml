@@ -13,6 +13,7 @@ ColumnLayout {
         for (var i = 0; i < root.categories.length; i++) if (root.categories[i].key === root.category) return root.categories[i].name
         return ""
     }
+    function rank(a) { return a.source === "null" ? 0 : a.source === "flathub" ? 1 : 2 }
     function score(a) {
         if (!pg.q) return 0
         var n = a.name.toLowerCase()
@@ -25,12 +26,13 @@ ColumnLayout {
             return (a.name + " " + a.summary + " " + a.id).toLowerCase().indexOf(pg.q) >= 0
         })
         list.sort(function (x, y) {
-            return (x.source === "null" ? 0 : 1) - (y.source === "null" ? 0 : 1) || pg.score(x) - pg.score(y) || x.name.localeCompare(y.name)
+            return pg.rank(x) - pg.rank(y) || pg.score(x) - pg.score(y) || x.name.localeCompare(y.name)
         })
         return list
     }
     readonly property int nOurs: found.filter(function (a) { return a.source === "null" }).length
-    readonly property var shown: found.filter(function (a) { return where === "all" || (where === "null") === (a.source === "null") }).slice(0, 300)
+    readonly property int nCommunity: found.filter(function (a) { return a.source === "community" }).length
+    readonly property var shown: found.filter(function (a) { return where === "all" || where === a.source }).slice(0, 300)
 
     Item { implicitHeight: 14 }
     Kirigami.Heading { text: root.category ? pg.catName : "Search"; level: 1; Layout.leftMargin: 36 }
@@ -38,7 +40,7 @@ ColumnLayout {
         Layout.fillWidth: true; Layout.leftMargin: 36; Layout.rightMargin: 36
         visible: !root.category
         text: root.query
-        placeholderText: "Search nullos and Flathub"
+        placeholderText: "Search nullos, Flathub and community apps"
         delaySearch: true
         onTextChanged: root.query = text
         Component.onCompleted: forceActiveFocus()
@@ -52,7 +54,8 @@ ColumnLayout {
         Layout.leftMargin: 36; spacing: 8
         Chip { k: "all"; text: "All · " + pg.found.length }
         Chip { k: "null"; text: "nullos · " + pg.nOurs }
-        Chip { k: "flathub"; text: "Flathub · " + (pg.found.length - pg.nOurs) }
+        Chip { k: "flathub"; text: "Flathub · " + (pg.found.length - pg.nOurs - pg.nCommunity) }
+        Chip { k: "community"; text: "Community · " + pg.nCommunity }
     }
     Rectangle {
         Layout.fillWidth: true; Layout.fillHeight: true; Layout.leftMargin: 36; Layout.rightMargin: 36; Layout.bottomMargin: 24
@@ -67,7 +70,7 @@ ColumnLayout {
                 text: !root.loaded ? "Loading apps…"
                     : pg.shown.length === 0 ? (pg.q ? "No apps for “" + root.query + "”" : "No apps here yet")
                     : pg.found.length > 300 ? "Showing the first 300 of " + pg.found.length + ": type more to narrow it down"
-                    : pg.found.length + " app" + (pg.found.length === 1 ? "" : "s") + (pg.q ? " for “" + root.query + "”" : "") + ", nullos first, then Flathub"
+                    : pg.found.length + " app" + (pg.found.length === 1 ? "" : "s") + (pg.q ? " for “" + root.query + "”" : "") + ", nullos first, then Flathub, then community AppImages"
             }
             delegate: AppRow { app: modelData }
             QQC2.ScrollBar.vertical: QQC2.ScrollBar {}

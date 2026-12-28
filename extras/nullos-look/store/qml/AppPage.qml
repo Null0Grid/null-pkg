@@ -22,11 +22,13 @@ QQC2.ScrollView {
         if (app.source === "flathub") store.start("perms", store.helper, ["perms", app.id])
     }
     // a nullos app's sandbox comes with the catalog (which may still be loading)
-    readonly property var nullSandbox: app.source === "null" ? (app.sandbox || []).map(function (i) { var w = nullPerms[i] || [i, ""]; return { name: w[0], detail: w[1] } }) : null
+    readonly property var nullSandbox: app.source !== "flathub" ? (app.sandbox || []).map(function (i) { var w = nullPerms[i] || [i, ""]; return { name: w[0], detail: w[1] } }) : null
     onNullSandboxChanged: if (nullSandbox !== null) perms = nullSandbox
+    function allow(iface, on) { store.start("allow", store.helper, ["community-allow", app.id, iface, on ? "on" : "off"]) }
     Connections {
         target: store
         function onDone(tag, code, output) {
+            if (tag === "allow") { root.load(); return }
             try {
                 if (tag === "info") sv.info = JSON.parse(output)
                 if (tag === "perms") { var p = JSON.parse(output); sv.perms = p.perms; sv.permsKnown = p.known }
@@ -65,6 +67,14 @@ QQC2.ScrollView {
             }
             ActionButton { app: sv.app; big: true }
         }
+        Kirigami.InlineMessage {
+            visible: sv.app.source === "community"
+            Layout.fillWidth: true; Layout.leftMargin: 36; Layout.rightMargin: 36
+            type: Kirigami.MessageType.Information
+            text: "A community app: listed on AppImageHub and downloaded from its GitHub releases (" + (sv.app.repo || "") + "). "
+                + "The Store checks each download against the checksum GitHub publishes, but nobody reviews these apps the way Flathub does. "
+                + "It starts with no network and no access to your home folder: allow them below if it needs them."
+        }
         // screenshots (from the listing; they load from the network)
         Flow {
             visible: (sv.info.screenshots || []).length > 0
@@ -94,7 +104,7 @@ QQC2.ScrollView {
                 GridLayout {
                     columns: 2; columnSpacing: 20; rowSpacing: 6; Layout.topMargin: 8
                     QQC2.Label { text: "Source"; opacity: 0.6 }
-                    QQC2.Label { text: sv.app.source === "null" ? "nullos recipe · " + sv.app.id : "Flathub · " + sv.app.id }
+                    QQC2.Label { text: sv.app.source === "null" ? "nullos recipe · " + sv.app.id : sv.app.source === "community" ? "AppImageHub · github.com/" + (sv.app.repo || "") : "Flathub · " + sv.app.id }
                     QQC2.Label { text: "Installs to"; opacity: 0.6 }
                     QQC2.Label { text: "~/Applications/" + sv.app.name; font.family: "JetBrains Mono" }
                     QQC2.Label { visible: !!sv.info.license; text: "License"; opacity: 0.6 }
@@ -130,8 +140,26 @@ QQC2.ScrollView {
                             QQC2.Label { text: modelData.detail; leftPadding: 16; rightPadding: 16; bottomPadding: 10; opacity: 0.7; font.pixelSize: 12; wrapMode: Text.Wrap; Layout.fillWidth: true }
                         }
                     }
+                    Repeater {
+                        model: sv.app.source === "community" && sv.app.installed ? [
+                            { i: "network", t: "Allow the internet" }, { i: "home", t: "Allow your home folder" }, { i: "downloads", t: "Allow Downloads only" }] : []
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 0
+                            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Kirigami.Theme.textColor; opacity: 0.08 }
+                            QQC2.Switch {
+                                Layout.fillWidth: true; Layout.margins: 8; Layout.leftMargin: 12
+                                text: modelData.t
+                                checked: (sv.app.sandbox || []).indexOf(modelData.i) >= 0
+                                onToggled: sv.allow(modelData.i, checked)
+                            }
+                        }
+                    }
                     Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Kirigami.Theme.textColor; opacity: 0.08 }
-                    QQC2.Label { text: "Change these later in Settings › Permissions"; padding: 12; leftPadding: 16; opacity: 0.6; font.pixelSize: 12 }
+                    QQC2.Label {
+                        text: sv.app.source === "community" ? (sv.app.installed ? "Changes apply the next time it starts" : "Install it to allow more")
+                                                            : "Change these later in Settings › Permissions"
+                        padding: 12; leftPadding: 16; opacity: 0.6; font.pixelSize: 12
+                    }
                 }
             }
         }

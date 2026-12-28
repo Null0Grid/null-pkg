@@ -63,6 +63,8 @@ public:
         QStringList entries;
         if (source == QStringLiteral("flathub")) {
             entries << flatpakDir() + QStringLiteral("/exports/share/applications/") + id + QStringLiteral(".desktop");
+        } else if (source == QStringLiteral("community")) {
+            entries << home() + QStringLiteral("/.local/share/applications/null-ai-") + id + QStringLiteral(".desktop");
         } else {
             entries << home() + QStringLiteral("/.local/share/applications/null-") + id + QStringLiteral(".desktop")
                     << QStringLiteral("/usr/share/applications/null-") + id + QStringLiteral(".desktop");
@@ -72,6 +74,7 @@ public:
                 return true;
         if (source == QStringLiteral("flathub"))
             return QProcess::startDetached(QStringLiteral("flatpak"), {QStringLiteral("run"), id});
+        if (source == QStringLiteral("community")) return false;
         return QProcess::startDetached(id, {});
     }
     Q_INVOKABLE bool exists(const QString &path) const { return QFile::exists(path); }

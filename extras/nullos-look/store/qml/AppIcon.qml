@@ -10,12 +10,12 @@ Rectangle {
     width: size; height: size
     radius: Math.round(size / 4)
     color: Qt.rgba(Kirigami.Theme.highlightColor.r, Kirigami.Theme.highlightColor.g, Kirigami.Theme.highlightColor.b, 0.12)
-    readonly property bool isFile: source.indexOf("/") === 0
+    readonly property bool isFile: source.indexOf("/") === 0 || source.indexOf("https://") === 0
     Image {
         id: pic
         anchors.fill: parent; anchors.margins: Math.round(box.size * 0.12)
         visible: box.isFile && status === Image.Ready
-        source: box.isFile ? "file://" + box.source : ""
+        source: !box.isFile ? "" : box.source.indexOf("/") === 0 ? "file://" + box.source : box.source
         sourceSize.width: box.size * 2; sourceSize.height: box.size * 2
         fillMode: Image.PreserveAspectFit
         asynchronous: true

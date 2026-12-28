@@ -20,6 +20,7 @@ QQC2.ApplicationWindow {
     property var categories: []
     property bool loaded: false
     property bool hasListing: true
+    property bool hasCommunity: true
     property int checked: 0
     readonly property bool hasFlatpak: store.exists("/usr/bin/flatpak")
     property var jobs: ({})              // key -> "install" | "update" | "remove" | "revert"
@@ -46,7 +47,7 @@ QQC2.ApplicationWindow {
                     var m = {}
                     c.apps.forEach(function (a) { m[a.key] = a })
                     root.byKey = m; root.apps = c.apps; root.featuredKeys = c.featured
-                    root.categories = c.categories; root.hasListing = c.flathub; root.checked = c.checked
+                    root.categories = c.categories; root.hasListing = c.flathub; root.hasCommunity = c.community; root.checked = c.checked
                     root.loaded = true
                     // check for updates on their own, at most every 6 hours
                     if (root.hasFlatpak && !root.checking && Date.now() / 1000 - c.checked > 6 * 3600) root.checkUpdates()
@@ -84,17 +85,20 @@ QQC2.ApplicationWindow {
     }
     readonly property var fp: ["--user", "-y", "--noninteractive"]
     function install(app) {
-        if (app.source === "flathub") job(app, "install", "flatpak", ["install"].concat(fp, ["flathub", app.id]))
+        if (app.source === "community") job(app, "install", store.helper, ["community-install", app.id])
+        else if (app.source === "flathub") job(app, "install", "flatpak", ["install"].concat(fp, ["flathub", app.id]))
         else job(app, "install", "null", ["--no-color", "install", app.id])        // yours, no password
     }
     function update(app) {
-        if (app.source === "flathub") job(app, "update", "flatpak", ["update"].concat(fp, [app.id]))
+        if (app.source === "community") job(app, "update", store.helper, ["community-install", app.id])
+        else if (app.source === "flathub") job(app, "update", "flatpak", ["update"].concat(fp, [app.id]))
         else if (app.user) job(app, "update", "null", ["--no-color", "install", app.id])   // the newer recipe
         else job(app, "update", "pkexec", ["/usr/bin/null", "--no-color", "upgrade", app.id])
     }
     function updateAll() { updates.forEach(function (a) { if (!jobs[a.key]) update(a) }) }
     function remove(app) {
-        if (app.source === "flathub") job(app, "remove", "flatpak", ["uninstall"].concat(fp, [app.id]))
+        if (app.source === "community") job(app, "remove", store.helper, ["community-remove", app.id])
+        else if (app.source === "flathub") job(app, "remove", "flatpak", ["uninstall"].concat(fp, [app.id]))
         else if (app.user) job(app, "remove", "null", ["--no-color", "remove", app.id])
         else job(app, "remove", "pkexec", ["/usr/bin/null", "--no-color", "remove", app.id])
     }
@@ -135,7 +139,8 @@ QQC2.ApplicationWindow {
         QQC2.Label {
             id: removeText; width: 380; wrapMode: Text.Wrap
             text: removeDialog.app.source === "flathub" ? "Its files go. Your own data in ~/.var/app/" + removeDialog.app.id + " stays, so it's there if you install it again."
-                                           : "Its files go from ~/Applications. Your own documents stay."
+                : removeDialog.app.source === "community" ? "Its files go. Your own data in ~/.var/null/ai-" + removeDialog.app.id + " stays, so it's there if you install it again."
+                : "Its files go from ~/Applications. Your own documents stay."
         }
         footer: QQC2.DialogButtonBox {
             QQC2.Button { text: "Cancel"; QQC2.DialogButtonBox.buttonRole: QQC2.DialogButtonBox.RejectRole }
@@ -167,9 +172,10 @@ QQC2.ApplicationWindow {
             }
             Kirigami.InlineMessage {
                 Layout.fillWidth: true; Layout.margins: 12
-                visible: root.loaded && root.hasFlatpak && !root.hasListing
+                visible: root.loaded && ((root.hasFlatpak && !root.hasListing) || !root.hasCommunity)
                 type: Kirigami.MessageType.Information
-                text: "The Flathub listing isn't downloaded yet"
+                text: root.hasFlatpak && !root.hasListing && !root.hasCommunity ? "The app listings (Flathub and community AppImages) aren't downloaded yet"
+                    : !root.hasCommunity ? "The community AppImage listing isn't downloaded yet" : "The Flathub listing isn't downloaded yet"
                 actions: [Kirigami.Action { text: root.checking ? "Downloading…" : "Download it"; enabled: !root.checking; onTriggered: root.refreshListing() }]
             }
             Loader {

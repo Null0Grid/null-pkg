@@ -1,10 +1,15 @@
 {
-  "_": "Picked for nullos: the Home banner is the first entry, the tiles are the rest. Keys are flathub:<app id> or null:<recipe>. Apps the listing doesn't have are skipped.",
+  "_": "Picked for nullos: the Home banner is the first entry, the tiles are the rest. Keys are flathub:<app id>, null:<recipe> or community:<AppImageHub name>. Apps the listings don't have are skipped.",
   "picks": [
     "flathub:md.obsidian.Obsidian",
+    "flathub:com.mojang.Minecraft",
+    "flathub:io.github.freedoom.Phase1",
     "flathub:org.mozilla.firefox",
     "flathub:com.discordapp.Discord",
     "null:nvim",
+    "flathub:org.prismlauncher.PrismLauncher",
+    "flathub:io.github.freedoom.Phase2",
+    "community:doom-ascii",
     "flathub:org.videolan.VLC",
     "flathub:com.valvesoftware.Steam",
     "flathub:com.visualstudio.code",

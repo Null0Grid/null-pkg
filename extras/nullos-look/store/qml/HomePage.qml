@@ -17,7 +17,7 @@ QQC2.ScrollView {
         ColumnLayout {
             Layout.leftMargin: 36; Layout.rightMargin: 36; spacing: 4
             Kirigami.Heading { text: "Discover"; level: 1 }
-            QQC2.Label { text: "Apps from nullos and Flathub, each running in its own sandbox"; opacity: 0.7 }
+            QQC2.Label { text: "Apps from nullos, Flathub and the community, each running in its own sandbox"; opacity: 0.7 }
         }
         // featured banner
         Item {
@@ -43,7 +43,7 @@ QQC2.ScrollView {
                     AppIcon { size: 104; source: sv.hero ? sv.hero.icon : ""; name: sv.hero ? sv.hero.name : "" }
                     ColumnLayout {
                         Layout.fillWidth: true; spacing: 6
-                        QQC2.Label { text: "FEATURED · " + (sv.hero && sv.hero.source === "null" ? "NULLOS" : "FLATHUB"); color: "#ff2e88"; font.pixelSize: 12; font.letterSpacing: 1 }
+                        QQC2.Label { text: "FEATURED · " + (sv.hero && sv.hero.source === "null" ? "NULLOS" : sv.hero && sv.hero.source === "community" ? "COMMUNITY" : "FLATHUB"); color: "#ff2e88"; font.pixelSize: 12; font.letterSpacing: 1 }
                         QQC2.Label { text: sv.hero ? sv.hero.name : ""; font.pixelSize: 30; font.weight: Font.DemiBold }
                         QQC2.Label { text: sv.hero ? sv.hero.summary : ""; opacity: 0.75; wrapMode: Text.Wrap; Layout.fillWidth: true }
                     }

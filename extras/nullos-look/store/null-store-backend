@@ -1,18 +1,29 @@
 #!/usr/bin/env python3
 """null-store-backend: the Null Store's data, as JSON on stdout.
 
-  catalog            every app the Store can show: null's app recipes and Flathub
-                     (from the AppStream listing Flatpak keeps), marked installed / update
+  catalog            every app the Store can show: null's app recipes, Flathub (from the
+                     AppStream listing Flatpak keeps) and community AppImages (AppImageHub),
+                     marked installed / update
   info <source:id>   one app in full: description, screenshots, developer, license
   perms <flatpak id> what a Flathub app may use (its sandbox), installed or not
   updates            check null and Flathub for updates (network); cached for catalog
-  refresh            download a fresh Flathub listing (network)
+  refresh            download fresh Flathub and AppImageHub listings (network)
+  community-install <name>   install (or update) a community app: its latest GitHub release's
+                     AppImage, checked against the sha256 GitHub publishes for it
+  community-remove <name>    remove a community app (its data in ~/.var/null stays)
 
-Nothing here changes an app: the Store installs, updates and removes through
-flatpak --user and null (your own apps need no password).
+The Store installs, updates and removes Flathub apps with flatpak --user and nullos apps
+with null (your own apps need no password); community apps go through this helper into
+~/Applications/.store/null/ai-<name>, where null-sandbox runs them: windows, sound and the
+GPU, but no network and no home folder until you allow them.
 """
 import gzip
+import hashlib
+import html
 import json
+import re
+import shutil
+import urllib.request
 import os
 import subprocess
 import sys
@@ -25,6 +36,12 @@ CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".ca
 ARCH = os.uname().machine
 FEATURED = "/usr/share/nullos/store-featured.json"
 XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
+HUB = "https://appimage.github.io"
+MYNULL = os.path.join(HOME, "Applications/.store/null")
+APPLICATIONS = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local/share"), "applications")
+# what a community app may use at first: show windows, play sound, use the GPU, and talk to
+# the desktop (file pickers, notifications). No network, no home folder: allow those per app
+COMMUNITY_SANDBOX = ["wayland", "x11", "gpu", "audio", "desktop"]
 
 # freedesktop main categories -> the Store's categories
 CATEGORIES = [
@@ -262,13 +279,300 @@ def null_catalog():
     return apps
 
 
+# ---------- community AppImages (AppImageHub) ----------
+def slug_of(name):
+    s = re.sub(r"[^a-z0-9._-]+", "-", name.lower()).strip("-.")
+    return s[:60] or "app"
+
+
+def plain(htmltext):
+    t = re.sub(r"<\s*(br|/p|/li)\s*/?>", "\n", htmltext or "", flags=re.I)
+    t = html.unescape(re.sub(r"<[^>]+>", "", t))
+    return "\n".join(l.strip() for l in t.splitlines() if l.strip())
+
+
+def hub_items():
+    try:
+        with open(os.path.join(CACHE, "appimagehub.json")) as f:
+            items = json.load(f).get("items", [])
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for i in items:
+        repo = next((l.get("url", "") for l in (i.get("links") or []) if l.get("type") == "GitHub"), "")
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo or ""):
+            continue                     # only apps whose releases live on GitHub
+        slug = slug_of(i.get("name", ""))
+        out.setdefault(slug, dict(i, repo=repo, slug=slug))
+    return out
+
+
+def community_dir(slug):
+    return os.path.join(MYNULL, "ai-" + slug)
+
+
+def community_meta(slug):
+    try:
+        with open(os.path.join(community_dir(slug), "meta.json")) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def community_catalog(ups):
+    apps = {}
+    for slug, i in hub_items().items():
+        meta = community_meta(slug)
+        desc = plain(i.get("description"))
+        icons = i.get("icons") or []
+        apps[slug] = {
+            "key": "community:" + slug, "source": "community", "id": slug,
+            "name": i.get("name", slug).replace("_", " ").strip(" -") or slug,
+            "summary": desc.split("\n")[0][:160],
+            "categories": store_categories(i.get("categories") or []),
+            "icon": (os.path.join(community_dir(slug), "icon.png") if meta and os.path.exists(os.path.join(community_dir(slug), "icon.png"))
+                     else (HUB + "/database/" + icons[0]) if icons else ""),
+            "version": "", "repo": i["repo"],
+            "installed": bool(meta), "installedVersion": (meta or {}).get("version", ""),
+            "update": bool(meta) and slug in ups.get("community", {}),
+            "user": True, "sandbox": sandbox_of("ai-" + slug) if meta else COMMUNITY_SANDBOX,
+        }
+        if apps[slug]["update"]:
+            apps[slug]["version"] = ups["community"][slug]
+    # installed ones the list no longer has
+    for d in os.listdir(MYNULL) if os.path.isdir(MYNULL) else []:
+        if d.startswith("ai-") and d[3:] not in apps:
+            meta = community_meta(d[3:])
+            if meta:
+                apps[d[3:]] = {"key": "community:" + d[3:], "source": "community", "id": d[3:], "name": meta.get("name", d[3:]),
+                               "summary": "", "categories": [], "icon": os.path.join(MYNULL, d, "icon.png"), "version": "",
+                               "repo": meta.get("repo", ""), "installed": True, "installedVersion": meta.get("version", ""),
+                               "update": False, "user": True, "sandbox": sandbox_of(d)}
+    return apps
+
+
+def sandbox_of(app):
+    """What a sandboxed app may use: its sandbox file, changed by your own overrides."""
+    ifaces = []
+    try:
+        with open(os.path.join(MYNULL, app, "sandbox")) as f:
+            ifaces = [l.strip() for l in f if l.strip()]
+    except OSError:
+        pass
+    try:
+        with open(os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "null-sandbox", app)) as f:
+            for l in f:
+                l = l.strip()
+                if l.startswith("+") and l[1:] not in ifaces:
+                    ifaces.append(l[1:])
+                elif l.startswith("-") and l[1:] in ifaces:
+                    ifaces.remove(l[1:])
+    except OSError:
+        pass
+    return ifaces
+
+
+def github(path):
+    req = urllib.request.Request("https://api.github.com" + path, headers={
+        "Accept": "application/vnd.github+json", "User-Agent": "null-store (nullos)"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r)
+
+
+ARCH_BAD = re.compile(r"aarch64|arm64|armhf|armv7|arm32|i386|i686|x86[-_]?32|ppc|riscv|s390", re.I)
+ARCH_GOOD = re.compile(r"x86[-_]?64|amd64|x64", re.I)
+
+
+def pick_appimage(assets):
+    ai = [a for a in assets if a.get("name", "").lower().endswith(".appimage") and not ARCH_BAD.search(a["name"])]
+    ai.sort(key=lambda a: 0 if ARCH_GOOD.search(a["name"]) else 1)
+    return ai[0] if ai else None
+
+
+def latest_release(repo):
+    try:
+        r = github(f"/repos/{repo}/releases/latest")
+        if pick_appimage(r.get("assets", [])):
+            return r
+    except Exception:
+        pass
+    for r in github(f"/repos/{repo}/releases?per_page=10"):     # newest with an AppImage
+        if not r.get("draft") and not r.get("prerelease") and pick_appimage(r.get("assets", [])):
+            return r
+    return None
+
+
+def checksum_for(release, asset):
+    """The sha256 GitHub publishes for the file, else one from the release's checksum file."""
+    d = asset.get("digest") or ""
+    if d.startswith("sha256:"):
+        return d[7:].lower(), "GitHub"
+    for a in release.get("assets", []):
+        n = a.get("name", "").lower()
+        if ("sha256" in n or n in ("checksums.txt", "sha256sums")) and a.get("size", 0) < 200000:
+            req = urllib.request.Request(a["browser_download_url"], headers={"User-Agent": "null-store (nullos)"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                for line in r.read().decode("utf-8", "replace").splitlines():
+                    f = line.split()
+                    if len(f) >= 2 and re.fullmatch(r"[0-9a-fA-F]{64}", f[0]) and f[-1].lstrip("*").endswith(asset["name"]):
+                        return f[0].lower(), a["name"]
+    return None, None
+
+
+def fail(msg):
+    print(msg, file=sys.stderr)
+    sys.exit(1)
+
+
+def download(url, dest, limit=2 * 1024 ** 3):
+    req = urllib.request.Request(url, headers={"User-Agent": "null-store (nullos)"})
+    h = hashlib.sha256()
+    got = 0
+    with urllib.request.urlopen(req, timeout=60) as r, open(dest, "wb") as f:
+        while True:
+            chunk = r.read(1 << 20)
+            if not chunk:
+                break
+            got += len(chunk)
+            if got > limit:
+                fail("the download is over 2 GB - stopped")
+            h.update(chunk)
+            f.write(chunk)
+    return h.hexdigest()
+
+
+def cmd_community_install(slug):
+    item = hub_items().get(slug)
+    meta = community_meta(slug)
+    repo = (item or {}).get("repo") or (meta or {}).get("repo")
+    if not repo:
+        fail(f"no community app called {slug}")
+    if not url_ok(repo):
+        fail("that app's GitHub address doesn't look right")
+    rel = latest_release(repo)
+    if not rel:
+        fail(f"{repo} has no release with an AppImage for this computer (x86_64)")
+    asset = pick_appimage(rel["assets"])
+    want, where = checksum_for(rel, asset)
+    if not want:
+        fail(f"{repo} publishes no checksum for {asset['name']}, so the Store can't check the download - not installed")
+    version = rel.get("tag_name") or rel.get("name") or "latest"
+    vdir = re.sub(r"[^A-Za-z0-9._+-]", "_", version)
+    root = community_dir(slug)
+    os.makedirs(os.path.join(root, vdir), exist_ok=True)
+    fname = re.sub(r"[^A-Za-z0-9._+-]", "_", asset["name"])
+    tmp = os.path.join(root, vdir, fname + ".part")
+    got = download(asset["browser_download_url"], tmp)
+    if got != want:
+        os.remove(tmp)
+        fail(f"the download doesn't match its checksum ({where}) - not installed")
+    final = os.path.join(root, vdir, fname)
+    os.replace(tmp, final)
+    os.chmod(final, 0o755)
+    cur = os.path.join(root, "current")
+    if os.path.islink(cur) or os.path.exists(cur):
+        os.remove(cur)
+    os.symlink(vdir, cur)
+    for d in os.listdir(root):                     # keep this version and the one before
+        p = os.path.join(root, d)
+        if os.path.isdir(p) and not os.path.islink(p) and d not in (vdir, (meta or {}).get("dir")):
+            shutil.rmtree(p, ignore_errors=True)
+    if not os.path.exists(os.path.join(root, "sandbox")):
+        with open(os.path.join(root, "sandbox"), "w") as f:
+            f.write("\n".join(COMMUNITY_SANDBOX) + "\n")
+    name = ((item or {}).get("name") or (meta or {}).get("name") or slug).replace("_", " ").strip(" -")
+    icons = (item or {}).get("icons") or []
+    if icons:
+        try:
+            download(HUB + "/database/" + icons[0], os.path.join(root, "icon.png"), limit=5 * 1024 ** 2)
+        except Exception:
+            pass
+    with open(os.path.join(root, "meta.json"), "w") as f:
+        json.dump({"name": name, "repo": repo, "version": version, "dir": vdir, "file": fname,
+                   "previous": (meta or {}).get("dir"), "sha256": want, "checked_by": where}, f)
+    # its menu entry: runs sandboxed; APPIMAGE_EXTRACT_AND_RUN because the sandbox has no FUSE
+    os.makedirs(APPLICATIONS, exist_ok=True)
+    cats = ";".join((item or {}).get("categories") or ["Utility"]) + ";"
+    # AppImageHub doesn't say which apps run in a terminal: go by how the app describes itself
+    about = (plain((item or {}).get("description")) + " " + cats).lower()
+    terminal = bool(re.search(r"\b(in (your|the) terminal|terminal-based|text-based|command[- ]line|cli tool|tui|consoleonly)\b", about))
+    with open(os.path.join(APPLICATIONS, f"null-ai-{slug}.desktop"), "w") as f:
+        f.write("[Desktop Entry]\nType=Application\n"
+                f"Name={name}\nComment={plain((item or {}).get('description')).split(chr(10))[0][:120]}\n"
+                f"Exec=/usr/libexec/null-sandbox ai-{slug} -- /usr/bin/env APPIMAGE_EXTRACT_AND_RUN=1 {cur}/{fname}\n"
+                f"Icon={os.path.join(root, 'icon.png')}\nCategories={cats}\n"
+                f"Terminal={'true' if terminal else 'false'}\nX-Null-Community={repo}\n")
+    print(json.dumps({"ok": True, "version": version, "checked_by": where}))
+
+
+def url_ok(repo):
+    return bool(re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo))
+
+
+def cmd_community_remove(slug):
+    root = community_dir(slug)
+    if not os.path.isdir(root):
+        fail(f"{slug} isn't installed")
+    shutil.rmtree(root)
+    try:
+        os.remove(os.path.join(APPLICATIONS, f"null-ai-{slug}.desktop"))
+    except OSError:
+        pass
+    print(json.dumps({"ok": True}))
+
+
+def cmd_community_allow(slug, iface, on):
+    if iface not in ("network", "home", "downloads", "camera", "removable-media"):
+        fail(f"unknown permission {iface}")
+    if not os.path.isdir(community_dir(slug)):
+        fail(f"{slug} isn't installed")
+    d = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "null-sandbox")
+    os.makedirs(d, exist_ok=True)
+    path = os.path.join(d, "ai-" + slug)
+    try:
+        with open(path) as f:
+            lines = [l.strip() for l in f if l.strip() and l.strip()[1:] != iface]
+    except OSError:
+        lines = []
+    base = []
+    try:
+        with open(os.path.join(community_dir(slug), "sandbox")) as f:
+            base = [l.strip() for l in f if l.strip()]
+    except OSError:
+        pass
+    if on and iface not in base:
+        lines.append("+" + iface)
+    elif not on and iface in base:
+        lines.append("-" + iface)
+    with open(path, "w") as f:
+        f.write("\n".join(lines) + ("\n" if lines else ""))
+    print(json.dumps({"ok": True, "sandbox": sandbox_of("ai-" + slug)}))
+
+
+def community_updates():
+    out = {}
+    for d in os.listdir(MYNULL) if os.path.isdir(MYNULL) else []:
+        if not d.startswith("ai-"):
+            continue
+        meta = community_meta(d[3:])
+        if not meta:
+            continue
+        try:
+            rel = latest_release(meta["repo"])
+        except Exception:
+            continue
+        if rel and (rel.get("tag_name") or rel.get("name")) != meta.get("version"):
+            out[d[3:]] = rel.get("tag_name") or rel.get("name")
+    return out
+
+
 # ---------- commands ----------
 def cached_updates():
     try:
         with open(os.path.join(CACHE, "updates.json")) as f:
             return json.load(f)
     except (OSError, ValueError):
-        return {"checked": 0, "flathub": {}}
+        return {"checked": 0, "flathub": {}, "community": {}}
 
 
 def cmd_catalog():
@@ -294,10 +598,11 @@ def cmd_catalog():
     except (OSError, ValueError):
         pass
     print(json.dumps({
-        "apps": list(null_catalog().values()) + list(fh.values()),
+        "apps": list(null_catalog().values()) + list(fh.values()) + list(community_catalog(ups).values()),
         "featured": featured,
         "categories": [{"key": k, "name": n} for k, n, _ in CATEGORIES],
         "flathub": bool(appstream_file()),
+        "community": os.path.exists(os.path.join(CACHE, "appimagehub.json")),
         "listingDate": int(os.path.getmtime(appstream_file())) if appstream_file() else 0,
         "checked": ups["checked"],
     }))
@@ -305,6 +610,17 @@ def cmd_catalog():
 
 def cmd_info(key):
     src, _, ident = key.partition(":")
+    if src == "community":
+        i = hub_items().get(ident, {})
+        meta = community_meta(ident) or {}
+        authors = ", ".join(a.get("name", "") for a in (i.get("authors") or []) if a.get("name"))
+        print(json.dumps({"key": key, "source": "community", "id": ident,
+                          "name": (i.get("name") or meta.get("name") or ident).replace("_", " "),
+                          "description": plain(i.get("description")), "developer": authors,
+                          "license": i.get("license") or "", "homepage": "https://github.com/" + (i.get("repo") or meta.get("repo", "")),
+                          "screenshots": [HUB + "/database/" + x for x in (i.get("screenshots") or [])[:4]],
+                          "repo": i.get("repo") or meta.get("repo", ""), "checked_by": meta.get("checked_by", "")}))
+        return
     if src == "flathub":
         a = parse_flathub(full=True).get(ident)
         if a is None:
@@ -384,15 +700,27 @@ def cmd_updates():
         f = line.split("\t")
         if f and f[0]:
             fh[f[0]] = f[1] if len(f) > 1 else ""
+    com = community_updates()
     os.makedirs(CACHE, exist_ok=True)
     with open(os.path.join(CACHE, "updates.json"), "w") as f:
-        json.dump({"checked": int(time.time()), "flathub": fh}, f)
-    print(json.dumps({"ok": code == 0, "flathub": len(fh)}))
+        json.dump({"checked": int(time.time()), "flathub": fh, "community": com}, f)
+    print(json.dumps({"ok": code == 0, "flathub": len(fh), "community": len(com)}))
 
 
 def cmd_refresh():
     code, out = run(["flatpak", "update", "--user", "--appstream", "-y", "--noninteractive"], 300)
-    print(json.dumps({"ok": code == 0}))
+    hub = True
+    try:
+        os.makedirs(CACHE, exist_ok=True)
+        tmp = os.path.join(CACHE, "appimagehub.json.part")
+        download(HUB + "/feed.json", tmp, limit=64 * 1024 ** 2)
+        with open(tmp) as f:
+            json.load(f)                               # only keep a whole, readable list
+        os.replace(tmp, os.path.join(CACHE, "appimagehub.json"))
+    except Exception:
+        hub = False
+    print(json.dumps({"ok": code == 0 or hub, "flathub": code == 0, "community": hub}))
+    sys.exit(0 if (code == 0 or hub) else 1)
 
 
 def main():
@@ -401,8 +729,12 @@ def main():
         print(__doc__.strip(), file=sys.stderr)
         sys.exit(2)
     cmd = {"catalog": lambda: cmd_catalog(), "updates": cmd_updates, "refresh": cmd_refresh,
-           "info": lambda: cmd_info(a[1]), "perms": lambda: cmd_perms(a[1])}.get(a[0])
-    if cmd is None or (a[0] in ("info", "perms") and len(a) < 2):
+           "info": lambda: cmd_info(a[1]), "perms": lambda: cmd_perms(a[1]),
+           "community-install": lambda: cmd_community_install(a[1]),
+           "community-remove": lambda: cmd_community_remove(a[1]),
+           "community-allow": lambda: cmd_community_allow(a[1], a[2], a[3] == "on")}.get(a[0])
+    if cmd is None or (a[0] in ("info", "perms", "community-install", "community-remove") and len(a) < 2) \
+            or (a[0] == "community-allow" and len(a) < 4):
         print(__doc__.strip(), file=sys.stderr)
         sys.exit(2)
     cmd()

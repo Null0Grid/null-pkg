@@ -286,4 +286,14 @@ its sandbox in words, and Installed with Update all. It installs your own apps w
 apps go through pkexec. `null-store-backend` (in /usr/libexec) reads the Flathub listing that
 Flatpak keeps (AppStream) and caches it in ~/.cache/null-store; it checks for updates on its own
 every 6 hours. Open it on a page: `null-store --page updates`, `--app flathub:<id>`, or
-`null-store file.flatpakref`. AppImages come with null get (step 48d).
+`null-store file.flatpakref`.
+
+Community apps: the Store also lists the AppImageHub catalog (appimage.github.io, about 5,000
+AppImages whose releases are on GitHub), tagged Community. Installing one takes the latest
+GitHub release's x86_64 AppImage, checks it against the sha256 GitHub publishes for it (or the
+release's checksum file; with neither it refuses), and keeps it in
+~/Applications/.store/null/ai-<name> (the version before stays for one update), with a menu
+entry that runs it through null-sandbox: windows, sound, GPU and the desktop portals, but no
+network and no home folder until you allow them on its page (~/.config/null-sandbox/ai-<name>).
+Updates come from its GitHub releases, checked with the rest. Its data stays in
+~/.var/null/ai-<name> when you remove it.
