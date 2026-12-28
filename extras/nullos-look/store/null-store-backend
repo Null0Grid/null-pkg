@@ -11,6 +11,7 @@
   community-install <name>   install (or update) a community app: its latest GitHub release's
                      AppImage, checked against the sha256 GitHub publishes for it
   community-remove <name>    remove a community app (its data in ~/.var/null stays)
+  ours-install / ours-remove <name>   the same for Null Labs' own apps (null-notes, null-drive...)
 
 The Store installs, updates and removes Flathub apps with flatpak --user and nullos apps
 with null (your own apps need no password); community apps go through this helper into
@@ -39,6 +40,31 @@ XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
 HUB = "https://appimage.github.io"
 MYNULL = os.path.join(HOME, "Applications/.store/null")
 APPLICATIONS = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local/share"), "applications")
+# Null Labs' own apps, installed from their GitHub releases like community apps (the latest
+# release's x86_64 AppImage, checked against its published checksum) but listed as nullos apps.
+# sandbox: what each needs to do its job (we trust our own apps with more than strangers' ones)
+OURS = [
+    {"slug": "null-notes", "name": "Null Notes", "repo": "Null0Grid/null-notes", "icon": "null-notes",
+     "summary": "Markdown notes that link to each other, with a graph view and sync to Null Drive",
+     "categories": ["Office"], "sandbox": ["wayland", "x11", "gpu", "desktop", "network", "home"]},
+    {"slug": "null-drive", "name": "Null Drive", "repo": "Null0Grid/null-drive", "icon": "null-drive",
+     "summary": "Your own cloud drive: sync ~/NullDrive with your Null Drive server, end-to-end encrypted",
+     "categories": ["Internet", "Utilities"], "sandbox": ["wayland", "x11", "gpu", "desktop", "network", "home"]},
+    {"slug": "null-scribe", "name": "Null Scribe", "repo": "Null0Grid/null-scribe", "icon": "null-scribe",
+     "summary": "Record, transcribe and summarize conversations, on your own computer",
+     "categories": ["Office", "Media"], "sandbox": ["wayland", "x11", "gpu", "desktop", "audio", "home", "network"]},
+    {"slug": "null-grid", "name": "Null Grid", "repo": "Null0Grid/null-grid", "icon": "null-grid",
+     "summary": "The Null Labs web browser, with Null Search and your Null Drive vault",
+     "categories": ["Internet"], "sandbox": ["wayland", "x11", "gpu", "desktop", "audio", "network", "downloads", "camera"]},
+    {"slug": "null-file", "name": "Null File Neon", "repo": "Null0Grid/null-file", "icon": "null-file",
+     "summary": "The graphical Null File: your folders, with a graph view of the tree",
+     "categories": ["Utilities"], "sandbox": ["wayland", "x11", "gpu", "desktop", "home", "removable-media"]},
+    {"slug": "null-play", "name": "NULL // PLAY", "repo": "Null0Grid/null-play", "icon": "null-play",
+     "summary": "Gamer Mode: all your games from Steam, Heroic, Lutris and Flathub in one controller-friendly launcher",
+     "categories": ["Games"], "sandbox": ["wayland", "x11", "gpu", "desktop", "audio", "network", "home"]},
+]
+OURS_BY_SLUG = {o["slug"]: o for o in OURS}
+
 # what a community app may use at first: show windows, play sound, use the GPU, and talk to
 # the desktop (file pickers, notifications). No network, no home folder: allow those per app
 COMMUNITY_SANDBOX = ["wayland", "x11", "gpu", "audio", "desktop"]
@@ -264,6 +290,22 @@ def null_icon(name, recipe):
     return name
 
 
+def ours_catalog():
+    ups = cached_updates().get("community", {})
+    apps = {}
+    for o in OURS:
+        meta = community_meta(o["slug"], True)
+        apps[o["slug"]] = {
+            "key": "null:" + o["slug"], "source": "null", "github": True, "id": o["slug"],
+            "name": o["name"], "summary": o["summary"], "categories": o["categories"], "icon": o["icon"],
+            "version": ups.get("ours:" + o["slug"], ""), "repo": o["repo"],
+            "installed": bool(meta), "installedVersion": (meta or {}).get("version", ""),
+            "update": "ours:" + o["slug"] in ups, "user": True, "maker": "Null Labs",
+            "sandbox": sandbox_of(o["slug"]) if meta else o["sandbox"],
+        }
+    return apps
+
+
 def null_catalog():
     recipes = null_recipes()
     installed = {p["name"]: p for p in null_json() if p.get("kind") == "app"}
@@ -315,13 +357,17 @@ def hub_items():
     return out
 
 
-def community_dir(slug):
-    return os.path.join(MYNULL, "ai-" + slug)
+def app_dirname(slug, ours=False):
+    return slug if ours else "ai-" + slug
 
 
-def community_meta(slug):
+def community_dir(slug, ours=False):
+    return os.path.join(MYNULL, app_dirname(slug, ours))
+
+
+def community_meta(slug, ours=False):
     try:
-        with open(os.path.join(community_dir(slug), "meta.json")) as f:
+        with open(os.path.join(community_dir(slug, ours), "meta.json")) as f:
             return json.load(f)
     except (OSError, ValueError):
         return None
@@ -449,9 +495,15 @@ def download(url, dest, limit=2 * 1024 ** 3):
     return h.hexdigest()
 
 
-def cmd_community_install(slug):
-    item = hub_items().get(slug)
-    meta = community_meta(slug)
+def cmd_community_install(slug, ours=False):
+    if ours:
+        o = OURS_BY_SLUG.get(slug)
+        if not o:
+            fail(f"no Null Labs app called {slug}")
+        item = {"name": o["name"], "repo": o["repo"], "description": o["summary"], "categories": [], "icons": []}
+    else:
+        item = hub_items().get(slug)
+    meta = community_meta(slug, ours)
     repo = (item or {}).get("repo") or (meta or {}).get("repo")
     if not repo:
         fail(f"no community app called {slug}")
@@ -466,7 +518,8 @@ def cmd_community_install(slug):
         fail(f"{repo} publishes no checksum for {asset['name']}, so the Store can't check the download - not installed")
     version = rel.get("tag_name") or rel.get("name") or "latest"
     vdir = re.sub(r"[^A-Za-z0-9._+-]", "_", version)
-    root = community_dir(slug)
+    root = community_dir(slug, ours)
+    dirname = app_dirname(slug, ours)
     os.makedirs(os.path.join(root, vdir), exist_ok=True)
     fname = re.sub(r"[^A-Za-z0-9._+-]", "_", asset["name"])
     tmp = os.path.join(root, vdir, fname + ".part")
@@ -485,9 +538,8 @@ def cmd_community_install(slug):
         p = os.path.join(root, d)
         if os.path.isdir(p) and not os.path.islink(p) and d not in (vdir, (meta or {}).get("dir")):
             shutil.rmtree(p, ignore_errors=True)
-    if not os.path.exists(os.path.join(root, "sandbox")):
-        with open(os.path.join(root, "sandbox"), "w") as f:
-            f.write("\n".join(COMMUNITY_SANDBOX) + "\n")
+    with open(os.path.join(root, "sandbox"), "w") as f:     # yours to change: ~/.config/null-sandbox
+        f.write("\n".join(OURS_BY_SLUG[slug]["sandbox"] if ours else COMMUNITY_SANDBOX) + "\n")
     name = ((item or {}).get("name") or (meta or {}).get("name") or slug).replace("_", " ").strip(" -")
     icons = (item or {}).get("icons") or []
     if icons:
@@ -501,14 +553,17 @@ def cmd_community_install(slug):
     # its menu entry: runs sandboxed; APPIMAGE_EXTRACT_AND_RUN because the sandbox has no FUSE
     os.makedirs(APPLICATIONS, exist_ok=True)
     cats = ";".join((item or {}).get("categories") or ["Utility"]) + ";"
+    if ours:
+        fd = {"Office": "Office", "Internet": "Network", "Utilities": "Utility", "Games": "Game", "Media": "AudioVideo"}
+        cats = ";".join(fd[c] for c in OURS_BY_SLUG[slug]["categories"]) + ";"
     # AppImageHub doesn't say which apps run in a terminal: go by how the app describes itself
     about = (plain((item or {}).get("description")) + " " + cats).lower()
     terminal = bool(re.search(r"\b(in (your|the) terminal|terminal-based|text-based|command[- ]line|cli tool|tui|consoleonly)\b", about))
-    with open(os.path.join(APPLICATIONS, f"null-ai-{slug}.desktop"), "w") as f:
+    with open(os.path.join(APPLICATIONS, f"null-{dirname}.desktop"), "w") as f:
         f.write("[Desktop Entry]\nType=Application\n"
                 f"Name={name}\nComment={plain((item or {}).get('description')).split(chr(10))[0][:120]}\n"
-                f"Exec=/usr/libexec/null-sandbox ai-{slug} -- /usr/bin/env APPIMAGE_EXTRACT_AND_RUN=1 {cur}/{fname}\n"
-                f"Icon={os.path.join(root, 'icon.png')}\nCategories={cats}\n"
+                f"Exec=/usr/libexec/null-sandbox {dirname} -- /usr/bin/env APPIMAGE_EXTRACT_AND_RUN=1 {cur}/{fname}\n"
+                f"Icon={OURS_BY_SLUG[slug]['icon'] if ours else os.path.join(root, 'icon.png')}\nCategories={cats}\n"
                 f"Terminal={'true' if terminal else 'false'}\nX-Null-Community={repo}\n")
     print(json.dumps({"ok": True, "version": version, "checked_by": where}))
 
@@ -517,26 +572,26 @@ def url_ok(repo):
     return bool(re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo))
 
 
-def cmd_community_remove(slug):
-    root = community_dir(slug)
+def cmd_community_remove(slug, ours=False):
+    root = community_dir(slug, ours)
     if not os.path.isdir(root):
         fail(f"{slug} isn't installed")
     shutil.rmtree(root)
     try:
-        os.remove(os.path.join(APPLICATIONS, f"null-ai-{slug}.desktop"))
+        os.remove(os.path.join(APPLICATIONS, f"null-{app_dirname(slug, ours)}.desktop"))
     except OSError:
         pass
     print(json.dumps({"ok": True}))
 
 
-def cmd_community_allow(slug, iface, on):
+def cmd_community_allow(slug, iface, on, ours=False):
     if iface not in ("network", "home", "downloads", "camera", "removable-media"):
         fail(f"unknown permission {iface}")
-    if not os.path.isdir(community_dir(slug)):
+    if not os.path.isdir(community_dir(slug, ours)):
         fail(f"{slug} isn't installed")
     d = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "null-sandbox")
     os.makedirs(d, exist_ok=True)
-    path = os.path.join(d, "ai-" + slug)
+    path = os.path.join(d, app_dirname(slug, ours))
     try:
         with open(path) as f:
             lines = [l.strip() for l in f if l.strip() and l.strip()[1:] != iface]
@@ -544,7 +599,7 @@ def cmd_community_allow(slug, iface, on):
         lines = []
     base = []
     try:
-        with open(os.path.join(community_dir(slug), "sandbox")) as f:
+        with open(os.path.join(community_dir(slug, ours), "sandbox")) as f:
             base = [l.strip() for l in f if l.strip()]
     except OSError:
         pass
@@ -554,12 +609,21 @@ def cmd_community_allow(slug, iface, on):
         lines.append("-" + iface)
     with open(path, "w") as f:
         f.write("\n".join(lines) + ("\n" if lines else ""))
-    print(json.dumps({"ok": True, "sandbox": sandbox_of("ai-" + slug)}))
+    print(json.dumps({"ok": True, "sandbox": sandbox_of(app_dirname(slug, ours))}))
 
 
 def community_updates():
     out = {}
     for d in os.listdir(MYNULL) if os.path.isdir(MYNULL) else []:
+        if d in OURS_BY_SLUG:
+            meta = community_meta(d, True)
+            try:
+                rel = latest_release(meta["repo"]) if meta else None
+            except Exception:
+                rel = None
+            if rel and (rel.get("tag_name") or rel.get("name")) != meta.get("version"):
+                out["ours:" + d] = rel.get("tag_name") or rel.get("name")
+            continue
         if not d.startswith("ai-"):
             continue
         meta = community_meta(d[3:])
@@ -606,7 +670,7 @@ def cmd_catalog():
     except (OSError, ValueError):
         pass
     print(json.dumps({
-        "apps": list(null_catalog().values()) + list(fh.values()) + list(community_catalog(ups).values()),
+        "apps": list(ours_catalog().values()) + list(null_catalog().values()) + list(fh.values()) + list(community_catalog(ups).values()),
         "featured": featured,
         "categories": [{"key": k, "name": n} for k, n, _ in CATEGORIES],
         "flathub": bool(appstream_file()),
@@ -634,6 +698,13 @@ def cmd_info(key):
         if a is None:
             a = {"key": key, "source": "flathub", "id": ident, "name": ident}
         print(json.dumps(a))
+    elif ident in OURS_BY_SLUG:
+        o = OURS_BY_SLUG[ident]
+        print(json.dumps({"key": key, "source": "null", "id": ident, "name": o["name"], "summary": o["summary"],
+                          "description": o["summary"] + ".\n\nMade by Null Labs. Installed from its GitHub releases (" + o["repo"]
+                          + ") and checked against the checksums published with each release.",
+                          "developer": "Null Labs", "license": "", "homepage": "https://github.com/" + o["repo"],
+                          "screenshots": [], "repo": o["repo"]}))
     else:
         r = null_recipes().get(ident, {})
         d = r.get("desktop") or {}
@@ -740,9 +811,12 @@ def main():
            "info": lambda: cmd_info(a[1]), "perms": lambda: cmd_perms(a[1]),
            "community-install": lambda: cmd_community_install(a[1]),
            "community-remove": lambda: cmd_community_remove(a[1]),
-           "community-allow": lambda: cmd_community_allow(a[1], a[2], a[3] == "on")}.get(a[0])
-    if cmd is None or (a[0] in ("info", "perms", "community-install", "community-remove") and len(a) < 2) \
-            or (a[0] == "community-allow" and len(a) < 4):
+           "community-allow": lambda: cmd_community_allow(a[1], a[2], a[3] == "on"),
+           "ours-install": lambda: cmd_community_install(a[1], ours=True),
+           "ours-remove": lambda: cmd_community_remove(a[1], ours=True),
+           "ours-allow": lambda: cmd_community_allow(a[1], a[2], a[3] == "on", ours=True)}.get(a[0])
+    if cmd is None or (a[0] in ("info", "perms", "community-install", "community-remove", "ours-install", "ours-remove") and len(a) < 2) \
+            or (a[0] in ("community-allow", "ours-allow") and len(a) < 4):
         print(__doc__.strip(), file=sys.stderr)
         sys.exit(2)
     cmd()

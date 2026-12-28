@@ -24,7 +24,8 @@ QQC2.ScrollView {
     // a nullos app's sandbox comes with the catalog (which may still be loading)
     readonly property var nullSandbox: app.source !== "flathub" ? (app.sandbox || []).map(function (i) { var w = nullPerms[i] || [i, ""]; return { name: w[0], detail: w[1] } }) : null
     onNullSandboxChanged: if (nullSandbox !== null) perms = nullSandbox
-    function allow(iface, on) { store.start("allow", store.helper, ["community-allow", app.id, iface, on ? "on" : "off"]) }
+    function allow(iface, on) { store.start("allow", store.helper, [app.github ? "ours-allow" : "community-allow", app.id, iface, on ? "on" : "off"]) }
+    readonly property bool switchable: (app.source === "community" || !!app.github) && !!app.installed
     Connections {
         target: store
         function onDone(tag, code, output) {
@@ -58,7 +59,7 @@ QQC2.ScrollView {
                 }
             }
             QQC2.Button {
-                visible: !!sv.app.installed && sv.app.source === "null"
+                visible: !!sv.app.installed && sv.app.source === "null" && !sv.app.github
                 text: "Go back a version"; enabled: !(root.jobs[sv.app.key]); onClicked: root.revert(sv.app)
             }
             QQC2.Button {
@@ -104,7 +105,7 @@ QQC2.ScrollView {
                 GridLayout {
                     columns: 2; columnSpacing: 20; rowSpacing: 6; Layout.topMargin: 8
                     QQC2.Label { text: "Source"; opacity: 0.6 }
-                    QQC2.Label { text: sv.app.source === "null" ? "nullos recipe · " + sv.app.id : sv.app.source === "community" ? "AppImageHub · github.com/" + (sv.app.repo || "") : "Flathub · " + sv.app.id }
+                    QQC2.Label { text: sv.app.github ? "Null Labs · github.com/" + sv.app.repo : sv.app.source === "null" ? "nullos recipe · " + sv.app.id : sv.app.source === "community" ? "AppImageHub · github.com/" + (sv.app.repo || "") : "Flathub · " + sv.app.id }
                     QQC2.Label { text: "Installs to"; opacity: 0.6 }
                     QQC2.Label { text: "~/Applications/" + sv.app.name; font.family: "JetBrains Mono" }
                     QQC2.Label { visible: !!sv.info.license; text: "License"; opacity: 0.6 }
@@ -141,7 +142,7 @@ QQC2.ScrollView {
                         }
                     }
                     Repeater {
-                        model: sv.app.source === "community" && sv.app.installed ? [
+                        model: sv.switchable ? [
                             { i: "network", t: "Allow the internet" }, { i: "home", t: "Allow your home folder" }, { i: "downloads", t: "Allow Downloads only" }] : []
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: 0
@@ -156,7 +157,7 @@ QQC2.ScrollView {
                     }
                     Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Kirigami.Theme.textColor; opacity: 0.08 }
                     QQC2.Label {
-                        text: sv.app.source === "community" ? (sv.app.installed ? "Changes apply the next time it starts" : "Install it to allow more")
+                        text: sv.app.source === "community" || sv.app.github ? (sv.app.installed ? "Changes apply the next time it starts" : "Install it to change these")
                                                             : "Change these later in Settings › Permissions"
                         padding: 12; leftPadding: 16; opacity: 0.6; font.pixelSize: 12
                     }

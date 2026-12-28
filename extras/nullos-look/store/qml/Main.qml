@@ -34,6 +34,7 @@ QQC2.ApplicationWindow {
 
     readonly property var featured: featuredKeys.map(function (k) { return byKey[k] }).filter(function (a) { return !!a })
     readonly property var installed: apps.filter(function (a) { return a.installed })
+    readonly property var ours: apps.filter(function (a) { return a.maker === "Null Labs" })
     readonly property var updates: apps.filter(function (a) { return a.installed && a.update })
 
     // ---- catalog
@@ -85,19 +86,22 @@ QQC2.ApplicationWindow {
     }
     readonly property var fp: ["--user", "-y", "--noninteractive"]
     function install(app) {
-        if (app.source === "community") job(app, "install", store.helper, ["community-install", app.id])
+        if (app.github) job(app, "install", store.helper, ["ours-install", app.id])
+        else if (app.source === "community") job(app, "install", store.helper, ["community-install", app.id])
         else if (app.source === "flathub") job(app, "install", "flatpak", ["install"].concat(fp, ["flathub", app.id]))
         else job(app, "install", "null", ["--no-color", "install", app.id])        // yours, no password
     }
     function update(app) {
-        if (app.source === "community") job(app, "update", store.helper, ["community-install", app.id])
+        if (app.github) job(app, "update", store.helper, ["ours-install", app.id])
+        else if (app.source === "community") job(app, "update", store.helper, ["community-install", app.id])
         else if (app.source === "flathub") job(app, "update", "flatpak", ["update"].concat(fp, [app.id]))
         else if (app.user) job(app, "update", "null", ["--no-color", "install", app.id])   // the newer recipe
         else job(app, "update", "pkexec", ["/usr/bin/null", "--no-color", "upgrade", app.id])
     }
     function updateAll() { updates.forEach(function (a) { if (!jobs[a.key]) update(a) }) }
     function remove(app) {
-        if (app.source === "community") job(app, "remove", store.helper, ["community-remove", app.id])
+        if (app.github) job(app, "remove", store.helper, ["ours-remove", app.id])
+        else if (app.source === "community") job(app, "remove", store.helper, ["community-remove", app.id])
         else if (app.source === "flathub") job(app, "remove", "flatpak", ["uninstall"].concat(fp, [app.id]))
         else if (app.user) job(app, "remove", "null", ["--no-color", "remove", app.id])
         else job(app, "remove", "pkexec", ["/usr/bin/null", "--no-color", "remove", app.id])
@@ -140,6 +144,7 @@ QQC2.ApplicationWindow {
             id: removeText; width: 380; wrapMode: Text.Wrap
             text: removeDialog.app.source === "flathub" ? "Its files go. Your own data in ~/.var/app/" + removeDialog.app.id + " stays, so it's there if you install it again."
                 : removeDialog.app.source === "community" ? "Its files go. Your own data in ~/.var/null/ai-" + removeDialog.app.id + " stays, so it's there if you install it again."
+                : removeDialog.app.github ? "Its files go. Your own data in ~/.var/null/" + removeDialog.app.id + " stays, so it's there if you install it again."
                 : "Its files go from ~/Applications. Your own documents stay."
         }
         footer: QQC2.DialogButtonBox {

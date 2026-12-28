@@ -28,7 +28,7 @@ QQC2.ItemDelegate {
             QQC2.Label { text: row.line; opacity: 0.7; font.pixelSize: 12; elide: Text.ElideRight; Layout.fillWidth: true }
         }
         QQC2.Button {
-            visible: row.manage && row.app.source === "null"
+            visible: row.manage && row.app.source === "null" && !row.app.github
             text: "Go back a version"; font.pixelSize: 13
             enabled: !(root.jobs[row.app.key])
             onClicked: root.revert(row.app)

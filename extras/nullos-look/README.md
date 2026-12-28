@@ -288,6 +288,12 @@ Flatpak keeps (AppStream) and caches it in ~/.cache/null-store; it checks for up
 every 6 hours. Open it on a page: `null-store --page updates`, `--app flathub:<id>`, or
 `null-store file.flatpakref`.
 
+Null Labs' own apps (Null Notes, Null Drive, Null Scribe, Null Grid, Null File Neon, NULL // PLAY;
+the OURS list in null-store-backend) are nullos apps in the Store, in their own "Made by Null
+Labs" row: installed from each repo's latest GitHub release the same way as community apps
+(below), into ~/Applications/.store/null/<name>, with a sandbox that fits each app (Drive gets
+the network and your home folder, for example). A new GitHub release is an update.
+
 Community apps: the Store also lists the AppImageHub catalog (appimage.github.io, about 5,000
 AppImages whose releases are on GitHub), tagged Community. Installing one takes the latest
 GitHub release's x86_64 AppImage, checks it against the sha256 GitHub publishes for it (or the

@@ -51,6 +51,26 @@ QQC2.ScrollView {
                 }
             }
         }
+        // Null Labs' own apps
+        ColumnLayout {
+            visible: root.ours.length > 0
+            Layout.fillWidth: true; Layout.leftMargin: 36; Layout.rightMargin: 36
+            spacing: 12
+            RowLayout {
+                spacing: 10
+                QQC2.Label { text: "MADE BY NULL LABS"; font.family: "Silkscreen"; font.pixelSize: 15; font.letterSpacing: 0.6; color: Kirigami.Theme.highlightColor }
+                QQC2.Label { text: "our own apps, from their GitHub releases"; opacity: 0.6 }
+            }
+            GridLayout {
+                Layout.fillWidth: true
+                columns: Math.max(2, Math.floor((sv.availableWidth - 72 + 12) / (170 + 12)))
+                columnSpacing: 12; rowSpacing: 12
+                Repeater {
+                    model: root.ours
+                    AppTile { app: modelData; Layout.fillWidth: true; Layout.maximumWidth: 260 }
+                }
+            }
+        }
         // picked for nullos
         ColumnLayout {
             visible: sv.picks.length > 0
