@@ -163,3 +163,13 @@ their sandbox with `sudo null install --reinstall <app>`.
 
 ## License
 GPL-3.0-only. "Null", "Null Labs" and the Null mark are not covered by this license; forks must rebrand.
+
+### Is everything from a recipe?
+
+    null audit              # files under /usr and /opt null didn't install, changed since null started tracking
+    null audit --all        # also the hand-built LFS base from before null
+    null owns /usr/bin/kwin_wayland
+
+`audit` groups what it finds by library, program or folder, and skips caches the system makes
+itself (icon caches, the mime database, ld.so.cache, kernel modules, docs). Anything it lists
+was put there by hand and needs a recipe.

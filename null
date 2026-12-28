@@ -29,7 +29,7 @@ import tomllib
 import urllib.parse
 import urllib.request
 
-VERSION = "0.5.1"
+VERSION = "0.5.2"
 ROOT = os.environ.get("NULL_ROOT", "").rstrip("/")   # testing: NULL_ROOT=/tmp/nulltest
 TARGET = ROOT or "/"                                 # where packages get installed
 STATE_DIR = ROOT + "/var/lib/null"
@@ -1589,6 +1589,103 @@ def cmd_fill_hashes(args):
     if bad:
         sys.exit(1)
 
+# ---------- audit: what got onto the system without null ----------
+AUDIT_DIRS = ["/usr", "/opt"]
+# made on the machine by caches and triggers, not installed: no recipe owns these
+AUDIT_GENERATED = (
+    "icon-theme.cache", "mimeinfo.cache", "gschemas.compiled", "giomodule.cache", "loaders.cache",
+    "immodules.cache", "ld.so.cache", "locale-archive", "hwdb.bin", "fonts.dir", "fonts.scale",
+    "ksycoca", ".uuid", "info/dir", "/mime/", "/__pycache__/", ".pyc", "/doc/", "/man/",
+    "/lib/modules/", "/src/", "/share/info/", "/lib/locale/", "/fontconfig/cache",
+)
+
+def audit_group(path):
+    """A name for the thing a file belongs to: the folder in share/lib/libexec/include,
+    or the library or program's own name."""
+    parts = path.strip("/").split("/")
+    if parts[0] == "opt":
+        return "/opt/" + (parts[1] if len(parts) > 1 else "")
+    rest = parts[1:]                                   # past usr
+    if rest and rest[0] == "local":
+        return "/usr/local/" + (rest[1] if len(rest) > 1 else "")
+    if len(rest) > 2 and rest[0] in ("share", "lib", "libexec", "include", "lib64", "lib32"):
+        sub = rest[1]
+        if sub in ("qt6", "plugins", "qml", "cmake", "pkgconfig", "applications", "icons", "dbus-1",
+                   "systemd", "metainfo", "kservices6", "kxmlgui5", "knotifications6", "polkit-1",
+                   "locale", "python3.14", "python3.13", "girepository-1.0", "gir-1.0", "udev"):
+            sub = "/".join(rest[1:3])                  # one deeper: qt6/qml, icons/hicolor ...
+        return f"/usr/{rest[0]}/{sub}"
+    name = rest[-1] if rest else path
+    for cut in (".so", ".a", ".pc"):
+        if cut in name:
+            name = name[:name.index(cut)]
+    return f"/usr/{rest[0]}/{name}" if rest else path
+
+def cmd_owns(args):
+    con = open_db(readonly=True)
+    bad = 0
+    for f in args.paths:
+        rel = os.path.relpath(os.path.abspath(f), TARGET)
+        _, rec = real_dest(rel)
+        owners = [r["pkg"] for r in con.execute("SELECT DISTINCT pkg FROM files WHERE path=?", (rec,))]
+        if owners:
+            print(f"{rec}  {cyan(', '.join(owners))}")
+        else:
+            bad = 1
+            base = os.path.lexists(os.path.join(TARGET, rel))
+            print(f"{rec}  {yellow('not from null') if base else dim('not there')}")
+    sys.exit(bad)
+
+def cmd_audit(args):
+    """Files that no recipe owns, changed since null started tracking: put there by hand."""
+    con = open_db(readonly=True)
+    owned = {r["path"] for r in con.execute("SELECT path FROM files WHERE kind!='dir'")}
+    if args.all:
+        since = 0.0
+    else:
+        first = con.execute("SELECT MIN(installed_at) AS t FROM packages WHERE source!='lfs-base'"
+                            " AND installed_at IS NOT NULL AND installed_at!=''").fetchone()["t"]
+        if not first:
+            print("null hasn't installed anything yet - nothing to compare against")
+            return
+        since = datetime.datetime.fromisoformat(str(first).replace("Z", "+00:00")).timestamp()
+    groups = {}
+    for top in args.dirs or AUDIT_DIRS:
+        root = os.path.join(TARGET, top.lstrip("/"))
+        for dirpath, dirnames, filenames in os.walk(root):
+            for fn in filenames:
+                full = os.path.join(dirpath, fn)
+                rec = "/" + os.path.relpath(full, TARGET) if ROOT else full
+                if rec in owned or any(g in rec for g in AUDIT_GENERATED):
+                    continue
+                try:
+                    st = os.lstat(full)
+                except OSError:
+                    continue
+                if st.st_mtime < since:
+                    continue
+                g = groups.setdefault(audit_group(rec), [0, 0, rec])
+                g[0] += 1
+                g[1] = max(g[1], st.st_mtime)
+    if args.json:
+        print(json.dumps([{"group": k, "files": v[0], "example": v[2],
+                           "changed": datetime.datetime.fromtimestamp(v[1]).strftime("%Y-%m-%d")}
+                          for k, v in sorted(groups.items())]))
+        return
+    if not groups:
+        print(green("clean") + " - everything installed since null started tracking came from a recipe")
+        return
+    total = sum(v[0] for v in groups.values())
+    print(f"{yellow(str(total))} file(s) in {len(groups)} place(s) that null didn't install"
+          + ("" if args.all else f" (changed since {datetime.datetime.fromtimestamp(since):%Y-%m-%d})") + ":")
+    rows = sorted(groups.items(), key=lambda kv: -kv[1][0])
+    width = min(48, max(len(k) for k, _ in rows))
+    for k, (n, t, ex) in rows[:args.limit]:
+        print(f"  {cyan(k.ljust(width))} {n:>6}  {dim(datetime.datetime.fromtimestamp(t).strftime('%Y-%m-%d'))}  {dim(ex)}")
+    if len(rows) > args.limit:
+        print(dim(f"  ... and {len(rows) - args.limit} more (--limit {len(rows)} shows all)"))
+    print(dim("  ask about one file: null owns <path>"))
+
 # ---------- main ----------
 def main():
     global USE_COLOR
@@ -1647,6 +1744,16 @@ def main():
                     help="also update the recipe copies in this folder (e.g. ~/src/null-pkg/recipes)")
     fh.add_argument("--force", action="store_true", help="re-check recipes that already have a sha256")
 
+    ow = sub.add_parser("owns", help="which package put a file there")
+    ow.add_argument("paths", nargs="+", metavar="path")
+
+    au = sub.add_parser("audit", help="find files null didn't install (put there by hand)")
+    au.add_argument("dirs", nargs="*", metavar="dir", help="default: /usr and /opt")
+    au.add_argument("--all", action="store_true",
+                    help="also files from before null started tracking (the hand-built LFS base)")
+    au.add_argument("--limit", type=int, default=40, help="places to show (default 40)")
+    au.add_argument("--json", action="store_true", help="print JSON")
+
     args = p.parse_args()
     USE_COLOR = sys.stdout.isatty() and not args.no_color and "NO_COLOR" not in os.environ
     # Without sudo, apps are yours: they install into ~/Applications (see enter_user_mode)
@@ -1663,7 +1770,8 @@ def main():
                     if c.execute("SELECT 1 FROM packages WHERE name=?", (name,)).fetchone():
                         enter_user_mode()
     {"init": cmd_init, "list": cmd_list, "update": cmd_update, "info": cmd_info,
-     "install": cmd_install, "upgrade": cmd_upgrade, "revert": cmd_revert, "fill-hashes": cmd_fill_hashes, "remove": cmd_remove, "sha256": cmd_sha256}[args.cmd](args)
+     "install": cmd_install, "upgrade": cmd_upgrade, "revert": cmd_revert, "fill-hashes": cmd_fill_hashes, "remove": cmd_remove, "sha256": cmd_sha256,
+     "owns": cmd_owns, "audit": cmd_audit}[args.cmd](args)
 
 if __name__ == "__main__":
     try:
